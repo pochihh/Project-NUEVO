@@ -507,21 +507,9 @@ Full details and troubleshooting are in
 
 \begin{enumerate}
   \item Install \textbf{Arduino IDE 2.x} and the \textbf{Arduino AVR Boards} core.
-  \item Increase the serial buffer size so the firmware UART link does not overflow.
-        Create or edit (if exists already) \texttt{platform.local.txt} for the installed AVR core and add the following text in it:
-\begin{minted}{text}
-compiler.cpp.extra_flags=-DSERIAL_RX_BUFFER_SIZE=512 -DSERIAL_TX_BUFFER_SIZE=256
-\end{minted}
-        Typical file locations (replace \texttt{1.8.7} with your installed AVR core version):
-
-        \textit{macOS:}
-\begin{minted}{text}
-~/Library/Arduino15/packages/arduino/hardware/avr/1.8.7/platform.local.txt
-\end{minted}
-        \textit{Windows:}
-\begin{minted}{text}
-C:\Users\<your-user>\AppData\Local\Arduino15\packages\arduino\hardware\avr\1.8.7\platform.local.txt
-\end{minted}
+  \item No Arduino core serial-buffer override is required. The Raspberry Pi
+        link uses the firmware-local USART2 RX buffer configured in
+        \texttt{firmware/arduino/src/config.h}.
 \end{enumerate}
 
 \subsubsection{Build and Upload\onlaptop}

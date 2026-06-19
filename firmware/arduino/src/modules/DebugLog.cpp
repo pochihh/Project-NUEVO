@@ -10,7 +10,7 @@ HardwareSerial &DEBUG_SERIAL_PORT = Serial;
 Print &DEBUG_SERIAL = DEBUG_LOG;
 
 char DebugLog::buffer_[DEBUG_LOG_BUFFER_SIZE];
-char DebugLog::printfBuffer_[256];
+char DebugLog::printfBuffer_[DEBUG_PRINTF_BUFFER_SIZE];
 uint16_t DebugLog::head_ = 0;
 uint16_t DebugLog::tail_ = 0;
 uint16_t DebugLog::droppedBytes_ = 0;

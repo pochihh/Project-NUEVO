@@ -29,11 +29,72 @@
 #include <math.h>
 #include <string.h>
 
+#if (RPI_UART_RX_BUFFER_SIZE < 64) || (RPI_UART_RX_BUFFER_SIZE > 512) || ((RPI_UART_RX_BUFFER_SIZE & (RPI_UART_RX_BUFFER_SIZE - 1)) != 0)
+#error "RPI_UART_RX_BUFFER_SIZE must be a power of two from 64 to 512."
+#endif
+
 // External references to motor arrays (defined in arduino.ino)
 extern DCMotor dcMotors[NUM_DC_MOTORS];
 
 namespace {
 constexpr uint16_t kTxDrainBudgetUs = 120U;
+constexpr uint16_t kRpiRxMask = (uint16_t)(RPI_UART_RX_BUFFER_SIZE - 1U);
+
+volatile uint16_t g_rpiRxHead = 0;
+volatile uint16_t g_rpiRxTail = 0;
+uint8_t g_rpiRxBuffer[RPI_UART_RX_BUFFER_SIZE];
+volatile uint16_t g_rpiRxDropped = 0;
+volatile uint32_t g_rpiDor2Count = 0;
+volatile uint32_t g_rpiFe2Count = 0;
+
+void rpiUartBegin()
+{
+    const uint16_t ubrr = (uint16_t)((F_CPU / 4UL / RPI_BAUD_RATE - 1UL) / 2UL);
+
+    UCSR2B = 0;
+    g_rpiRxHead = 0;
+    g_rpiRxTail = 0;
+    g_rpiRxDropped = 0;
+
+    UCSR2A = _BV(U2X2);
+    UBRR2H = (uint8_t)(ubrr >> 8);
+    UBRR2L = (uint8_t)ubrr;
+    UCSR2C = _BV(UCSZ21) | _BV(UCSZ20);
+    UCSR2B = _BV(RXEN2) | _BV(TXEN2) | _BV(RXCIE2);
+}
+
+uint16_t rpiUartAvailable()
+{
+    noInterrupts();
+    uint16_t head = g_rpiRxHead;
+    uint16_t tail = g_rpiRxTail;
+    interrupts();
+    return (uint16_t)((head - tail) & kRpiRxMask);
+}
+
+int rpiUartRead()
+{
+    noInterrupts();
+    const uint16_t tail = g_rpiRxTail;
+    if (tail == g_rpiRxHead) {
+        interrupts();
+        return -1;
+    }
+
+    const uint8_t byte = g_rpiRxBuffer[tail];
+    g_rpiRxTail = (uint16_t)((tail + 1U) & kRpiRxMask);
+    interrupts();
+    return byte;
+}
+
+uint16_t rpiUartConsumeDropped()
+{
+    noInterrupts();
+    uint16_t dropped = g_rpiRxDropped;
+    g_rpiRxDropped = 0;
+    interrupts();
+    return dropped;
+}
 
 void getOdomMotorTicks(int32_t &leftTicks, int32_t &rightTicks)
 {
@@ -72,6 +133,31 @@ void reseedOdometryIfDriveMotor(uint8_t motorId)
     RobotKinematics::reseed(leftTicks, rightTicks);
 }
 } // namespace
+
+ISR(USART2_RX_vect)
+{
+    const uint8_t status = UCSR2A;
+    const uint8_t data = UDR2;
+
+    if ((status & _BV(DOR2)) != 0U) {
+        g_rpiDor2Count++;
+    }
+    if ((status & _BV(FE2)) != 0U) {
+        g_rpiFe2Count++;
+    }
+
+    const uint16_t head = g_rpiRxHead;
+    const uint16_t next = (uint16_t)((head + 1U) & kRpiRxMask);
+    if (next == g_rpiRxTail) {
+        if (g_rpiRxDropped != 0xFFFFU) {
+            g_rpiRxDropped++;
+        }
+        return;
+    }
+
+    g_rpiRxBuffer[head] = data;
+    g_rpiRxHead = next;
+}
 
 #ifdef DEBUG_UART_RX_BYTES
 static void logRawRxBurst(const uint8_t *bytes, uint8_t count)
@@ -186,8 +272,9 @@ void MessageCenter::init()
     if (initialized_)
         return;
 
-    // Open Serial2 for RPi communication
-    RPI_SERIAL.begin(RPI_BAUD_RATE);
+    // Open USART2 for RPi communication. This avoids Arduino's global
+    // SERIAL_*_BUFFER_SIZE macros, which resize every HardwareSerial instance.
+    rpiUartBegin();
 
     // Initialise TX encoder using static storage to avoid AVR heap pressure.
     memset(&encodeDesc_, 0, sizeof(encodeDesc_));
@@ -281,6 +368,19 @@ uint16_t MessageCenter::getTxPendingBytes()
         }
     }
     return total;
+}
+
+uint16_t MessageCenter::getRxPendingBytes()
+{
+    return rpiUartAvailable();
+}
+
+void MessageCenter::snapshotUart2FaultCounts(uint32_t &dor2, uint32_t &fe2)
+{
+    noInterrupts();
+    dor2 = g_rpiDor2Count;
+    fe2 = g_rpiFe2Count;
+    interrupts();
 }
 
 // ============================================================================
@@ -422,16 +522,23 @@ void MessageCenter::recordLoopTime(uint32_t elapsedUs) {
 // ----------------------------------------------------------------------------
 // drainUart — called from loop() on EVERY iteration
 // ----------------------------------------------------------------------------
-void MessageCenter::drainUart()
+bool MessageCenter::drainUart()
 {
-    // Feed incoming bytes straight into the TLV decoder. This avoids carrying
-    // a second software FIFO in SRAM in addition to the decoder frame buffer.
+    // Feed the USART2-only RX ring into the TLV decoder.
+    bool madeProgress = false;
+    uint16_t dropped = rpiUartConsumeDropped();
+    if (dropped > 0U) {
+        uint32_t sum = (uint32_t)uartRxErrors_ + dropped;
+        uartRxErrors_ = (sum > 0xFFFFUL) ? 0xFFFFU : (uint16_t)sum;
+    }
+
     int b;
 #ifdef DEBUG_UART_RX_BYTES
     uint8_t rxBurst[16];
     uint8_t rxBurstCount = 0;
 #endif
-    while ((b = RPI_SERIAL.read()) >= 0) {
+    while ((b = rpiUartRead()) >= 0) {
+        madeProgress = true;
         uint8_t byte = (uint8_t)b;
         lastRxByteMs_ = millis();
         if (rxBytesWindow_ != 0xFFFFU) {
@@ -451,6 +558,7 @@ void MessageCenter::drainUart()
         logRawRxBurst(rxBurst, rxBurstCount);
     }
 #endif
+    return madeProgress;
 }
 
 // ----------------------------------------------------------------------------

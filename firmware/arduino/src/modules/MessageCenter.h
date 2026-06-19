@@ -83,7 +83,7 @@ public:
     /**
      * @brief Initialize message center
      *
-     * Opens Serial2 at RPI_BAUD_RATE and initialises the TLV codec.
+     * Opens USART2 at RPI_BAUD_RATE and initialises the TLV codec.
      * Must be called once in setup().
      */
     static void init();
@@ -93,13 +93,12 @@ public:
     // ========================================================================
 
     /**
-     * @brief Drain the hardware UART ring buffer directly into the TLV decoder.
+     * @brief Drain the USART2 RX ring buffer directly into the TLV decoder.
      *
      * Call from loop() on EVERY iteration, BEFORE Scheduler::tick().
-     * Feeds bytes straight into decodePacket() at loop() rate, avoiding a
-     * second 1 KB staging buffer on top of the TLV decoder's own frame buffer.
+     * Feeds the small USART2-only RX ring into decodePacket() at loop() rate.
      */
-    static void drainUart();
+    static bool drainUart();
 
     /**
      * @brief Drain queued TX bytes to the Raspberry Pi UART without blocking.
@@ -227,6 +226,8 @@ public:
     static uint16_t getOversizeErrorCount() { return oversizeErrorCount_; }
     static uint32_t getTxDroppedFrames(){ return txDroppedFrames_; }
     static uint16_t getTxPendingBytes();
+    static uint16_t getRxPendingBytes();
+    static void snapshotUart2FaultCounts(uint32_t &dor2, uint32_t &fe2);
     static uint32_t getTimeSinceRxByte() { return millis() - lastRxByteMs_; }
     static uint8_t getFaultLatchFlags() { return faultLatchFlags_; }
     static uint16_t getHeartbeatTimeoutMs() { return heartbeatTimeoutMs_; }
@@ -360,7 +361,7 @@ private:
     static bool appendTelemetryTlv(uint16_t tlvType, uint16_t tlvLen, const void *dataAddr);
 
     /**
-     * @brief Finalise and transmit the accumulated frame over RPI_SERIAL
+     * @brief Finalise and transmit the accumulated frame over USART2
      *
      * No-ops if no TLVs have been appended since the last beginFrame().
      */

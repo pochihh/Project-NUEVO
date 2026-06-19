@@ -24,7 +24,7 @@
  *  1. Debug serial (Serial0)
  *  2. Scheduler (millis-based soft scheduler)
  *  3. PersistentStorage (EEPROM-backed settings/calibration)
- *  4. MessageCenter (Serial2 + TLV codec)
+ *  4. MessageCenter (USART2 + TLV codec)
  *  5. SensorManager (I2C, ADC)
  *  6. UserIO (GPIO, NeoPixel)
  *  7. ServoController (PCA9685 via I2C)
@@ -81,21 +81,6 @@
 #include "src/drivers/NeoPixelDriver.h"
 
 // ============================================================================
-// Compiler Guards
-// ============================================================================
-#ifndef SERIAL_RX_BUFFER_SIZE
-#error "SERIAL_RX_BUFFER_SIZE not defined. Add -DSERIAL_RX_BUFFER_SIZE=256 to compiler flags."
-#elif SERIAL_RX_BUFFER_SIZE < 256
-#error "SERIAL_RX_BUFFER_SIZE < 256, which is recommanded for the current high-rate RPi UART link."
-#endif
-
-#ifndef SERIAL_TX_BUFFER_SIZE
-#error "SERIAL_TX_BUFFER_SIZE not defined. Add -DSERIAL_TX_BUFFER_SIZE=256 to compiler flags."
-#elif SERIAL_TX_BUFFER_SIZE < 256
-#error "SERIAL_TX_BUFFER_SIZE < 256, which is recommanded for the current high-rate RPi UART link."
-#endif
-
-// ============================================================================
 // GLOBAL OBJECTS
 // ============================================================================
 
@@ -126,14 +111,9 @@ EncoderCounter4x encoder4;
 
 // Motor controller arrays
 DCMotor dcMotors[NUM_DC_MOTORS];
-static volatile uint32_t g_uartDor2Count = 0;
-static volatile uint32_t g_uartFe2Count = 0;
 
 static void snapshotUart2FaultCounts(uint32_t &dor2, uint32_t &fe2) {
-  noInterrupts();
-  dor2 = g_uartDor2Count;
-  fe2 = g_uartFe2Count;
-  interrupts();
+  MessageCenter::snapshotUart2FaultCounts(dor2, fe2);
 }
 
 static void appendFaultToken(char *buffer, size_t size, bool &first, const char *token) {
@@ -208,12 +188,11 @@ static bool hasActiveDcControl() {
 }
 
 static bool fastDrainUart() {
-  int before = RPI_SERIAL.available();
-  if (before <= 0) {
+  uint16_t before = MessageCenter::getRxPendingBytes();
+  if (before == 0U) {
     return false;
   }
-  MessageCenter::drainUart();
-  return RPI_SERIAL.available() != before;
+  return MessageCenter::drainUart();
 }
 
 static bool fastDrainTx() {
@@ -274,7 +253,7 @@ static bool fastFaultEvents() {
     return false;
   }
 
-  uint16_t rxAvailable = (uint16_t)RPI_SERIAL.available();
+  uint16_t rxAvailable = MessageCenter::getRxPendingBytes();
   uint16_t txPending = MessageCenter::getTxPendingBytes();
   uint32_t txDroppedFrames = MessageCenter::getTxDroppedFrames();
   uint32_t txDroppedDelta = txDroppedFrames - lastTxDroppedFrames;
@@ -510,14 +489,6 @@ ISR(TIMER1_OVF_vect) {
 ISR(TIMER3_OVF_vect) {
   // Same Timer3 hardware-counter timing pattern as the Timer1 PID ISR above.
   uint16_t t0 = Utility::readTimer3CounterTicks();
-  Utility::Uart2FaultEdges uartFaultEdges = Utility::sampleUart2FaultEdges();
-  if (uartFaultEdges.dorRising) {
-    g_uartDor2Count++;
-  }
-  if (uartFaultEdges.feRising) {
-    g_uartFe2Count++;
-  }
-
   StepperManager::timerISR();
   LoopMonitor::record(SLOT_STEPPER_ISR,
                       Utility::timerTicksToUs(

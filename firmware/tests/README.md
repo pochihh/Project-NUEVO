@@ -8,6 +8,7 @@ Each `test_*` directory is a standalone Arduino sketch used to bring up or isola
 - `test_uart_tlv/`: TLV communication path checks
 - `test_uart_loop_drain/`: UART loop-drain experiments
 - `test_uart_rx_10khz/`: older UART timing experiment
+- `test_debug_log/`: debug log buffer bounds checks
 - `test_encoder/`: encoder counting and direction
 - `test_dc_motor_pwm/`: open-loop DC motor drive
 - `test_dc_motor_pid/`: closed-loop DC motor control experiments

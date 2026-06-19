@@ -6,11 +6,6 @@
 
 namespace Utility {
 
-struct Uart2FaultEdges {
-    bool dorRising;
-    bool feRising;
-};
-
 /**
  * @brief Clamp an elapsed-time measurement to the 16-bit range used by reports.
  */
@@ -40,19 +35,6 @@ uint16_t readTimer3CounterTicks();
  * friendly microsecond value.
  */
 uint16_t timerTicksToUs(uint16_t ticks);
-
-/**
- * @brief Sample UART2 hardware error flags and report new rising edges.
- *
- * The Mega exposes UART receive fault bits in the USART2 status register
- * (`UCSR2A`):
- * - `DOR2`: data overrun
- * - `FE2` : framing error
- *
- * This helper hides the AVR register names and keeps track of the previous
- * sampled state so ISRs can count each newly observed fault once.
- */
-Uart2FaultEdges sampleUart2FaultEdges();
 
 /**
  * @brief Print the startup banner to the debug console.

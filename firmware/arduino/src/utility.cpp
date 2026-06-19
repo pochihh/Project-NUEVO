@@ -3,11 +3,6 @@
 
 namespace Utility {
 
-namespace {
-bool g_prevUart2Dor = false;
-bool g_prevUart2Fe = false;
-} // namespace
-
 uint16_t clampElapsedUs(uint32_t elapsedUs) {
     return (elapsedUs > 0xFFFFUL) ? 0xFFFFU : (uint16_t)elapsedUs;
 }
@@ -22,21 +17,6 @@ uint16_t readTimer3CounterTicks() {
 
 uint16_t timerTicksToUs(uint16_t ticks) {
     return (uint16_t)((ticks + 1U) >> 1);
-}
-
-Uart2FaultEdges sampleUart2FaultEdges() {
-    uint8_t status = UCSR2A;
-    bool dorActive = (status & _BV(DOR2)) != 0;
-    bool feActive = (status & _BV(FE2)) != 0;
-
-    Uart2FaultEdges edges = {
-        dorActive && !g_prevUart2Dor,
-        feActive && !g_prevUart2Fe,
-    };
-
-    g_prevUart2Dor = dorActive;
-    g_prevUart2Fe = feActive;
-    return edges;
 }
 
 void printStartupBanner() {

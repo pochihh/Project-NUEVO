@@ -372,7 +372,7 @@ void StatusReporter::updateWindowPeaks() {
 #if !STATUS_REPORTER_ENABLED
     return;
 #endif
-    uint16_t rxBacklog = (uint16_t)RPI_SERIAL.available();
+    uint16_t rxBacklog = MessageCenter::getRxPendingBytes();
     if (rxBacklog > g_rxBacklogPeak) {
         g_rxBacklogPeak = rxBacklog;
     }
@@ -518,7 +518,7 @@ void StatusReporter::task() {
     snapshot.frameLenErrorCount = MessageCenter::getFrameLenErrorCount();
     snapshot.tlvErrorCount = MessageCenter::getTlvErrorCount();
     snapshot.oversizeErrorCount = MessageCenter::getOversizeErrorCount();
-    snapshot.rxAvailable = (uint16_t)RPI_SERIAL.available();
+    snapshot.rxAvailable = MessageCenter::getRxPendingBytes();
     snapshot.rxPeak = g_rxBacklogPeak;
     snapshot.txPending = MessageCenter::getTxPendingBytes();
     snapshot.txPeak = g_txPendingPeak;

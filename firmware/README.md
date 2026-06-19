@@ -17,32 +17,11 @@ The current release target is firmware `v0.9.8`.
 - Arduino AVR Boards core installed
 - Arduino Mega 2560 target selected
 
-## Important Serial Buffer Setting
+## Serial Buffer Note
 
-The stock AVR serial buffers are too small for the current `Serial2` link. Add a
-`platform.local.txt` file for the installed Arduino AVR core and put this line in it:
-
-```text
-compiler.cpp.extra_flags=-DSERIAL_RX_BUFFER_SIZE=512 -DSERIAL_TX_BUFFER_SIZE=256
-```
-
-Typical locations:
-
-Windows:
-
-```text
-C:\Users\<your-user>\AppData\Local\Arduino15\packages\arduino\hardware\avr\1.8.7\platform.local.txt
-```
-
-macOS:
-
-```text
-~/Library/Arduino15/packages/arduino/hardware/avr/1.8.7/platform.local.txt
-```
-
-Notes:
-- these macros apply to all linked `HardwareSerial` instances in the stock AVR core
-- if the Arduino AVR Boards version changes, check that `platform.local.txt` still exists under the new versioned directory
+No `platform.local.txt` serial-buffer override is required. The Raspberry Pi
+link owns USART2 directly and uses the firmware-local `RPI_UART_RX_BUFFER_SIZE`
+setting in [`arduino/src/config.h`](arduino/src/config.h).
 
 ## Build and Upload
 

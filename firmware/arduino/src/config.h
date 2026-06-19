@@ -34,6 +34,7 @@
 
 // UART link to Raspberry Pi
 #define RPI_BAUD_RATE           200000  // Stable bring-up rate for Mega2560 <-> RPi
+#define RPI_UART_RX_BUFFER_SIZE 512     // USART2-only RX ring; power-of-two, max 512
 #define HEARTBEAT_TIMEOUT_MS    500     // Disable actuators if heartbeat stops
 
 // Shared I2C bus used by the Arduino-side sensor stack.
@@ -62,7 +63,8 @@
 
 // Debug serial
 #define DEBUG_BAUD_RATE         115200
-#define DEBUG_LOG_BUFFER_SIZE   768
+#define DEBUG_LOG_BUFFER_SIZE   384
+#define DEBUG_PRINTF_BUFFER_SIZE 192
 #define DEBUG_FLUSH_MAX_BYTES_PER_PASS 16
 
 // ============================================================================
@@ -186,8 +188,7 @@
 // COMMUNICATION SETTINGS
 // ============================================================================
 
-// UART to Raspberry Pi (Serial2)
-#define RPI_SERIAL              Serial2 // Hardware serial port
+// UART to Raspberry Pi: USART2 on pins 16/17, owned directly by MessageCenter.
 
 // USB debug console
 //
@@ -450,7 +451,7 @@ extern Print &DEBUG_SERIAL;
 // #define DEBUG_MOTOR_PID         // Print PID debug info to Serial
 // #define DEBUG_ENCODER           // Print encoder counts to Serial
 // #define DEBUG_TLV_PACKETS       // Print TLV packet info to Serial
-// #define DEBUG_UART_RX_BYTES     // Print every raw byte received on Serial2
+// #define DEBUG_UART_RX_BYTES     // Print every raw byte received on USART2
 // #define DEBUG_VELOCITY          // Print velocity estimation debug info
 // #define DEBUG_SCHEDULER         // Print scheduler task execution info
 

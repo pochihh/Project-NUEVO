@@ -391,25 +391,8 @@ To inspect the current runtime odometry configuration, the bridge can send `SYS_
 - **Arduino AVR Boards core** installed in the IDE (Boards Manager → search "Arduino AVR Boards")
 - **Board target:** Arduino Mega or Mega 2560
 
-**Required: serial buffer size configuration**
-
-The stock AVR serial buffers are too small for the high-rate UART link to the Raspberry Pi. This must be set before the first build or you will see UART overrun errors at runtime.
-
-Create (or edit) `platform.local.txt` in your Arduino AVR core directory:
-
-```text
-compiler.cpp.extra_flags=-DSERIAL_RX_BUFFER_SIZE=512 -DSERIAL_TX_BUFFER_SIZE=256
-```
-
-Typical locations:
-
-| OS | Path |
-|----|------|
-| Windows | `C:\Users\<user>\AppData\Local\Arduino15\packages\arduino\hardware\avr\<version>\platform.local.txt` |
-| macOS | `~/Library/Arduino15/packages/arduino/hardware/avr/<version>/platform.local.txt` |
-| Linux | `~/.arduino15/packages/arduino/hardware/avr/<version>/platform.local.txt` |
-
-If the Arduino AVR Boards version changes, verify the file still exists under the new versioned directory.
+The Raspberry Pi UART link uses a firmware-local USART2 RX buffer. No Arduino
+core `platform.local.txt` serial-buffer override is required.
 
 ### 5.2 Build and Upload
 
@@ -864,8 +847,8 @@ Open the Arduino IDE Serial Monitor at 115200 baud to view this output.
 
 **Arduino–Raspberry Pi UART errors (DOR/FE in USB debug output):**
 - DOR (data overrun) or FE (framing error) messages indicate the Arduino UART buffer is overflowing
-- Confirm `platform.local.txt` is set with `SERIAL_RX_BUFFER_SIZE=512` (see [Section 5.1](#51-prerequisites))
-- Confirm the firmware was compiled and uploaded after adding `platform.local.txt`
+- Confirm the firmware was rebuilt and uploaded after changing UART settings
+- If errors persist, reduce host burst size or increase `RPI_UART_RX_BUFFER_SIZE` in `firmware/arduino/src/config.h`
 
 **I2C device not detected:**
 - Run an I2C scanner sketch to check the address

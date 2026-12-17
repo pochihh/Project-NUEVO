@@ -35,7 +35,7 @@ ROS 2 lets programs called **nodes** exchange messages. A **topic** is a named s
 
 ```bash
 ros2 node list
-ros2 topic echo /sys_state --field uptime_ms
+ros2 topic echo /sys_state bridge_interfaces/msg/SystemState --field uptime_ms
 ```
 
 Expect successive increasing numbers. A difference of 1,000 means one second passed. Compare the change with the browser display over the same interval. Different refresh times can give slightly different readings.

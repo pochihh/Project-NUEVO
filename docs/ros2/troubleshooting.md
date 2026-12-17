@@ -1,8 +1,26 @@
-# Troubleshooting Guide
+# Troubleshoot Docker and ROS 2
 
-Common issues and fixes for the ROS2 + bridge stack.
+[First laptop session](../getting-started/laptop.md) · [Pi operation](../guides/operation.md) · [Docker commands](../../ros2_ws/docker/README.md)
 
----
+## Start with the source of the data
+
+**Browser** · Open `/health` at the same address as your dashboard. Check these fields before sending a command.
+
+| Field | Laptop simulator | Prepared Pi |
+| --- | --- | --- |
+| `mock_mode` | `true` | `false` |
+| `ros2_mode` | `true` | `true` |
+| `serial_connected` | Can be true for the simulated port | Must be true for a connected Mega |
+
+**Host terminal** · If the browser cannot connect, run `docker compose ps -a` and `docker compose logs --tail 60` from the project root. On the Pi, insert `-f ros2_ws/docker/docker-compose.rpi.yml` after `docker compose`. Look for the first build or startup error. If you updated the software, repeat the [first build command](../../ros2_ws/docker/README.md#choose-a-runtime) for your host.
+
+**Inside Docker** · If the first topic lookup reports an unknown type, discovery may still be starting. Run `ros2 node list` and supply the type explicitly.
+
+```sh
+ros2 topic echo /sys_state bridge_interfaces/msg/SystemState --field uptime_ms --once
+```
+
+Repeat to confirm a larger value. If it waits indefinitely, press Ctrl+C. Check that you see one `/bridge` and verify the mode above. On a Pi, inspect the serial connection with your instructor.
 
 ## Issue: Multiple `/bridge` nodes visible in `ros2 node list`
 

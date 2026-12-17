@@ -13,23 +13,26 @@ Use this checklist when setting up a robot for the first time. For a session wit
 
 ## Configure the Pi once
 
-Read [setup_rpi.sh](../../ros2_ws/setup_rpi.sh) before using it. It edits boot settings, frees the serial console, disables kernel SysRq, configures Docker and group access, and builds the dashboard using Node.js. These are administrator changes. Back up existing settings and review the script against your Pi image. If you manage these settings yourself, use the [UART guide](../ros2/rpi_setup.md) and [UI build instructions](../../nuevo_ui/README.md) instead.
+Read [setup_rpi.sh](../../ros2_ws/setup_rpi.sh) before using it. It edits boot settings, frees the serial console, disables kernel SysRq and configures Docker and group access. Membership in the Docker group gives administrator-level access. These are administrator changes. Back up existing settings and review the script against your Pi image. If you manage these settings yourself, follow the [UART guide](../ros2/rpi_setup.md) and install Docker with the Compose plugin. Docker builds the dashboard and ROS 2 environment together.
 
-**Pi terminal** · For a dedicated Pi where you have approved those changes, run the setup and check the summary for a completed frontend build before rebooting.
+**Pi terminal** · For a dedicated Pi where you have approved those changes, run the setup. Check that it completes successfully before rebooting.
 
 ```bash
 sudo bash ros2_ws/setup_rpi.sh
 sudo reboot
 ```
 
-Reconnect after reboot. From the project root, verify that the serial device and web page exist, then start the Pi configuration.
+Reconnect after reboot. From the project root, verify the serial device and Docker access. Use the explicit Pi file here. Plain `docker compose up` selects the laptop simulator.
 
 ```bash
-ls -l /dev/ttyAMA0 nuevo_ui/backend/static/index.html
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml up -d --build --wait
+ls -l /dev/ttyAMA0
+docker compose version
+docker ps
+docker compose -f ros2_ws/docker/docker-compose.rpi.yml up --build --wait
+./ros2_ws/docker/check_rpi_runtime.sh
 ```
 
-The first build can take several minutes. This configuration starts **one bridge** automatically. Verify the [idle connection](../getting-started/robot.md) and change initial account passwords before sharing access. Give students the Pi address and their own login.
+The first build can take several minutes. This configuration starts **one bridge** automatically. A healthy container can still have a disconnected Mega. Verify the [idle connection](../getting-started/robot.md) and change initial account passwords before sharing access. Give students the Pi address and their own login.
 
 ## Introduce motion deliberately
 

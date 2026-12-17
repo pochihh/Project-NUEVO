@@ -1,264 +1,45 @@
-# Docker Setup
+# Docker commands for NUEVO
 
-This folder contains the Docker files for the ROS 2 runtime containers.
+[First laptop session](../../docs/getting-started/laptop.md) · [Prepare the Pi](../../docs/guides/instructors.md) · [Read a ROS 2 topic](../README.md#explore-one-topic)
 
-Most students should use the Raspberry Pi setup:
+Run these commands in a **host terminal** from the project root. The laptop and Pi each run a single `ros2_runtime` service. Choose one setup per host. Both use port 8000.
 
-```bash
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml up -d --build --wait
-```
+## Choose a runtime
 
-The RPi container builds the ROS workspace on startup, starts the bridge launch
-file automatically, and keeps the bridge running through Docker's restart
-policy.
+| Task | Laptop simulator | Raspberry Pi with hardware |
+| --- | --- | --- |
+| First build or update | `docker compose up --build --wait` | `docker compose -f ros2_ws/docker/docker-compose.rpi.yml up --build --wait` |
+| Start again | `docker compose up --wait` | `docker compose -f ros2_ws/docker/docker-compose.rpi.yml up --wait` |
+| Open a ROS 2 terminal | `docker compose exec ros2_runtime bash` | `./ros2_ws/docker/enter_ros2.sh rpi` |
+| Inspect startup | `docker compose logs --tail 60` | `docker compose -f ros2_ws/docker/docker-compose.rpi.yml logs --tail 60` |
+| Stop | `docker compose stop` | [Secure the robot](../../docs/guides/operation.md#end-a-session), then `docker compose -f ros2_ws/docker/docker-compose.rpi.yml stop` |
 
-## Most Common Commands
+The [root file](../../compose.yaml) selects [the simulator](docker-compose.vm.yml), publishes the dashboard on `127.0.0.1:8000` and passes no robot devices through. The [Pi file](docker-compose.rpi.yml) uses host networking and the Pi's hardware. Keep the Pi on a trusted network and change initial passwords before sharing access.
 
-From the repository root:
+## What startup does
 
-```bash
-COMPOSE=ros2_ws/docker/docker-compose.rpi.yml
-```
+1. Docker builds the web dashboard with Node.js and installs ROS 2 Jazzy and the [Python dependencies](../../nuevo_ui/backend/pyproject.toml). The Pi image also includes the camera and vision dependencies.
+2. The [entrypoint](entrypoint.robot.sh) uses `colcon`, the ROS build tool, to compile the selected workspace packages. Later starts reuse the cached build.
+3. [ROS launch](../src/bridge/launch/bridge.launch.py) starts one bridge and, in simulation, a mock LiDAR. No motion program starts. Opening a shell gives you access to these running nodes. Type `exit` to leave the shell.
+4. [Compose waits](https://docs.docker.com/reference/cli/docker/compose/up/) for the dashboard and ROS-enabled bridge in the selected mode. **Healthy** means the software is available. On a Pi, use `./ros2_ws/docker/check_rpi_runtime.sh` and [check for advancing uptime](../../docs/getting-started/robot.md) to confirm the Mega is sending data.
 
-Restart the running ROS 2 runtime container:
+## Change code and keep accounts
 
-```bash
-docker compose -f $COMPOSE restart ros2_runtime
-```
+- **Python or ROS interfaces** · Edit the files on the host. Run `./ros2_ws/docker/restart.sh vm` or `./ros2_ws/docker/restart.sh rpi` to rebuild the workspace and reload the bridge. These helpers use Bash.
+- **Dashboard, dependencies or Docker configuration** · Repeat the first build command. Docker serves the dashboard from its image. No host-side copy step is needed.
+- **Outputs** · Inside Docker write plots, images and logs to `/runtime_output`. They appear in `ros2_ws/runtime_output/` on the host. The mounted source code is read-only.
+- **Accounts** · The `ros2_runtime_data` volume contains `/data/users.json`. `ros2_build` and `ros2_install` hold generated files. Stop keeps all three. Avoid `down -v` because it deletes accounts along with the build cache. After a restart, sign in again.
 
-Restart it and watch logs:
+### Upgrading an existing laptop simulator
 
-```bash
-docker compose -f $COMPOSE restart ros2_runtime
-docker compose -f $COMPOSE logs -f ros2_runtime
-```
+The new simulator uses Compose project `nuevo-sim`. The earlier VM setup usually used `docker`, which is still the Pi project name. Check `docker compose ls -a` and `docker volume ls` before switching. Stop any old laptop instance using port 8000. Existing volumes stay in place.
 
-Open another shell inside the running container:
+To reuse an earlier **laptop-only** project named `docker`, use `docker compose -p docker up --build --wait` and include `-p docker` in subsequent Compose commands on that laptop. Keep the Pi's project and accounts separate. The explicit `-f ros2_ws/docker/docker-compose.vm.yml` path and `./ros2_ws/docker/enter_ros2.sh vm` still select the simulator.
 
-```bash
-./ros2_ws/docker/enter_ros2.sh rpi
-```
+## Optional hardware
 
-Rebuild and wait until the container is actually healthy:
+The Pi exposes `/dev` and read-only udev metadata. Device rules cover the Mega UART (`/dev/ttyAMA0` at 200000 baud), [USB LiDAR](../../docs/guides/lidar.md) and the [camera loopback](../host_camera/README.md) at `/dev/video10`. Devices can appear after startup. The Pi service restarts automatically unless stopped by an operator.
 
-```bash
-docker compose -f $COMPOSE up -d --build --wait
-```
+ROS discovery stays on the local host with `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`. The optional [Jetson positioning system](../src/global_gps/README.md) uses a separate [Compose file](docker-compose.jetson.yml) and TCP port 7777. It has its own startup procedure.
 
-For ordinary restarts, keep the volumes. `docker compose down -v` deletes the persistent user accounts as well as the build cache. Back up the runtime data before any deliberate reset.
-
-## Raspberry Pi Runtime
-
-Start or update the RPi container from the repository root:
-
-```bash
-COMPOSE=ros2_ws/docker/docker-compose.rpi.yml
-
-docker compose -f $COMPOSE up -d --build --wait
-docker compose -f $COMPOSE logs -f ros2_runtime
-```
-
-The first startup can take a few minutes on an RPi while `colcon build`
-creates the ROS workspace install. `--wait` keeps the command attached until
-Docker marks the container healthy. Later restarts reuse the cached Docker
-volumes.
-
-The RPi container starts:
-
-```bash
-ros2 launch bridge bridge.launch.py
-```
-
-That launch file starts the `bridge` executable, which runs the shared bridge
-web runtime and creates the ROS node named `/bridge`.
-
-## Runtime Output
-
-All Docker variants now bind-mount:
-
-```text
-ros2_ws/runtime_output  ->  /runtime_output
-```
-
-Use `/runtime_output` for generated artifacts such as:
-
-- vision debug images
-- lidar snapshots
-- GPS captures
-- plots
-- logs
-
-Students should not write generated files into `/ros2_ws/src`. That source
-mount stays read-only on purpose.
-
-## Sanity Check
-
-Run one command from the repository root:
-
-```bash
-./ros2_ws/docker/check_rpi_runtime.sh
-```
-
-Expected result:
-
-```text
-Results: 10 passed, 0 failed
-```
-
-The check verifies:
-
-- Docker can see the RPi container.
-- The Docker healthcheck is healthy.
-- ROS discovery is using `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`.
-- The ROS workspace has been built.
-- `ros2 node list` can see `/bridge`.
-- `http://127.0.0.1:8000/health` responds.
-
-Manual node check:
-
-```bash
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml exec ros2_runtime bash -lc \
-  'source /ros2_ws/install/setup.bash && ros2 node list'
-```
-
-Expected bridge node:
-
-```text
-/bridge
-```
-
-Manual bridge health check:
-
-```bash
-python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read().decode())"
-```
-
-## Docker Healthcheck
-
-The RPi compose file has a Docker healthcheck. It checks that:
-
-1. `/ros2_ws/install/setup.bash` exists.
-2. `robot`, `sensors`, `bridge`, `bridge_interfaces`, `vision`, and `rplidar_ros` are
-   available through the ROS install space.
-3. The bridge HTTP health endpoint responds inside the container.
-
-View health status:
-
-```bash
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml ps
-```
-
-Detailed health status:
-
-```bash
-CONTAINER=$(docker compose -f ros2_ws/docker/docker-compose.rpi.yml ps -q ros2_runtime)
-docker inspect --format '{{json .State.Health}}' "$CONTAINER"
-```
-
-Important: Docker Compose does not restart a container only because it becomes
-`unhealthy`. The bridge launch process is the container's main process, so if
-the bridge crashes and exits, Docker restarts the container because the compose
-file uses:
-
-```yaml
-restart: unless-stopped
-```
-
-If the container is still running but marked unhealthy, inspect logs and restart
-it manually:
-
-```bash
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml logs --tail=120 ros2_runtime
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml restart ros2_runtime
-```
-
-## ROS Discovery Isolation
-
-RPi containers use:
-
-```yaml
-ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
-```
-
-This is the Jazzy replacement for the deprecated `ROS_LOCALHOST_ONLY=1` setting.
-It keeps each robot's ROS graph local to that robot and prevents ROS nodes from
-bleeding across teams on the same network.
-
-Do not set `ROS_LOCALHOST_ONLY` in the RPi compose file. Setting the deprecated
-variable can trigger Jazzy warnings even when the intended behavior still works.
-
-The Jetson global GPS path does not require ROS DDS discovery between machines.
-The Jetson runs a TCP server, and each robot's `robot_gps` node connects to the
-hardcoded Jetson address and republishes detections locally on `/tag_detections`.
-
-## Optional Hardware Devices
-
-The RPi compose file bind-mounts the host `/dev` tree:
-
-```yaml
-volumes:
-  - /dev:/dev
-  - /run/udev:/run/udev:ro
-```
-
-It also grants access to the device classes used by:
-
-- `/dev/video10` for the Pi camera loopback device
-- `/dev/rplidar` for the RPLidar symlink
-- `/dev/ttyAMA0` for the Arduino UART
-
-Because the compose file does not hard-mount individual device paths with
-`devices:`, the container can start even when optional hardware is unplugged.
-ROS nodes should still handle missing devices in code and report clear errors.
-
-The C1 lidar driver is built into the RPi ROS workspace. Start it inside the
-container with:
-
-```bash
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml exec ros2_runtime bash -lc \
-  'source /ros2_ws/install/setup.bash && ros2 launch rplidar_ros rplidar_c1.launch.py'
-```
-
-In another shell, verify scans:
-
-```bash
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml exec ros2_runtime bash -lc \
-  'source /ros2_ws/install/setup.bash && ros2 topic echo /scan --once'
-```
-
-Or use the helper shell. If the container is already running, this opens
-another terminal in the same container. If it is stopped, the helper starts it
-without rebuilding first:
-
-```bash
-./ros2_ws/docker/enter_ros2.sh rpi
-ros2 launch rplidar_ros rplidar_c1.launch.py
-ros2 topic echo /scan --once
-```
-
-To explicitly rebuild before entering:
-
-```bash
-./ros2_ws/docker/enter_ros2.sh --build rpi
-```
-
-## Development VM
-
-The VM compose file is for development and mock mode:
-
-```bash
-docker compose -f ros2_ws/docker/docker-compose.vm.yml up -d --build --wait
-```
-
-It does not manage real RPi hardware.
-
-## Jetson Global GPS
-
-The Jetson compose file is for the RealSense global GPS stack:
-
-```bash
-docker compose -f ros2_ws/docker/docker-compose.jetson.yml up -d --build --wait
-```
-
-The Jetson publishes local ROS topics inside its own container and pushes robot
-detections to RPis over TCP port `7777`.
+[Runtime troubleshooting](../../docs/ros2/troubleshooting.md) · [Integration tests](../../docs/ros2/integration_test.md) · [Simulator tests](../TEST_INSTRUCTIONS.md)

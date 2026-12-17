@@ -11,7 +11,7 @@ COMPOSE=ros2_ws/docker/docker-compose.rpi.yml
 docker compose -f "$COMPOSE" ps
 ```
 
-If it is stopped, start it with `docker compose -f "$COMPOSE" up -d --wait`. The Pi configuration launches the bridge automatically. Keep motion disabled. Verify [fresh uptime](../getting-started/robot.md) before running anything else.
+If it is stopped, start it with `docker compose -f "$COMPOSE" up --wait`. The Pi configuration launches the bridge automatically. Keep motion disabled. Verify [fresh uptime](../getting-started/robot.md) before running anything else.
 
 To investigate startup trouble, read the latest messages with `docker compose -f "$COMPOSE" logs --tail 60 ros2_runtime`. Set `COMPOSE` again if you opened a new terminal.
 
@@ -19,7 +19,7 @@ To investigate startup trouble, read the latest messages with `docker compose -f
 
 **Pi terminal** · Run `./ros2_ws/docker/enter_ros2.sh rpi`. Docker runs the project's ROS 2 tools in an isolated environment called a container. The helper opens a shell inside it and loads those tools.
 
-**Inside Docker** · Run `ros2 node list` to see programs such as `/bridge`, then `ros2 topic list` to see the messages they exchange. Use `ros2 topic echo /sys_state --field uptime_ms` to watch the controller's clock. Ctrl+C stops the viewer. Type `exit` to return to the Pi.
+**Inside Docker** · Run `ros2 node list` to see programs such as `/bridge`, then `ros2 topic list` to see the messages they exchange. Use `ros2 topic echo /sys_state bridge_interfaces/msg/SystemState --field uptime_ms` to watch the controller's clock. Ctrl+C stops the viewer. Type `exit` to return to the Pi.
 
 ## End a session
 

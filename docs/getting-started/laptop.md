@@ -2,47 +2,77 @@
 
 [All guides](../README.md) · [Have a robot already?](robot.md)
 
-Run the same dashboard used on the robot, with a software model standing in for the Arduino. You need a browser, Python, Node.js with npm, and a copy of the project. You can leave Docker and ROS 2 for later.
+**First goal** · Watch the same clock tick in a browser and in ROS 2. A simulated Arduino supplies the readings. Leave all robot hardware disconnected.
 
-## Prepare the laptop once
+## 1. Prepare the laptop
 
-These commands use a macOS or Linux terminal, or a Linux shell in Windows Subsystem for Linux. A terminal is a window where you type commands. Open it in the folder containing this project's `README.md` and `nuevo_ui/`. If you downloaded a ZIP from GitHub, extract it first.
+1. Install and start [Docker Desktop](https://docs.docker.com/get-started/get-docker/) or use Docker Engine with the Compose plugin on Linux. Docker runs NUEVO and its tools together in a **container**. Python, Node.js and ROS 2 are included in the build.
+2. Download the project and extract the ZIP, or use a copy from your instructor. Open the folder containing `compose.yaml`, `nuevo_ui` and `ros2_ws`. This is the **project root**.
+3. Open a terminal there. On Windows, right-click in the folder and choose **Open in Terminal**. On macOS or Linux you can type `cd` followed by a space, drag the folder into Terminal and press Enter. Run each command below by pasting it and pressing Enter.
 
-Check that the tools are installed. Each command should print a version. If one is missing, ask your instructor to install it before continuing.
+**Laptop terminal** · Check that Compose prints a version and Docker lists its containers. An empty list with column headings is fine.
 
-```bash
-python3 --version
-node --version
-npm --version
+```sh
+docker compose version
+docker ps
 ```
 
-Use Python 3.11 or newer and a recent Node.js LTS release. From the project root, create an isolated Python environment, install the bridge and build the dashboard. An internet connection is required the first time.
+## 2. Start the simulator
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -e nuevo_ui/backend
-(cd nuevo_ui/frontend && npm ci)
-./nuevo_ui/scripts/build.sh
+**Laptop terminal** · From the project root, run one command.
+
+```sh
+docker compose up --build --wait
 ```
 
-The last command builds the webpage and copies it into `nuevo_ui/backend/static/`. If the build fails, resolve the first error before continuing.
+The first build needs internet access and can take several minutes. Docker builds the dashboard, installs ROS 2 Jazzy and starts the **bridge**, the program that shares readings with the browser and ROS 2. Wait for the command to finish successfully. The simulator keeps running in the background.
 
-## Start a session
+## 3. Find the clock
 
-**Laptop terminal** · From the project root, start the mock bridge. Keep this window open.
+**Browser** · Open [the dashboard](http://127.0.0.1:8000/). The address `127.0.0.1` means this laptop.
 
-```bash
-NUEVO_MOCK=1 .venv/bin/python -m uvicorn nuevo_bridge.app:app --host 127.0.0.1 --port 8000
+1. On a fresh local installation, sign in as `user` with password `162`. For an existing installation, use the account your instructor provided.
+2. Check for **Simulation** under **NUEVO UI**. In **Arduino**, look for **IDLE**. Leave the controls alone.
+3. Record **Uptime**, wait five seconds, then read it again. Refresh the page. The counter should keep advancing because the simulated controller runs in Docker.
+
+## 4. Read the same clock in ROS 2
+
+**Laptop terminal** · Open a command prompt inside the running container.
+
+```sh
+docker compose exec ros2_runtime bash
 ```
 
-**Browser** · Open [the health page](http://127.0.0.1:8000/health). Look for `"mock_mode": true`. The simulated serial port can also report `serial_connected: true`. The mock flag tells you which source you are using.
+**Inside Docker** · The prompt changes. List the programs, called **nodes**, then listen to a named stream of messages, called a **topic**.
 
-1. Open [the dashboard](http://127.0.0.1:8000/). For a fresh local demo, sign in with the [default user account](../../nuevo_ui/README.md#initial-local-login). If this installation already has accounts, ask its owner for your login.
-2. Find **Arduino → Uptime**. Record the number, wait five seconds and check it again. It should advance by about five seconds.
-3. Leave the Arduino in **IDLE**. Refresh the browser. Does the timer restart? The mock controller runs in the terminal, so refreshing the webpage should leave the counter running.
+```sh
+ros2 node list
+ros2 topic echo /sys_state bridge_interfaces/msg/SystemState --field uptime_ms
+```
 
-**Stop** with Ctrl+C in the terminal. To return later, repeat only the start command. This demo listens on your laptop only. Do not expose default accounts on a shared network.
+Expect one `/bridge` and one `/mock_lidar`. You can also expand **ROS Nodes** in the dashboard to find them. The bridge publishes `/sys_state`. The second command subscribes to it and prints only `uptime_ms`, the clock in milliseconds. For example, `12000` means 12 seconds. Compare two readings with the browser. They should advance at the same rate.
 
-If the dashboard is blank, confirm that `nuevo_ui/backend/static/index.html` exists and the health page opens. If the port is in use, check for an existing session before starting another one.
+Press **Ctrl+C** to stop listening. Type `exit` and press Enter to return to the laptop terminal. The dashboard stays available.
 
-**Next** · [See how uptime reaches the browser](../reference/architecture.md) or [connect to a physical robot](robot.md).
+## 5. Stop and come back
+
+**Laptop terminal** · Stop the simulator when you finish.
+
+```sh
+docker compose stop
+```
+
+Next time use `docker compose up --wait` in the project root. The simulated clock starts over and your account stays saved. After downloading project updates, repeat the build command in step 2.
+
+## If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| Docker cannot connect | Start Docker, wait until it is ready, then retry `docker ps`. |
+| No configuration file or unsupported `include` | Check that `compose.yaml` is in the current folder. Update [Compose](https://docs.docker.com/reference/compose-file/include/) if it cannot read the file. |
+| Port 8000 already in use | Check `docker ps` for an existing session. Stop your previous demo before restarting. Ask the owner before stopping a shared service. |
+| Startup fails or the page stays blank | In the laptop terminal run `docker compose ps -a` and `docker compose logs --tail 60`. Check [the health page](http://127.0.0.1:8000/health) for both `"mock_mode": true` and `"ros2_mode": true`. |
+| `ros2` command missing | Repeat the `docker compose exec` step. ROS 2 commands run inside the container. |
+| No readings | Wait a few seconds, repeat `ros2 node list` and check [troubleshooting](../ros2/troubleshooting.md). Avoid starting another bridge. |
+
+**Next** · [Trace the clock through the system](../reference/architecture.md), [explore other topics](../../ros2_ws/README.md) or [connect to an assembled robot](robot.md). For web development only, there is a [standalone demo](../../nuevo_ui/README.md#standalone-laptop-demo).

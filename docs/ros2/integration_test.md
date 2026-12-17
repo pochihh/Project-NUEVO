@@ -1,60 +1,35 @@
-# ROS2 Stack — Integration Test Guide
+# ROS 2 integration checks on a Raspberry Pi
 
-This file walks through a full end-to-end test of the bridge node, robot node,
-and NUEVO UI.  Run these steps in order.  Each section lists what to run and
-what a passing result looks like.
+For a first session use the [laptop simulator](../getting-started/laptop.md) or the [read-only robot guide](../getting-started/robot.md). The checks below assume an instructor has [prepared the Pi](../guides/instructors.md), flashed the Mega and connected it to `/dev/ttyAMA0`. Secure the mechanism and isolate actuator power before startup.
 
-> **Prerequisite:** The Arduino is flashed with the latest firmware, connected
-> to the RPi via UART (`/dev/ttyAMA0`), and powered on.
-> The frontend has been built and copied to `nuevo_ui/backend/static/`
-> (see [instructor preparation](../guides/instructors.md)).
+## 1. Start the container
 
----
+**Pi terminal** · From the project root, start the dashboard and bridge together.
 
-## 1. Start the Container
-
-From the repository root on the Raspberry Pi:
-
-```bash
-COMPOSE=ros2_ws/docker/docker-compose.rpi.yml
-docker compose -f $COMPOSE build   # only needed after dependency changes
-docker compose -f $COMPOSE up -d
-docker compose -f $COMPOSE logs -f ros2_runtime
+```sh
+docker compose -f ros2_ws/docker/docker-compose.rpi.yml up --build --wait
+./ros2_ws/docker/check_rpi_runtime.sh
 ```
 
-**Pass:** log shows `colcon build` finishing with `Summary: X packages finished`.
-No `ERROR` lines during the build.
+Check that the runtime tests pass. Resolve any serial warning and verify [fresh uptime](../getting-started/robot.md) before control tests.
 
----
+## 2. Verify the workspace
 
-## 2. Verify the Workspace
+**Pi terminal** · Enter the container.
 
-Open a shell in the container:
-
-```bash
-docker compose -f $COMPOSE exec ros2_runtime bash
-source /opt/ros/jazzy/setup.bash
-source /ros2_ws/install/setup.bash
+```sh
+./ros2_ws/docker/enter_ros2.sh rpi
 ```
 
-Check all packages are present:
+**Inside Docker** · Check the ROS packages and interfaces.
 
-```bash
-ros2 pkg list | grep -E 'bridge_interfaces|bridge|robot|sensors|vision'
-```
-
-**Pass:** all five package names appear.
-
-Check the key interfaces:
-
-```bash
+```sh
+ros2 pkg list | grep -E '^(bridge_interfaces|bridge|robot|sensors|vision|rplidar_ros)$'
 ros2 interface show bridge_interfaces/msg/DCStateAll
 ros2 interface show bridge_interfaces/srv/SetFirmwareState
 ```
 
-**Pass:** field definitions print without errors.
-
----
+Expect all six packages and both interface definitions.
 
 ## 3. Verify the managed bridge
 
@@ -62,13 +37,7 @@ Inside the Pi container run `ros2 node list`. Expect exactly one `/bridge` start
 
 ## 4. Verify Bridge Topics and Services
 
-Open a second container shell (Shell 2):
-
-```bash
-docker compose -f $COMPOSE exec ros2_runtime bash
-source /opt/ros/jazzy/setup.bash
-source /ros2_ws/install/setup.bash
-```
+Continue in the same container shell.
 
 ```bash
 ros2 node list
@@ -84,12 +53,12 @@ ros2 service list | grep set_firmware_state
 Stream system state:
 
 ```bash
-ros2 topic echo /sys_state --once
+ros2 topic echo /sys_state bridge_interfaces/msg/SystemState --once
 ```
 
-**Pass:** a message prints showing the current firmware state (e.g. `IDLE`).
+**Pass:** a message prints with a numeric state and uptime. Compare the state with the Arduino panel.
 
-Check the web health endpoint from the host:
+In a separate Pi terminal, check the web health endpoint.
 
 ```bash
 curl http://localhost:8000/health
@@ -103,7 +72,7 @@ curl http://localhost:8000/health
 
 ## 5. Test the Firmware State Service
 
-From Shell 2, once `/sys_state` shows `IDLE`:
+Inside Docker, once `/sys_state` shows `IDLE`:
 
 ```bash
 # Transition to RUNNING

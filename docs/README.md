@@ -4,7 +4,7 @@
 
 ## Start with what you have
 
-- **Laptop only** — [Run a simulated robot](getting-started/laptop.md) and learn to recognize its data.
+- **Laptop only** — [Run a simulated robot](getting-started/laptop.md) and compare the same reading in your browser and ROS 2.
 - **Assembled robot** — [Check the real connection](getting-started/robot.md) and discover where the browser gets its readings.
 - **New build** — [Choose parts and plan assembly](getting-started/build.md) with the wiring and revision checks for your hardware.
 
@@ -14,12 +14,12 @@
 | --- | --- | --- |
 | 1. Observe | Find **Arduino → Uptime** in the browser. | How to tell if data is changing |
 | 2. Trace | [Follow uptime from the Mega to the Pi](reference/architecture.md). | What firmware, a bridge and a protocol do |
-| 3. Listen | [Read the same counter in ROS 2](getting-started/robot.md#read-your-first-ros-2-topic). | How one program publishes a topic and another subscribes |
+| 3. Listen | Read the counter on a [laptop](getting-started/laptop.md#4-read-the-same-clock-in-ros-2) or a [prepared robot](getting-started/robot.md#read-your-first-ros-2-topic). | How one program publishes a topic and another subscribes |
 | 4. Respond | Read [the button and LED example](../ros2_ws/src/robot/robot/examples/user_io.py). Predict what changes when you press a button. | How a Python function turns inputs into actions |
 | 5. Move | Review [safety and faults](manual/MANUAL.md#9-safety-and-fault-handling) with an instructor before trying [motion basics](../ros2_ws/src/robot/robot/examples/motion_basics.py). | How feedback, stopping and state changes work |
 | 6. Explore | Study [sensor coordinates](reference/coordinates.md), [LiDAR](guides/lidar.md) or [vision](../ros2_ws/src/vision/README.md). | How to extend the same system to a different robot |
 
-The laptop demo covers the first two steps. Reading a ROS 2 topic requires a ROS-enabled bridge. Treat every runnable robot example as potentially capable of moving hardware.
+The laptop simulator covers the first three steps with no hardware. Treat every runnable robot example as potentially capable of moving hardware.
 
 ## Set up and troubleshoot
 

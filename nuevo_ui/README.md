@@ -13,7 +13,9 @@ Browser  ←── WebSocket ──→  nuevo_bridge (FastAPI)  ←── UART/T
 
 ---
 
-## Prerequisites
+## Standalone development prerequisites
+
+For the [laptop simulator](../docs/getting-started/laptop.md) or the [Pi runtime](../docs/guides/instructors.md), Docker builds the frontend and installs the Python dependencies. The remaining instructions are for developers running the web app outside Docker.
 
 | Tool | Version | Notes |
 |------|---------|-------|
@@ -31,6 +33,18 @@ python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -e nuevo_ui/backend
 ```
+
+## Standalone laptop demo
+
+For a dashboard without ROS 2, stop the Docker simulator first. From the project root in a macOS or Linux terminal with the virtual environment above activated, run these commands.
+
+```sh
+(cd nuevo_ui/frontend && npm ci)
+./nuevo_ui/scripts/build.sh
+NUEVO_MOCK=1 python -m uvicorn nuevo_bridge.app:app --host 127.0.0.1 --port 8000
+```
+
+Open [the dashboard](http://127.0.0.1:8000/) and use the [initial local login](#initial-local-login) on a fresh installation. Stop with Ctrl+C. Accounts for this mode live outside Docker.
 
 ## Production build & deploy (RPi, no ROS2)
 

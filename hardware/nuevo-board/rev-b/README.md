@@ -1,15 +1,17 @@
 # The NUEVO Board - User Guide
+
+> **Rev. B only.** For the current design and verification status see [Rev. C](../rev-c/README.md).
+
 **Navigation Unit for Education and Versatile Operations**
 
 **Board Revision:** Rev. B
-**Design Status:** Designed and fabricated (awaiting delivery and testing)
 **Last Updated:** 2026-02-13
 
 ---
 
 ## Overview
 
-The NUEVO Board is the main controller board for the MAE 162 educational robotics platform. It integrates power management, motor control interfaces, and communication between the Arduino Mega 2560 microcontroller and Raspberry Pi 5.
+The NUEVO Board is the main controller board for the NUEVO robotics platform. It integrates power management, motor control interfaces, and communication between the Arduino Mega 2560 microcontroller and Raspberry Pi 5.
 
 **Design Philosophy:** This board uses a modular architecture with off-the-shelf motor driver and PWM modules. The custom PCB focuses on robust power management, clean signal interfaces, and educational accessibility.
 
@@ -343,7 +345,7 @@ The NUEVO Board is the main controller board for the MAE 162 educational robotic
 - Check level shifter power (5V on Arduino side, 3.3V on RPi side)
 - Verify UART pins: Arduino TX2 (16) → RPi RXD (GPIO15), Arduino RX2 (17) ← RPi TXD (GPIO14)
 - Test with loopback: Short TX to RX on one side and send test data
-- Check baud rate matches on both sides (115200 or 230400)
+- Check the baud rate on both sides. The current Pi link uses 200000 baud. USB debug output uses 115200 baud.
 
 **I2C devices not detected:**
 - Verify correct Qwiic voltage jumper setting (5V or 3.3V) for your device
@@ -408,8 +410,8 @@ The NUEVO Board is designed as a flexible, modular platform for teaching robotic
 
 - **Technical Specifications:** See `SPECIFICATIONS.md` for complete electrical and mechanical details
 - **Pin Assignments:** Detailed pin tables in `SPECIFICATIONS.md` (Rev. A and Rev. B)
-- **Firmware Guide:** See `../firmware/README.md` for Arduino code examples and configuration
-- **ROS2 Integration:** See `../ros2_ws/README.md` for Raspberry Pi setup and UART protocol
+- **Firmware Guide:** See [Firmware](../../../firmware/README.md) for Arduino code examples and configuration
+- **ROS2 Integration:** See [ROS 2 workspace](../../../ros2_ws/README.md) for Raspberry Pi setup and UART protocol
 - **Schematic & Layout:** See `schematic/` and `layout/` folders for PDF exports
 
 ---
@@ -423,4 +425,4 @@ The NUEVO Board is designed as a flexible, modular platform for teaching robotic
 
 ---
 
-**For technical support or questions, contact the MAE 162 instructional team.**
+[Back to the hardware guide](../../README.md)

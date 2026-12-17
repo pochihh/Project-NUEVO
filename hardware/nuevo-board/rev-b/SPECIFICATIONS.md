@@ -1,10 +1,12 @@
 # The NUEVO Board - Technical Specifications
+
+> **Rev. B only.** For the current design and verification status see [Rev. C](../rev-c/README.md).
+
 **Navigation Unit for Education and Versatile Operations**
 
-**Project:** MAE 162 Educational Robotics Platform
+**Project:** Project NUEVO
 **Board Revision:** Rev. B (Production)
 **Design Tool:** EasyEDA (online schematic/layout tool)
-**Design Status:** Complete - Fabricated and awaiting delivery
 **Last Updated:** 2026-02-13
 
 ---
@@ -30,7 +32,7 @@ This PCB maximizes use of off-the-shelf modules for educational value, ease of t
 
 ## Document Purpose
 
-This document contains **complete technical specifications** for the MAE 162 custom PCB, including detailed electrical design, component selections, pin assignments, and design rationale.
+This document contains **complete technical specifications** for the NUEVO Rev. B PCB, including detailed electrical design, component selections, pin assignments, and design rationale.
 
 **For operational information** (how to use the board, power-up procedures, configuration, troubleshooting), see **[README.md](README.md)** - the user guide.
 

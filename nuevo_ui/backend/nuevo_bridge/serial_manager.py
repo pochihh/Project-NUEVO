@@ -781,6 +781,7 @@ class MockSerialManager:
         self.message_router = message_router
         self.ws_manager     = ws_manager
 
+        self._decoded_message_sink = None
         self.arduino = _ArduinoSim()
 
         self.stats = {
@@ -796,12 +797,8 @@ class MockSerialManager:
         self._tick          = 0
         self.last_stats_time = 0.0
 
-    # ------------------------------------------------------------------
-    # Optional sink stub — mock doesn't need external publish fan-out
-    # ------------------------------------------------------------------
-
     def set_decoded_message_sink(self, sink) -> None:
-        pass  # intentionally a no-op for the mock
+        self._decoded_message_sink = sink
 
     # ------------------------------------------------------------------
     # Command handler
@@ -1002,13 +999,14 @@ class MockSerialManager:
     # ------------------------------------------------------------------
 
     def _emit(self, tlv_type: int, payload: ctypes.Structure):
-        data = bytes(payload)
-        self.message_router.handle_incoming(tlv_type, data)
-        self.stats["rx_count"] += 1
+        self._emit_raw(tlv_type, bytes(payload))
 
     def _emit_raw(self, tlv_type: int, raw_bytes: bytes):
-        self.message_router.handle_incoming(tlv_type, raw_bytes)
+        messages = self.message_router.handle_incoming(tlv_type, raw_bytes)
         self.stats["rx_count"] += 1
+        if self._decoded_message_sink is not None:
+            for message in messages:
+                self._decoded_message_sink.publish_decoded(message)
 
     def _gen_sys_state(self):
         a = self.arduino

@@ -50,5 +50,7 @@ def main() -> None:
         host=os.getenv("NUEVO_HOST", "0.0.0.0"),
         port=int(os.getenv("NUEVO_PORT", "8000")),
         reload=False,
-        log_level="info",
+        # Skip readiness probes and WebSocket URLs containing session tokens.
+        access_log=False,
+        log_level="warning",
     )

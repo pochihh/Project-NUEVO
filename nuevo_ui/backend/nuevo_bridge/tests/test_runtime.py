@@ -1,6 +1,8 @@
+import asyncio
 import unittest
 
 from nuevo_bridge.runtime import BridgeRuntime
+from nuevo_bridge.serial_manager import MockSerialManager
 from nuevo_bridge.TLV_TypeDefs import SYS_ODOM_PARAM_REQ, SYS_ODOM_PARAM_SET
 from nuevo_bridge.webapp import create_app
 
@@ -21,8 +23,6 @@ class _FakeSerialManager:
         self.sent.append((tlv_type, payload))
 
     async def run(self) -> None:
-        import asyncio
-
         while not self._stopped:
             await asyncio.sleep(0.01)
 
@@ -115,6 +115,24 @@ class BridgeRuntimeTests(unittest.IsolatedAsyncioTestCase):
             tlv_type, payload = runtime.serial_manager.sent[-1]
             self.assertEqual(tlv_type, SYS_ODOM_PARAM_REQ)
             self.assertEqual(payload.target, 0xFF)
+        finally:
+            await runtime.stop()
+
+    async def test_simulator_publishes_to_ros_without_a_browser(self):
+        controller = _FakeRosController(None)
+        runtime = BridgeRuntime(
+            ros_controller_factory=lambda _: controller,
+            serial_manager_factory=MockSerialManager,
+        )
+        await runtime.start()
+        try:
+            await asyncio.sleep(0)  # Let the mock loop start before stopping it.
+            # The first state also triggers bootstrap queries and their replies.
+            runtime.serial_manager._gen_sys_state()
+            runtime.serial_manager._gen_io_output_state()
+            topics = [msg["topic"] for msg in controller.messages]
+            self.assertEqual(topics.count("sys_state"), 1)
+            self.assertEqual(topics.count("io_output_state"), 1)
         finally:
             await runtime.stop()
 

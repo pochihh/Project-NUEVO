@@ -10,6 +10,7 @@
   <buildtool_depend>ament_python</buildtool_depend>
 
   <depend>rclpy</depend>
+  <exec_depend>launch_ros</exec_depend>
   <depend>std_msgs</depend>
   <depend>builtin_interfaces</depend>
   <depend>bridge_interfaces</depend>

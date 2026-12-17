@@ -2,10 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import time
-import threading
 from queue import Empty, SimpleQueue
 
-import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 
@@ -459,13 +457,3 @@ class BridgeNode(Node):
             "data": {"nodes": nodes},
             "ts": now,
         })
-
-    def spin_in_thread(self) -> threading.Thread:
-        thread = threading.Thread(
-            target=rclpy.spin,
-            args=(self,),
-            daemon=True,
-            name="ros2-spin",
-        )
-        thread.start()
-        return thread

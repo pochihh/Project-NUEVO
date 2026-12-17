@@ -490,14 +490,15 @@ class MessageRouter:
             return messages[0]
         return messages
 
-    def handle_incoming(self, tlv_type: int, tlv_data: bytes):
+    def handle_incoming(self, tlv_type: int, tlv_data: bytes) -> list:
         decoded = self.decode_incoming(tlv_type, tlv_data)
         if decoded is None:
-            return
+            return []
         messages = decoded if isinstance(decoded, list) else [decoded]
         if self.ws_manager.connections:
             for message in messages:
                 asyncio.create_task(self.ws_manager.broadcast(message))
+        return messages
 
     async def flush_to_ws(self, messages: list):
         for msg in messages:

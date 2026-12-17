@@ -53,12 +53,9 @@
 #define IMU_UPDATE_FREQ_HZ      25      // IMU read + Fusion update cadence
 #define USER_IO_FREQ_HZ         20      // LEDs / buttons / UI indications
 
-// Human-readable status output on USB serial
-#define STATUS_REPORTER_ENABLED 0       // 1 = emit [SYSTEM]/[TIMING]/[UART], 0 = disable
-#define STATUS_REPORT_HZ        1       // Report frequency when enabled
-// Lightweight fault-event logging on USB serial. Unlike StatusReporter, this
-// only emits short one-line messages when new loop/UART/control faults appear.
-#define FAULT_EVENT_LOG_ENABLED 1
+// USB debug reporting: 0 = fault/event lines only, 1 = add periodic status.
+#define DEBUG_REPORT_VERBOSE    0
+#define STATUS_REPORT_HZ        1       // Verbose status frequency
 #define FAULT_EVENT_MIN_INTERVAL_MS 100
 
 // Debug serial
@@ -527,8 +524,12 @@ extern Print &DEBUG_SERIAL;
   #error "ENCODER_4_MODE must be ENCODER_2X or ENCODER_4X"
 #endif
 
-#if STATUS_REPORTER_ENABLED && (STATUS_REPORT_HZ < 1)
-  #error "STATUS_REPORT_HZ must be >= 1 when STATUS_REPORTER_ENABLED=1"
+#if (DEBUG_REPORT_VERBOSE != 0 && DEBUG_REPORT_VERBOSE != 1)
+  #error "DEBUG_REPORT_VERBOSE must be 0 or 1"
+#endif
+
+#if DEBUG_REPORT_VERBOSE && (STATUS_REPORT_HZ < 1)
+  #error "STATUS_REPORT_HZ must be >= 1 when DEBUG_REPORT_VERBOSE=1"
 #endif
 
 #endif // CONFIG_H

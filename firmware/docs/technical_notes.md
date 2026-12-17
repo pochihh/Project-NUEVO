@@ -172,19 +172,10 @@ The human-readable status reporter is kept because it is useful for field stabil
 - `DebugLog::flush()` is intentionally time-sliced so USB debug output cannot
   monopolize the loop during active control
 
-Status reporting can be disabled from `config.h`:
-
-- `STATUS_REPORTER_ENABLED`
-- `STATUS_REPORT_HZ`
-
-Independent of the full reporter, the firmware can also keep a lightweight
-fault-event logger enabled:
-
-- `FAULT_EVENT_LOG_ENABLED`
-- `FAULT_EVENT_MIN_INTERVAL_MS`
-
-That path only emits short one-line USB debug messages when new loop, control,
-or UART faults appear.
+Set `DEBUG_REPORT_VERBOSE` in [config.h](../arduino/src/config.h) to `1` to
+add periodic status at `STATUS_REPORT_HZ`. The default (`0`) keeps startup
+and fault messages only. Short fault events remain active in either mode,
+with `FAULT_EVENT_MIN_INTERVAL_MS` limiting how often they are logged.
 
 ## Memory Headroom
 

@@ -781,7 +781,7 @@ The on-board WS2812B NeoPixel (pin 42) automatically reflects the current firmwa
 
 The Arduino emits human-readable status messages over the USB serial port (Serial0) at 115200 baud. This output is useful for firmware bring-up and debugging.
 
-Startup banner and periodic `[SYSTEM]`, `[TIMING]`, `[UART]`, and `[SENSORS]` lines are emitted when `STATUS_REPORTER_ENABLED = 1` in `config.h` (disabled by default to reduce serial traffic). Fault events (motor faults, UART errors, PID overruns) are always logged when they occur.
+Startup banner and fault/event lines are emitted by default. Periodic `[SYSTEM]`, `[TIMING]`, `[UART]`, and `[SENSORS]` lines are emitted only when `DEBUG_REPORT_VERBOSE = 1` in `config.h`.
 
 Open the Arduino IDE Serial Monitor at 115200 baud to view this output.
 
@@ -905,7 +905,7 @@ The `ODOM_*` defaults above are also writable at runtime through `SYS_ODOM_PARAM
 | `ENCODER_STALL_DETECTION` | 0 | Enable stall detection (0=off, 1=on) |
 | `IMU_AD0_VAL` | 1 | IMU I2C address select (0=0x68, 1=0x69) |
 | `SERVO_CONTROLLER_ENABLED` | 1 | Enable PCA9685 servo controller |
-| `STATUS_REPORTER_ENABLED` | 0 | Enable periodic status on USB serial |
+| `DEBUG_REPORT_VERBOSE` | 0 | Enable periodic USB debug status |
 | `DEBUG_PINS_ENABLED` | 0 | Enable oscilloscope debug pins (A7–A13) |
 | `DEFAULT_VEL_KP/KI/KD` | 0.2 / 4.0 / 0.0 | Default velocity PID gains |
 | `DEFAULT_POS_KP/KI/KD` | 5.0 / 0.0 / 0.5 | Default position PID gains |

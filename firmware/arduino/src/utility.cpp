@@ -62,7 +62,7 @@ void printStartupSummary() {
     DEBUG_SERIAL.print(F("Hz, UserIO@"));
     DEBUG_SERIAL.print(USER_IO_FREQ_HZ);
     DEBUG_SERIAL.print(F("Hz, Status@"));
-#if STATUS_REPORTER_ENABLED
+#if DEBUG_REPORT_VERBOSE
     DEBUG_SERIAL.print(STATUS_REPORT_HZ);
     DEBUG_SERIAL.println(F("Hz"));
 #else

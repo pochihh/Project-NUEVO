@@ -213,7 +213,7 @@ static bool fastMotorCompute() {
 }
 
 static bool fastStatusChunk() {
-#if STATUS_REPORTER_ENABLED
+#if DEBUG_REPORT_VERBOSE
   if (hasActiveDcControl() && MotorControlCoordinator::hasPendingRound()) {
     return false;
   }
@@ -226,9 +226,6 @@ static bool fastStatusChunk() {
 }
 
 static bool fastFaultEvents() {
-#if !FAULT_EVENT_LOG_ENABLED
-  return false;
-#else
   static uint16_t lastLoopFaultCounts[LOOP_SLOT_COUNT] = {};
   static uint16_t lastPidRoundFaultCount = 0U;
   static uint32_t lastMissedCount = 0U;
@@ -402,7 +399,6 @@ static bool fastFaultEvents() {
   lastTxDroppedFrames = txDroppedFrames;
 
   return false;
-#endif
 }
 
 static bool fastDebugFlush() {
@@ -849,7 +845,7 @@ void setup() {
     DEBUG_SERIAL.println(fastTaskId);
   }
 
-#if STATUS_REPORTER_ENABLED
+#if DEBUG_REPORT_VERBOSE
   fastTaskId = Scheduler::registerFastTask(fastStatusChunk, 4);
   if (fastTaskId >= 0) {
     DEBUG_SERIAL.print(F("  - Fast StatusChunk: Task #"));
@@ -910,7 +906,7 @@ void setup() {
     DEBUG_SERIAL.println(F("ms"));
   }
 
-#if STATUS_REPORTER_ENABLED
+#if DEBUG_REPORT_VERBOSE
   taskId = Scheduler::registerTask(StatusReporter::task, 1000 / STATUS_REPORT_HZ, 5);
   if (taskId >= 0) {
     DEBUG_SERIAL.print(F("  - Status Reporter: Task #"));
@@ -920,7 +916,7 @@ void setup() {
     DEBUG_SERIAL.println(F("ms"));
   }
 #else
-  DEBUG_SERIAL.println(F("  - Status Reporter: disabled"));
+  DEBUG_SERIAL.println(F("  - Debug reporting: fault/event only"));
 #endif
 
   taskId = Scheduler::registerTask(taskI2CRetry, 1000, 7);

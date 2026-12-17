@@ -354,7 +354,7 @@ void StatusReporter::init(StatusReporterUartFaultSnapshotFn uartFaultSnapshot,
 }
 
 void StatusReporter::recordLoopGap() {
-#if !STATUS_REPORTER_ENABLED
+#if !DEBUG_REPORT_VERBOSE
     return;
 #endif
     uint32_t nowUs = micros();
@@ -369,7 +369,7 @@ void StatusReporter::recordLoopGap() {
 }
 
 void StatusReporter::updateWindowPeaks() {
-#if !STATUS_REPORTER_ENABLED
+#if !DEBUG_REPORT_VERBOSE
     return;
 #endif
     uint16_t rxBacklog = MessageCenter::getRxPendingBytes();
@@ -384,7 +384,7 @@ void StatusReporter::updateWindowPeaks() {
 }
 
 void StatusReporter::recordFlushTimingUs(uint16_t elapsedUs) {
-#if !STATUS_REPORTER_ENABLED
+#if !DEBUG_REPORT_VERBOSE
     (void)elapsedUs;
     return;
 #endif
@@ -392,7 +392,7 @@ void StatusReporter::recordFlushTimingUs(uint16_t elapsedUs) {
 }
 
 void StatusReporter::task() {
-#if !STATUS_REPORTER_ENABLED
+#if !DEBUG_REPORT_VERBOSE
     return;
 #endif
     static uint32_t prevMissedRoundCount = 0;
@@ -538,7 +538,7 @@ void StatusReporter::task() {
 }
 
 void StatusReporter::emitChunk() {
-#if !STATUS_REPORTER_ENABLED
+#if !DEBUG_REPORT_VERBOSE
     return;
 #endif
     if (!g_statusSnapshotPending) {

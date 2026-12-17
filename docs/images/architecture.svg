@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="332" viewBox="0 0 1120 332" role="img" aria-labelledby="title desc">
+  <title id="title">How NUEVO connects hardware and software</title>
+  <desc id="desc">The Mega and Raspberry Pi bridge exchange UART messages on the board. The bridge serves browsers over WebSocket and connects to ROS 2 programs through topics and services.</desc>
+  <rect width="1120" height="332" rx="18" fill="#0b202b"/>
+  <g font-family="Arial,Helvetica,sans-serif" text-anchor="middle" fill="#f0faf9">
+    <g stroke="#387a76" stroke-width="2" fill="#103c43">
+      <rect x="28" y="105" width="274" height="122" rx="13"/>
+      <rect x="423" y="105" width="248" height="122" rx="13"/>
+      <rect x="857" y="28" width="234" height="113" rx="13"/>
+      <rect x="857" y="191" width="234" height="113" rx="13"/>
+    </g>
+    <g stroke="#81e6cf" stroke-width="3" fill="none" stroke-linejoin="round">
+      <path d="M313 166H412m-90-7-9 7 9 7m81-14 9 7-9 7"/>
+      <path d="M682 166h36V84h128m-9-7 9 7-9 7m-119 75v82h128m-9-7 9 7-9 7M691 159l-9 7 9 7"/>
+    </g>
+    <g font-size="25" font-weight="bold">
+      <text x="165" y="154">Arduino Mega 2560</text>
+      <text x="547" y="154">Raspberry Pi 5</text>
+      <text x="974" y="74">Browser</text>
+      <text x="974" y="237">ROS 2</text>
+    </g>
+    <g fill="#cde2e4" font-size="21">
+      <text x="165" y="190">Motors and sensors</text>
+      <text x="547" y="190">Shared bridge</text>
+      <text x="974" y="110">Dashboard</text>
+      <text x="974" y="273">Python programs</text>
+    </g>
+    <g font-size="19" fill="#f5d495">
+      <text x="362" y="149">UART</text>
+      <text x="362" y="196">TLV</text>
+      <text x="767" y="65">WebSocket</text>
+      <text x="762" y="279">Topics and services</text>
+    </g>
+  </g>
+</svg>

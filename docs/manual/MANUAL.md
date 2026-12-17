@@ -1,7 +1,9 @@
 # NUEVO Board and Firmware Manual
 
 **NUEVO** = **N**avigation **U**nit for **E**ducation and **V**ersatile **O**perations
-**Board Revision:** Rev. B · **Firmware:** v0.9.8
+**Hardware reference** · Rev. B · **Firmware in this checkout** · [0.9.9](../../firmware/arduino/src/config.h)
+
+> The hardware, power and pin tables here describe **Rev. B**. Check the [Rev. C status](../../hardware/nuevo-board/rev-c/README.md) for the current design. For a first session, choose a [starting guide](../README.md).
 
 ---
 
@@ -24,7 +26,7 @@
 
 ## 1. System Architecture Overview
 
-![System Architecture Diagram](./assets/system_architecture.png)
+![System Architecture Diagram](../images/architecture.svg)
 
 The NUEVO platform has four major components that work together:
 
@@ -84,7 +86,7 @@ An ideal-diode circuit prevents backflow between the two sources, so they can be
    - **Power-good LED** — illuminates when 5V is provided by the on-board buck converter (not when backfed from USB-C)
 4. Upload firmware to the Arduino via USB-B (see [Section 5.2](#52-build-and-upload))
 5. Once firmware is running, the NeoPixel RGB LED on pin 42 will show system state — it should show the IDLE color shortly after boot
-6. Connect the Raspberry Pi and start the bridge to begin communicating (see [Section 4.2](#42-starting-the-bridge))
+6. Connect the Raspberry Pi and [start the Pi runtime](../guides/operation.md) (see [Section 4.2](#42-starting-the-bridge))
 
 ### 2.4 Accessing the Web UI
 
@@ -94,11 +96,7 @@ Once the bridge is running on the Raspberry Pi, the NUEVO UI is accessible from 
 http://<raspberry-pi-ip>:8000
 ```
 
-If running on the development machine with the Docker VM compose file (no hardware), the UI is at:
-
-```
-http://localhost:8000
-```
+For a computer without hardware, follow the [laptop walkthrough](../getting-started/laptop.md).
 
 ---
 
@@ -324,33 +322,9 @@ The bridge can run in two modes:
 
 ### 4.2 Starting the Bridge
 
-The recommended workflow uses Docker:
+The [instructor checklist](../guides/instructors.md) covers the first build and Pi configuration. For an existing Pi, follow [everyday operation](../guides/operation.md). Its Docker configuration launches the bridge automatically. Check for [fresh telemetry](../getting-started/robot.md) before using controls.
 
-**Build the frontend first** (required once, or after any frontend changes):
-
-```bash
-cd nuevo_ui/frontend
-npm install
-npm run build
-cd ../..
-cp -r nuevo_ui/frontend/dist/. nuevo_ui/backend/static/
-```
-
-**On the Raspberry Pi (with hardware):**
-
-```bash
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml build
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml up
-```
-
-**On macOS/Windows (mock bridge, no hardware needed):**
-
-```bash
-docker compose -f ros2_ws/docker/docker-compose.vm.yml build
-docker compose -f ros2_ws/docker/docker-compose.vm.yml up
-```
-
-The UI will be available at `http://localhost:8000` (or the RPi's IP on the real hardware).
+For simulated data without a Pi, follow the [laptop walkthrough](../getting-started/laptop.md).
 
 ### 4.3 UI Overview
 
@@ -513,51 +487,11 @@ nuevo_ui/backend/nuevo_bridge/   # Transport, TLV codec, web backend
 
 ### 6.3 Raspberry Pi Setup
 
-**Enable UART on the Pi 5:**
-
-Edit `/boot/firmware/config.txt` and add:
-
-```
-enable_uart=1
-dtoverlay=uart0-pi5
-```
-
-Edit `/boot/firmware/cmdline.txt` and remove any `console=serial0,...` or `console=ttyAMA0,...` entries, then reboot.
-
-Verify the UART device is present:
-
-```bash
-ls -l /dev/ttyAMA0
-```
-
-The bridge expects `/dev/ttyAMA0` at **200,000 baud**.
+See [Pi preparation](../guides/instructors.md) and the [UART and camera guide](../ros2/rpi_setup.md). The Mega link on the reference Pi 5 uses `/dev/ttyAMA0` at 200,000 baud.
 
 ### 6.4 Starting the ROS Bridge (Docker — Recommended)
 
-Build the frontend once before starting (see [Section 4.2](#42-starting-the-bridge)).
-
-**On the Raspberry Pi:**
-
-```bash
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml build
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml up
-```
-
-**On macOS/Windows (mock bridge):**
-
-```bash
-docker compose -f ros2_ws/docker/docker-compose.vm.yml build
-docker compose -f ros2_ws/docker/docker-compose.vm.yml up
-```
-
-Useful Docker commands:
-
-```bash
-docker compose -f <compose-file> down          # stop the stack
-docker compose -f <compose-file> build         # rebuild after dependency changes
-docker compose -f <compose-file> down -v       # clean build cache
-docker compose -f <compose-file> logs -f       # stream logs
-```
+[Start the Pi runtime](../guides/operation.md) from the repository root. Use the existing bridge. Launching another copy can cause two processes to read from the same serial device.
 
 ### 6.5 Key ROS Topics and Services
 
@@ -575,33 +509,15 @@ Topics follow the same lowercase snake_case naming as the TLV protocol:
 | `/dc_set_pwm` | subscribe | set DC motor direct PWM |
 | `/set_firmware_state` | service | transition firmware state (IDLE/RUNNING/ESTOP) |
 
-Example commands:
+For a read-only check, [watch uptime](../getting-started/robot.md#read-your-first-ros-2-topic). The [integration test](../ros2/integration_test.md) covers supervised actuator checks.
 
-```bash
-# Transition to RUNNING state (2)
-ros2 service call /set_firmware_state bridge_interfaces/srv/SetFirmwareState "{target_state: 2}"
+### 6.6 Open a shell in the running container
 
-# Set motor 1 velocity to 200 ticks/s
-ros2 topic pub --once /dc_set_velocity bridge_interfaces/msg/DCSetVelocity \
-  "{motor_number: 1, target_ticks: 200}"
-
-# Monitor odometry
-ros2 topic echo /sensor_kinematics
-```
-
-### 6.6 Manual Shell Workflow (without Docker autostart)
-
-```bash
-docker compose -f ros2_ws/docker/docker-compose.rpi.yml run --rm --entrypoint bash robot
-
-# Inside the container:
-source /opt/ros/jazzy/setup.bash
-colcon build --symlink-install --cmake-args -DBUILD_TESTING=OFF
-source install/setup.bash
-ros2 run bridge bridge
-```
+From the project root on the Pi, run `./ros2_ws/docker/enter_ros2.sh rpi`. Inside the container, use `ros2 node list` to confirm a single `/bridge`.
 
 ### 6.7 Native Ubuntu 24.04 (without Docker)
+
+This is an alternative for a host without a running Docker bridge. Check that the serial device is free before starting it.
 
 ```bash
 cd ros2_ws
@@ -701,7 +617,7 @@ The Arduino and Raspberry Pi communicate over UART (Serial2) using a compact TLV
 The bridge must send a `SYS_HEARTBEAT` at least every 500 ms (`HEARTBEAT_TIMEOUT_MS`) or the firmware will disable all actuators. Motors re-enable automatically when the heartbeat resumes.
 
 For complete message field layouts and byte sizes, see:
-- [`docs/COMMUNICATION_PROTOCOL.md`](../COMMUNICATION_PROTOCOL.md) — logical design, semantics, streaming policy
+- [`docs/reference/COMMUNICATION_PROTOCOL.md`](../reference/COMMUNICATION_PROTOCOL.md) — logical design, semantics, streaming policy
 - [`tlv_protocol/TLV_Payloads.md`](../../tlv_protocol/TLV_Payloads.md) — exact wire payload format for every message type
 
 ---

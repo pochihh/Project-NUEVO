@@ -45,12 +45,7 @@ Rebuild and wait until the container is actually healthy:
 docker compose -f $COMPOSE up -d --build --wait
 ```
 
-Clear the cached ROS build/install volumes and do a full fresh startup:
-
-```bash
-docker compose -f $COMPOSE down -v
-docker compose -f $COMPOSE up -d --build --wait
-```
+For ordinary restarts, keep the volumes. `docker compose down -v` deletes the persistent user accounts as well as the build cache. Back up the runtime data before any deliberate reset.
 
 ## Raspberry Pi Runtime
 

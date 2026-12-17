@@ -9,7 +9,7 @@ The firmware is the low-level controller for:
 - TLV communication with the Raspberry Pi
 - system state, safety policy, and user I/O
 
-The current release target is firmware `v0.9.8`.
+The firmware version is defined in [config.h](arduino/src/config.h). Check [board compatibility](../hardware/nuevo-board/README.md) before uploading.
 
 ## What You Need
 
@@ -68,7 +68,7 @@ Keep this README short and use the docs below for technical details:
 
 For protocol-level documentation, use:
 
-- [`../docs/COMMUNICATION_PROTOCOL.md`](../docs/COMMUNICATION_PROTOCOL.md)
+- [`../docs/reference/COMMUNICATION_PROTOCOL.md`](../docs/reference/COMMUNICATION_PROTOCOL.md)
 - [`../tlv_protocol/TLV_Payloads.md`](../tlv_protocol/TLV_Payloads.md)
 
 ## Folder Structure

@@ -42,8 +42,8 @@ Those remain in:
 
 | File | Purpose |
 |---|---|
-| [`../tlv_protocol/TLV_TypeDefs.json`](../tlv_protocol/TLV_TypeDefs.json) | Numeric TLV IDs |
-| [`../tlv_protocol/TLV_Payloads.md`](../tlv_protocol/TLV_Payloads.md) | Exact payload layouts and sizes |
+| [`../../tlv_protocol/TLV_TypeDefs.json`](../../tlv_protocol/TLV_TypeDefs.json) | Numeric TLV IDs |
+| [`../../tlv_protocol/TLV_Payloads.md`](../../tlv_protocol/TLV_Payloads.md) | Exact payload layouts and sizes |
 
 Maintenance workflow:
 

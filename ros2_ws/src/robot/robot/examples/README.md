@@ -6,19 +6,11 @@ that were kept for reference or release compatibility are under
 
 ---
 
-## How to Run an Example
+## How to use an example
 
-Most examples are self-contained `main.py` replacements:
+Start by reading [user_io.py](user_io.py). The `robot_node.py` entry point imports `robot.main.run(robot)`. In a separate working copy, save your original `main.py` before using an example as its replacement. Review motor, servo and sensor configuration with your instructor.
 
-```bash
-cp ros2_ws/src/robot/robot/examples/<example>.py \
-   ros2_ws/src/robot/robot/main.py
-ros2 run robot robot
-```
-
-The `robot_node.py` entrypoint imports `robot.main.run(robot)` for you.
-
----
+Use the [supervised test checklist](../../../../../docs/guides/instructors.md) before running any example. On a prepared Pi, restart the container after changing the program, then run `ros2 run robot robot` only inside the container and only when ready for the behavior in `main.py`.
 
 ## Active Examples
 
@@ -27,9 +19,10 @@ runtime structure.
 
 | File | Focus |
 |------|-------|
+| [`manipulation.py`](manipulation.py) | Coordinated actuator control |
 | [`motion_basics.py`](motion_basics.py) | FSM loop with non-blocking and blocking drive commands |
 | [`pure_pursuit.py`](pure_pursuit.py) | Pure-pursuit waypoint following with optional lidar/GPS |
-| [`lapf_to_goal.py`](lapf_to_goal.py) | Leashed APF virtual-target goal seeking with lidar |
+| [`obstacle_avoidance_apf.py`](obstacle_avoidance_apf.py) | Leashed APF virtual-target goal seeking with lidar |
 | [`traffic_light_leds.py`](traffic_light_leds.py) | Vision detections driving simple robot behavior |
 | [`user_io.py`](user_io.py) | Button, LED, and NeoPixel interaction patterns |
 
@@ -39,10 +32,10 @@ runtime structure.
 
 | File | Notes |
 |------|-------|
-| [`obstacle_avoidance_pp.py`](obstacle_avoidance_pp.py) | Current released lane-switch obstacle-avoidance flow. Kept mainly so you can retest the released Lab 5 behavior. |
+| [`obstacle_avoidance_pp.py`](obstacle_avoidance_pp.py) | Lane-switch obstacle avoidance for comparison with older builds. |
 | [`legacy/apf_obstacle_avoidance.py`](legacy/apf_obstacle_avoidance.py) | Older APF path-following example kept as a reference while LAPF becomes the active goal-seeking example. |
 
-This file is intentionally close to the released student path and still uses
+This file is intentionally close to the original navigation path and still uses
 the legacy internal obstacle-avoidance helpers. Do not treat it as the clean
 starting point for new development.
 
@@ -52,8 +45,8 @@ starting point for new development.
 
 Older examples and archived demos were moved to [`legacy/`](legacy). They are
 useful as historical reference, but they are not the primary examples for the
-current branch. Some are intentionally preserved because they match released
-lab materials.
+current branch. Some are intentionally preserved because they match earlier
+hardware configurations.
 
 Notable legacy files:
 
@@ -79,4 +72,4 @@ Follow the same structure as the active examples:
 For API details, use:
 
 - [`../API_REFERENCE.md`](../API_REFERENCE.md)
-- [`../README.md`](../README.md)
+- [Robot overview](../../README.md)

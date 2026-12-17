@@ -21,7 +21,7 @@ Then use the files here for subsystem-level details.
 
 - Keep firmware implementation details here, not in the cross-project `docs/`
   folder.
-- Keep protocol semantics in [`../../docs/COMMUNICATION_PROTOCOL.md`](../../docs/COMMUNICATION_PROTOCOL.md).
+- Keep protocol semantics in [`../../docs/reference/COMMUNICATION_PROTOCOL.md`](../../docs/reference/COMMUNICATION_PROTOCOL.md).
 - Keep byte-level payload layouts in [`../../tlv_protocol/TLV_Payloads.md`](../../tlv_protocol/TLV_Payloads.md).
 - Keep compile-time truth in code:
   - [`../arduino/src/config.h`](../arduino/src/config.h)

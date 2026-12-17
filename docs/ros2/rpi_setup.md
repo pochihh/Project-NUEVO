@@ -98,7 +98,7 @@ display_auto_detect=1
 
 That keeps most camera modules working without a hardcoded overlay.
 
-Known exception in the current lab setup:
+Known camera exception:
 - **Arducam 12MP IMX708 Camera Module 3** on Pi 5 may fail with auto-detect
 - validated fallback:
 
@@ -109,4 +109,4 @@ display_auto_detect=1
 ```
 
 This fallback is module-specific. Do not make it the global default unless that
-camera is the standard lab hardware.
+camera is the intended hardware.

@@ -5,12 +5,12 @@ follow. Its purpose is to keep firmware, bridge, UI, and SDK consistent as
 they evolve independently.
 
 For the documentation map and source-of-truth index, start with
-[README.md](README.md).
+[the documentation index](../README.md).
 
 For the wire protocol itself, use:
 
 - [COMMUNICATION_PROTOCOL.md](COMMUNICATION_PROTOCOL.md) for logical behavior
-- [../tlv_protocol/TLV_Payloads.md](../tlv_protocol/TLV_Payloads.md) for exact
+- [../../tlv_protocol/TLV_Payloads.md](../../tlv_protocol/TLV_Payloads.md) for exact
   payload layouts
 
 ---
@@ -24,7 +24,7 @@ For the wire protocol itself, use:
 | `nuevo_ui/frontend/` | TypeScript (React) | NUEVO control panel UI |
 | `tlv_protocol/` | — | Protocol source-of-truth: type IDs, payload schemas, generators |
 | `ros2_ws/` | Python/C++ (ROS2) | High-level navigation, perception (Raspberry Pi) |
-| `NUEVO board/` | — | PCB schematics and specifications |
+| `hardware/nuevo-board/` | — | PCB schematics and specifications |
 
 ### Data flow
 
@@ -44,14 +44,14 @@ Each concern has exactly one authoritative source. Everything else derives from 
 
 | Concern | Source of Truth |
 |---------|----------------|
-| Logical protocol semantics | `docs/COMMUNICATION_PROTOCOL.md` |
+| Logical protocol semantics | `docs/reference/COMMUNICATION_PROTOCOL.md` |
 | TLV type IDs and field names | `tlv_protocol/TLV_TypeDefs.json` |
 | Payload field layouts and sizes | `tlv_protocol/TLV_Payloads.md` |
 | Generated C++ type constants | `firmware/arduino/src/messages/TLV_TypeDefs.h` (auto-generated) |
 | Generated Python type constants | `nuevo_ui/backend/nuevo_bridge/TLV_TypeDefs.py` (auto-generated) |
 | Arduino hardware pin assignments | `firmware/arduino/src/pins.h` |
 | Arduino compile-time parameters | `firmware/arduino/src/config.h` |
-| PCB hardware specifications | `NUEVO board/SPECIFICATIONS.md` |
+| Rev. B hardware specifications | `hardware/nuevo-board/rev-b/SPECIFICATIONS.md` |
 
 **Rule:** Never edit auto-generated files by hand. Change the source and regenerate:
 

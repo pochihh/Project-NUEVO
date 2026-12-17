@@ -1,6 +1,6 @@
 # NUEVO UI
 
-Web-based monitoring and control interface for the MAE 162 robotics platform.
+Web-based monitoring and control for Project NUEVO. Start with the [local laptop demo](../docs/getting-started/laptop.md) or the [prepared Pi guide](../docs/getting-started/robot.md).
 A React/TypeScript frontend communicates over WebSocket with a FastAPI backend (`nuevo_bridge`) that bridges to the Arduino Mega 2560 via UART.
 
 ```
@@ -24,7 +24,17 @@ Browser  ←── WebSocket ──→  nuevo_bridge (FastAPI)  ←── UART/T
 
 ---
 
+Install the Python package in an isolated environment from the repository root before using the developer commands below.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -e nuevo_ui/backend
+```
+
 ## Production build & deploy (RPi, no ROS2)
+
+Use this standalone mode only when the Pi Docker bridge is stopped. It listens on all network interfaces. Keep it on a trusted network and change the initial account credentials before granting other users access.
 
 The frontend must be compiled to static files so `nuevo_bridge` can serve everything on a single port.
 
@@ -42,7 +52,7 @@ cd backend && NUEVO_SERIAL_PORT=/dev/ttyAMA0 python3 -m nuevo_bridge
 
 Access the UI from any browser on the local network at `http://<rpi-hostname>:8000`.
 
-Default login:
+### Initial local login
 ```
 username: user
 password: 162
@@ -123,28 +133,7 @@ See [`../ros2_ws/README.md`](../ros2_ws/README.md) for Docker setup and ROS2 int
 
 All messages are JSON. The frontend connects to `ws://<host>/ws?token=<jwt>`.
 
-**Bridge → browser (telemetry topics):**
-
-| Topic | Description |
-|-------|-------------|
-| `system_status` | Arduino uptime, loop timing, error flags, enable masks |
-| `voltage` | Battery mV, 5V rail mV, servo rail mV |
-| `dc_status_all` | Position, velocity, PWM, PID state for all 4 DC motors |
-| `step_status_all` | State, position, speed for all 4 steppers |
-| `servo_status_all` | Enable mask and pulse width for all 16 servo channels |
-| `io_status` | Button states, LED brightness, NeoPixel colors |
-| `imu` | Quaternion, accel/gyro/mag, calibration state |
-| `kinematics` | x, y, θ, vx, vy, ωz from wheel odometry |
-| `connection` | Serial port stats (rx/tx bytes, CRC errors) |
-
-**Browser → bridge (commands):**
-`dc_enable`, `dc_set_velocity`, `dc_set_pwm`, `dc_set_position`, `set_pid`,
-`step_enable`, `step_move`, `step_home`, `step_set_params`,
-`servo_enable`, `servo_set`,
-`set_led`, `set_neopixel`,
-`sys_cmd`, `mag_cal_cmd`
-
-Full message formats and field definitions: [`docs/architecture.md`](docs/architecture.md)
+For example, `sys_state` carries the Mega uptime, `sys_power` carries supply readings and `io_input_state` carries the button mask. See the [message router](backend/nuevo_bridge/message_router.py) and [protocol reference](../docs/reference/COMMUNICATION_PROTOCOL.md) for the current names and payloads.
 
 ---
 

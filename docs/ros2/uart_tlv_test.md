@@ -1,6 +1,6 @@
 # UART TLV Communication Test - Raspberry Pi
 
-This directory contains the Python test script for verifying TLV protocol communication between Raspberry Pi and Arduino Mega 2560.
+This advanced test uses [the UART test script](../../ros2_ws/tests/test_uart_arduino.py) to check communication between the Pi and Mega. Run it from `ros2_ws/tests/` with the robot secured and the Pi bridge stopped. The two programs cannot share the serial port. For a normal connection check, use the [read-only walkthrough](../getting-started/robot.md).
 
 ## Hardware Setup
 
@@ -230,4 +230,4 @@ After successful UART test:
 
 ## Contact
 
-For issues or questions, contact the MAE 162 course staff.
+See [serial troubleshooting](troubleshooting.md) for common connection issues.

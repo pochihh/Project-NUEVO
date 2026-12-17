@@ -3,7 +3,7 @@
  * @brief Packed payload definitions for the NUEVO TLV protocol
  *
  * Source of truth:
- *   - docs/COMMUNICATION_PROTOCOL.md
+ *   - docs/reference/COMMUNICATION_PROTOCOL.md
  *   - tlv_protocol/TLV_Payloads.md
  *   - tlv_protocol/TLV_TypeDefs.json
  *

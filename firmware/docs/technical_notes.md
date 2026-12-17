@@ -181,7 +181,4 @@ with `FAULT_EVENT_MIN_INTERVAL_MS` limiting how often they are logged.
 
 The firmware still runs with relatively tight SRAM headroom on the Mega. The exact numbers vary by build flags, but debug/status features are the first thing to disable if you need more margin while preserving behavior.
 
-Recommended approach:
-
-1. keep the reporter on during bring-up and soak testing
-2. reduce report frequency or disable it for production-like runs if needed
+With Arduino AVR Boards 1.8.7, the default Mega build left 2,122 bytes of SRAM for local variables. Enabling verbose reporting left 1,676 bytes and triggered the compiler's low-memory warning. These are build estimates. Check actual stack usage under load before enabling periodic reports for extended operation.

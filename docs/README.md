@@ -1,30 +1,38 @@
-# Documentation Map
+# Learn with NUEVO
 
-This folder holds the cross-project documentation for Project NUEVO.
+[Project overview](../README.md) · [Hardware](../hardware/README.md) · [Instructor preparation](guides/instructors.md)
 
-The goal of this index is to make it clear which document owns which topic, so
-the repo does not drift into multiple competing "source of truth" files.
+## Start with what you have
 
-## Current Sources of Truth
+- **Laptop only** — [Run a simulated robot](getting-started/laptop.md) and learn to recognize its data.
+- **Assembled robot** — [Check the real connection](getting-started/robot.md) and discover where the browser gets its readings.
+- **New build** — [Choose parts and plan assembly](getting-started/build.md) with the wiring and revision checks for your hardware.
 
-| Topic | Primary document | Notes |
-|---|---|---|
-| Logical UART/TLV protocol design | [`COMMUNICATION_PROTOCOL.md`](COMMUNICATION_PROTOCOL.md) | Human-readable message semantics, framing, bootstrap, and streaming policy |
-| Exact TLV payload layouts | [`../tlv_protocol/TLV_Payloads.md`](../tlv_protocol/TLV_Payloads.md) | Byte-level payload definitions and sizes |
-| Numeric TLV IDs | [`../tlv_protocol/TLV_TypeDefs.json`](../tlv_protocol/TLV_TypeDefs.json) | Machine-readable type registry |
-| Cross-project conventions | [`DESIGN_GUIDELINES.md`](DESIGN_GUIDELINES.md) | Naming, numbering, source-of-truth rules, protocol update workflow |
-| Arduino firmware architecture | [`../firmware/README.md`](../firmware/README.md) | Firmware overview and firmware doc map |
-| Firmware subsystem details | [`../firmware/docs/README.md`](../firmware/docs/README.md) | Index of focused firmware implementation notes |
+## From a reading to a program
 
-## Hardware References
+| Milestone | Try this | What you learn |
+| --- | --- | --- |
+| 1. Observe | Find **Arduino → Uptime** in the browser. | How to tell if data is changing |
+| 2. Trace | [Follow uptime from the Mega to the Pi](reference/architecture.md). | What firmware, a bridge and a protocol do |
+| 3. Listen | [Read the same counter in ROS 2](getting-started/robot.md#read-your-first-ros-2-topic). | How one program publishes a topic and another subscribes |
+| 4. Respond | Read [the button and LED example](../ros2_ws/src/robot/robot/examples/user_io.py). Predict what changes when you press a button. | How a Python function turns inputs into actions |
+| 5. Move | Review [safety and faults](manual/MANUAL.md#9-safety-and-fault-handling) with an instructor before trying [motion basics](../ros2_ws/src/robot/robot/examples/motion_basics.py). | How feedback, stopping and state changes work |
+| 6. Explore | Study [sensor coordinates](reference/coordinates.md), [LiDAR](guides/lidar.md) or [vision](../ros2_ws/src/vision/README.md). | How to extend the same system to a different robot |
 
-The PDFs in this folder are hardware/vendor references used during firmware and
-board work:
+The laptop demo covers the first two steps. Reading a ROS 2 topic requires a ROS-enabled bridge. Treat every runnable robot example as potentially capable of moving hardware.
 
-- `A4988.pdf`
-- `ICM-20948.pdf`
-- `PCA9685.pdf`
-- `dc_motor_specs.pdf`
-- `lm61460-q1.pdf`
+## Set up and troubleshoot
 
-Treat them as reference material, not repo-specific source-of-truth documents.
+| Task | Guide |
+| --- | --- |
+| Prepare a Pi, flash firmware and check startup | [Instructor checklist](guides/instructors.md) · [Arduino build and upload](../firmware/README.md) · [Pi UART and camera](ros2/rpi_setup.md) |
+| Start, inspect or stop the Pi runtime | [Everyday operation](guides/operation.md) · [Docker reference](../ros2_ws/docker/README.md) |
+| Recover from missing data or a failed startup | [Connection checks](getting-started/robot.md#when-a-check-fails) · [ROS 2 troubleshooting](ros2/troubleshooting.md) · [Read-only Pi filesystem](guides/rpi_readonly_filesystem_fix.md) |
+| Work with additional devices | [Camera service](../ros2_ws/host_camera/README.md) · [LiDAR](guides/lidar.md) · [Global positioning](../ros2_ws/src/global_gps/README.md) |
+
+## Engineering references
+
+- **Electronics** — [Board revisions](../hardware/nuevo-board/README.md), [drivers](../hardware/motor-drivers/README.md), [mechanical model](../hardware/mechanical/README.md) and the [Rev. B board and firmware manual](manual/MANUAL.md).
+- **Embedded control** — [Firmware architecture and subsystem notes](../firmware/docs/README.md), [configuration](../firmware/arduino/src/config.h) and [tests](../firmware/tests/README.md).
+- **Communication** — [Protocol behavior](reference/COMMUNICATION_PROTOCOL.md), [numeric IDs](../tlv_protocol/TLV_TypeDefs.json), [payloads](../tlv_protocol/TLV_Payloads.md) and [design conventions](reference/DESIGN_GUIDELINES.md).
+- **Software** — [Web UI and bridge](../nuevo_ui/README.md), [ROS 2 internals](ros2/README.md), [robot API](../ros2_ws/src/robot/robot/API_REFERENCE.md) and [examples](../ros2_ws/src/robot/robot/examples/README.md).

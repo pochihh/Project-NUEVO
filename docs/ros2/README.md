@@ -1,6 +1,6 @@
-# ROS2 Docs
+# ROS 2 engineering guides
 
-Workspace-level ROS2 documentation lives here.
+Start with the [first connection](../getting-started/robot.md) and [everyday operation](../guides/operation.md) guides. The integration and UART tests below are for supervised hardware work.
 
 Use these files for stack-level design, setup, and testing notes:
 

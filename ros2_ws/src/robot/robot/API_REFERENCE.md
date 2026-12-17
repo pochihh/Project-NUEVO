@@ -3,7 +3,7 @@
 Deep reference for `robot.py`. Use this when you need parameter details,
 ROS topic context, or information about firmware behavior.
 
-For a quick start, read [`README.md`](README.md) first.
+For a quick start, read [Robot overview](../README.md) first.
 For worked examples, see [`examples/README.md`](examples/README.md).
 
 ---

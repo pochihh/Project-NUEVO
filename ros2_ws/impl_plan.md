@@ -138,7 +138,7 @@ See `ros2_ws/TEST_INSTRUCTIONS.md`
 
 ---
 
-## Codex Review Findings Applied
+## Review findings addressed
 
 **P1** (fixed `70e6b7f`): sensor_msgs unconditional import in robot.py — wrapped in try/except
 **P2** (fixed `70e6b7f`): test_position_fusion_runtime imports stale module path — updated to examples.position_fusion_demo

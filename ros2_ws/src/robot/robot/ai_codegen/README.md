@@ -1,8 +1,7 @@
 # AI Code Generation from UML Statechart
 
-This folder contains everything needed to generate a `main.py` FSM from a UML
-statechart design using any AI coding agent (Claude Code, Codex, Gemini CLI,
-Cursor, etc.).
+Use this guide with an AI coding assistant to turn a UML statechart into a
+finite state machine in `main.py`.
 
 ## What's in this folder
 
@@ -143,8 +142,8 @@ Attach files as context using the IDE's attachment feature. For multi-file
 designs, open all files in the editor before prompting. Also keep
 `ai_agent_codegen.md` open so it is included in the context window.
 
-### Gemini CLI / Codex CLI
-Pass files via the CLI's `--file` or `--context` flags. If the agent cannot
+### Command-line assistants
+Attach the design files using your tool's file input option. If the agent cannot
 read images, export the diagram as PlantUML or Mermaid text, or write a plain
 text description using the notation from `uml_statechart_guide.md`.
 

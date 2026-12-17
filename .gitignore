@@ -6,7 +6,7 @@
 .claude/
 .agents/
 plugins/
-.codex
+/.*/skills/
 .vscode/
 .local/
 .agents/

@@ -295,13 +295,14 @@ odometry-reset frame, without GPS position fusion.
 Returns the current navigation pose `(x, y, theta_deg)` in the current unit
 and degrees.
 
-Before GPS has been incorporated, this is raw odometry. After the first
-accepted GPS fix has been incorporated, this becomes the GPS/odometry fused
-position. `theta_deg` is always the current navigation heading.
+Before the first GPS fix reaches the position filter, all three values come
+from wheel odometry. After that fix, the pose uses the fused position and
+heading. To read the IMU-corrected heading without GPS, use
+`get_fused_orientation()`.
 
-Returns `(0.0, 0.0, initial_theta_deg)` until the first kinematics message
-arrives. Call `wait_for_pose_update()` after `reset_odometry()` to ensure
-the next `get_pose()` reflects the reset.
+Wait for the first kinematics message before using the pose. After
+`reset_odometry()`, call `wait_for_odometry_reset()` to check that the firmware
+has acknowledged the reset.
 
 #### `has_fused_pose() → bool`
 Returns `True` once GPS has been incorporated into the position filter.
@@ -599,9 +600,9 @@ Replace the active position-fusion strategy with any `SensorFusion` subclass.
 Requires `enable_imu()` before first use.
 
 #### `enable_imu() → None`
-Subscribe to `/sensor_imu`. From this point on, the AHRS quaternion is
-blended into the heading returned by `get_pose()` whenever the magnetometer
-is calibrated.
+Subscribe to `/sensor_imu`. With a calibrated magnetometer, the default
+orientation filter combines the IMU heading with wheel odometry on each
+kinematics update.
 
 #### `get_imu() → SensorImu | None`
 Cached `/sensor_imu` at 25 Hz (after `enable_imu()`).
@@ -612,8 +613,9 @@ Key fields: `quat_w/x/y/z`, `earth_acc_x/y/z`, `raw_acc_x/y/z`,
 #### `get_fused_orientation() → float`
 Return the sensor-fused heading in degrees. Blends the absolute AHRS heading
 (corrects long-term drift) with wheel odometry (smooth, short-term accurate).
-Before `enable_imu()` or before magnetometer calibration, returns raw odometry
-theta. Same value as `get_pose()[2]`.
+With the default filter, this follows wheel odometry until a calibrated IMU
+reading arrives. This method works independently of GPS. The heading in
+`get_pose()[2]` switches to the fused value once the first GPS fix is incorporated.
 
 #### `set_imu_z_down(z_down: bool) → None`
 Configure the IMU mounting orientation. Set `True` when the sensor is mounted

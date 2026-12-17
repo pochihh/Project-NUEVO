@@ -1,6 +1,21 @@
-# Simulator checks
+# Laptop tests
 
-Run the following commands from the project root on the laptop. Start with the [student walkthrough](../docs/getting-started/laptop.md) for an explanation of the commands. Use the simulator for the synthetic data tests.
+Run commands from the project root on your laptop. Choose the check that matches your goal.
+
+| Goal | What runs |
+| --- | --- |
+| Check the Python robot code | [Unit tests](#robot-unit-tests) feed sample readings to individual functions. They need no running simulator, browser, or hardware. |
+| Check that the whole system works together | [Simulator checks](#1--check-startup-and-telemetry) start the mock Arduino, LiDAR, ROS 2 bridge and dashboard. For your first session, follow the [student walkthrough](../docs/getting-started/laptop.md). |
+
+## Robot unit tests
+
+With Docker running, this command builds the laptop image if needed, runs the tests in a temporary container, then removes that container. It skips the normal bridge startup.
+
+```sh
+docker compose run --rm --no-deps --build --entrypoint python3 ros2_runtime -m unittest discover -b -s src/robot/test
+```
+
+Expect the report to end with `OK`. These tests cover navigation, sensor fusion, obstacle tracking and motor commands using simulated inputs. They cannot confirm that a physical robot will move or stop correctly.
 
 ## 1 — Check startup and telemetry
 
@@ -49,7 +64,9 @@ float32 robot_theta
 
 ---
 
-## 3 — Path planner tests
+## 3 — Run just the planner tests
+
+If the simulator is already running, use its container for a quick check of the path planner.
 
 ```bash
 docker compose exec ros2_runtime python3 -m unittest discover -s src/robot/test -p test_path_planner.py

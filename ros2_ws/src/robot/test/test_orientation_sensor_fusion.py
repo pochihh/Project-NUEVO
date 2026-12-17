@@ -1,113 +1,19 @@
 from __future__ import annotations
 
-import importlib
 import math
-import sys
-import types
 import unittest
-from pathlib import Path
 
-package_root = Path(__file__).resolve().parents[1]
-if str(package_root) not in sys.path:
-    sys.path.insert(0, str(package_root))
-
+from robot_fakes import FakeNode, RobotTestCase, make_kinematics, make_tag
 from robot.sensor_fusion import OrientationComplementaryFilter
 from robot.path_planner import PurePursuitPlanner
 
-
-# ---------------------------------------------------------------------------
-# Minimal ROS 2 / bridge_interfaces stubs (no ROS installation required)
-# ---------------------------------------------------------------------------
-
-def _install_fake_robot_dependencies() -> None:
-    if "rclpy" in sys.modules:
-        return
-
-    rclpy = types.ModuleType("rclpy")
-    rclpy_node = types.ModuleType("rclpy.node")
-    rclpy_node.Node = type("Node", (), {})
-    rclpy.node = rclpy_node
-    sys.modules["rclpy"] = rclpy
-    sys.modules["rclpy.node"] = rclpy_node
-
-    bridge_interfaces = types.ModuleType("bridge_interfaces")
-    bridge_interfaces_msg = types.ModuleType("bridge_interfaces.msg")
-    bridge_interfaces_srv = types.ModuleType("bridge_interfaces.srv")
-
-    for name in [
-        "DCEnable", "DCHome", "DCPid", "DCPidReq", "DCPidSet", "DCResetPosition",
-        "DCSetPosition", "DCSetPwm", "DCSetVelocity", "DCStateAll",
-        "IOInputState", "IOOutputState", "IOSetLed", "IOSetNeopixel", "SensorImu",
-        "SensorKinematics", "ServoEnable", "ServoSet", "ServoStateAll",
-        "StepConfig", "StepConfigReq", "StepConfigSet", "StepEnable", "StepHome",
-        "StepMove", "StepStateAll",
-        "SysOdomParamReq", "SysOdomParamRsp", "SysOdomParamSet",
-        "SysOdomReset", "SystemConfig", "SystemDiag", "SystemInfo",
-        "SystemPower", "SystemState", "TagDetectionArray",
-    ]:
-        setattr(bridge_interfaces_msg, name, type(name, (), {}))
-
-    class SetFirmwareState:
-        class Request:
-            def __init__(self) -> None:
-                self.target_state = 0
-                self.timeout_sec = 0.0
-
-    bridge_interfaces_srv.SetFirmwareState = SetFirmwareState
-    bridge_interfaces.msg = bridge_interfaces_msg
-    bridge_interfaces.srv = bridge_interfaces_srv
-    sys.modules["bridge_interfaces"] = bridge_interfaces
-    sys.modules["bridge_interfaces.msg"] = bridge_interfaces_msg
-    sys.modules["bridge_interfaces.srv"] = bridge_interfaces_srv
-
-
-class FakePublisher:
-    def __init__(self, topic: str) -> None:
-        self.topic = topic
-        self.published: list = []
-
-    def publish(self, msg) -> None:
-        self.published.append(msg)
-
-
-class FakeNode:
-    def __init__(self) -> None:
-        self.publishers: dict[str, FakePublisher] = {}
-
-    def create_publisher(self, _msg_type, topic: str, _qos: int) -> FakePublisher:
-        pub = FakePublisher(topic)
-        self.publishers[topic] = pub
-        return pub
-
-    def create_subscription(self, *_args, **_kwargs):
-        return None
-
-    def create_client(self, *_args, **_kwargs):
-        class _FakeClient:
-            def wait_for_service(self, **_kw): return True
-            def call_async(self, _req):
-                f = types.SimpleNamespace(done=lambda: True, result=lambda: None,
-                                         add_done_callback=lambda _cb: None)
-                return f
-        return _FakeClient()
-
-    def get_logger(self):
-        return types.SimpleNamespace(error=lambda _m: None)
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 def _make_imu(module, *, mag_calibrated: bool, mag_x: float, mag_y: float):
     msg = module.SensorImu()
     msg.mag_calibrated = mag_calibrated
     msg.mag_x = mag_x
     msg.mag_y = mag_y
-    # robot._on_imu now extracts heading from the Madgwick quaternion rather
-    # than raw atan2(mag_y, mag_x).  Build a flat-robot (roll=pitch=0)
-    # quaternion whose yaw matches the heading implied by the mag vector so
-    # that all existing test expectations remain valid.
+    # Encode the requested planar heading as a level IMU quaternion.
     yaw = math.atan2(mag_y, mag_x)
     msg.quat_w = math.cos(yaw / 2.0)
     msg.quat_x = 0.0
@@ -116,34 +22,7 @@ def _make_imu(module, *, mag_calibrated: bool, mag_x: float, mag_y: float):
     return msg
 
 
-def _make_kin(module, *, theta: float, x: float = 0.0, y: float = 0.0):
-    msg = module.SensorKinematics()
-    msg.x = x
-    msg.y = y
-    msg.theta = theta
-    msg.vx = 0.0
-    msg.vy = 0.0
-    msg.v_theta = 0.0
-    return msg
-
-
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
-
-class OrientationSensorFusionTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        _install_fake_robot_dependencies()
-        package_root = Path(__file__).resolve().parents[1]
-        if str(package_root) not in sys.path:
-            sys.path.insert(0, str(package_root))
-        cls.mod = importlib.import_module("robot.robot")
-
-    def setUp(self) -> None:
-        self.node = FakeNode()
-        self.robot = self.mod.Robot(self.node)
-
+class OrientationSensorFusionTests(RobotTestCase):
     # ------------------------------------------------------------------
     # Initial state
     # ------------------------------------------------------------------
@@ -160,25 +39,25 @@ class OrientationSensorFusionTests(unittest.TestCase):
         # Deliver an IMU message with AHRS pointing north but uncalibrated.
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=False, mag_x=1.0, mag_y=0.0))
         # Kinematics says robot is facing 45°.
-        self.robot._on_kinematics(_make_kin(self.mod, theta=math.radians(45.0)))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=math.radians(45.0)))
 
         self.assertAlmostEqual(self.robot.get_fused_orientation(), 45.0, places=6)
 
     def test_no_imu_message_fused_theta_equals_odometry(self) -> None:
         # Without any IMU message at all, _ahrs_heading remains None.
-        self.robot._on_kinematics(_make_kin(self.mod, theta=math.radians(30.0)))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=math.radians(30.0)))
 
         self.assertAlmostEqual(self.robot.get_fused_orientation(), 30.0, places=6)
 
     # ------------------------------------------------------------------
-    # AHRS heading extraction from atan2(mag_y, mag_x)
+    # Heading from the IMU quaternion
     # ------------------------------------------------------------------
 
     def test_ahrs_heading_east_is_zero(self) -> None:
         # mag_x > 0, mag_y == 0 → atan2(0, 1) = 0 rad
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=1.0, mag_y=0.0))
         self.robot.set_orientation_fusion_alpha(1.0)
-        self.robot._on_kinematics(_make_kin(self.mod, theta=0.0))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
         self.assertAlmostEqual(self.robot.get_fused_orientation(), 0.0, places=6)
 
@@ -186,7 +65,7 @@ class OrientationSensorFusionTests(unittest.TestCase):
         # mag_x == 0, mag_y > 0 → atan2(1, 0) = π/2 rad = 90°
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
         self.robot.set_orientation_fusion_alpha(1.0)
-        self.robot._on_kinematics(_make_kin(self.mod, theta=0.0))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
         self.assertAlmostEqual(self.robot.get_fused_orientation(), 90.0, places=6)
 
@@ -194,7 +73,7 @@ class OrientationSensorFusionTests(unittest.TestCase):
         # mag_x < 0, mag_y == 0 → atan2(0, -1) = π rad = 180°
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=-1.0, mag_y=0.0))
         self.robot.set_orientation_fusion_alpha(1.0)
-        self.robot._on_kinematics(_make_kin(self.mod, theta=0.0))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
         # math.degrees(math.pi) ≈ 180.0
         self.assertAlmostEqual(
@@ -205,7 +84,7 @@ class OrientationSensorFusionTests(unittest.TestCase):
         # mag_x == 0, mag_y < 0 → atan2(-1, 0) = -π/2 rad = -90°
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=-1.0))
         self.robot.set_orientation_fusion_alpha(1.0)
-        self.robot._on_kinematics(_make_kin(self.mod, theta=0.0))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
         self.assertAlmostEqual(self.robot.get_fused_orientation(), -90.0, places=6)
 
@@ -218,7 +97,7 @@ class OrientationSensorFusionTests(unittest.TestCase):
         self.robot.set_orientation_fusion_alpha(0.0)
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
         odom_theta = math.radians(30.0)
-        self.robot._on_kinematics(_make_kin(self.mod, theta=odom_theta))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=odom_theta))
 
         self.assertAlmostEqual(
             self.robot.get_fused_orientation(), math.degrees(odom_theta), places=6
@@ -229,7 +108,7 @@ class OrientationSensorFusionTests(unittest.TestCase):
         self.robot.set_orientation_fusion_alpha(1.0)
         mag_heading = math.atan2(1.0, 0.0)  # π/2
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
-        self.robot._on_kinematics(_make_kin(self.mod, theta=0.0))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
         self.assertAlmostEqual(
             self.robot.get_fused_orientation(), math.degrees(mag_heading), places=6
@@ -243,7 +122,7 @@ class OrientationSensorFusionTests(unittest.TestCase):
         mag_heading = math.atan2(1.0, 0.0)  # π/2
         odom_theta = math.radians(10.0)
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
-        self.robot._on_kinematics(_make_kin(self.mod, theta=odom_theta))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=odom_theta))
 
         diff = math.atan2(
             math.sin(mag_heading - odom_theta),
@@ -272,7 +151,7 @@ class OrientationSensorFusionTests(unittest.TestCase):
             self.mod, mag_calibrated=True,
             mag_x=math.cos(mag_rad), mag_y=math.sin(mag_rad),
         ))
-        self.robot._on_kinematics(_make_kin(self.mod, theta=odom_rad))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=odom_rad))
 
         diff = math.atan2(
             math.sin(mag_rad - odom_rad),
@@ -296,7 +175,7 @@ class OrientationSensorFusionTests(unittest.TestCase):
             self.mod, mag_calibrated=True,
             mag_x=math.cos(mag_rad), mag_y=math.sin(mag_rad),
         ))
-        self.robot._on_kinematics(_make_kin(self.mod, theta=odom_rad))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=odom_rad))
 
         diff = math.atan2(
             math.sin(mag_rad - odom_rad),
@@ -318,7 +197,7 @@ class OrientationSensorFusionTests(unittest.TestCase):
             self.mod, mag_calibrated=True,
             mag_x=math.cos(theta), mag_y=math.sin(theta),
         ))
-        self.robot._on_kinematics(_make_kin(self.mod, theta=theta))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=theta))
 
         self.assertAlmostEqual(self.robot.get_fused_orientation(), 45.0, places=5)
 
@@ -334,7 +213,7 @@ class OrientationSensorFusionTests(unittest.TestCase):
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=1.0, mag_y=0.0))
         # Second message: points north (90°)
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
-        self.robot._on_kinematics(_make_kin(self.mod, theta=0.0))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
         self.assertAlmostEqual(self.robot.get_fused_orientation(), 90.0, places=6)
 
@@ -350,51 +229,45 @@ class OrientationSensorFusionTests(unittest.TestCase):
 
         # Phase 1: calibrated, mag = east (0°), odom = 0° → fused = 0°.
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=1.0, mag_y=0.0))
-        self.robot._on_kinematics(_make_kin(self.mod, theta=0.0))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=0.0))
         self.assertAlmostEqual(self.robot.get_fused_orientation(), 0.0, places=5)
 
         # Phase 2: calibration lost.  _ahrs_heading must be cleared so the
         # filter falls back to pure odometry even though odom drifted to 60°.
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=False, mag_x=0.0, mag_y=1.0))
-        self.robot._on_kinematics(_make_kin(self.mod, theta=math.radians(60.0)))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=math.radians(60.0)))
         # Pure odometry: fused must equal the odometry input exactly.
         self.assertAlmostEqual(self.robot.get_fused_orientation(), 60.0, places=5)
 
         # Phase 3: recalibrated pointing north (90°), odom still 60°.
         # alpha=0.5 → fused = 60 + 0.5*(90−60) = 75°.
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
-        self.robot._on_kinematics(_make_kin(self.mod, theta=math.radians(60.0)))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=math.radians(60.0)))
         self.assertAlmostEqual(self.robot.get_fused_orientation(), 75.0, places=5)
 
     def test_kinematics_callback_sets_pose_event(self) -> None:
         # _on_kinematics must pulse the pose_event so wait_for_pose_update() works.
-        self.robot._on_kinematics(_make_kin(self.mod, theta=0.0))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=0.0))
         # After the callback the event is immediately cleared; the pulse should
         # have occurred, so the event object itself is the correct observable.
         # We can verify by checking that no exception was raised and _pose updated.
         x, y, theta = self.robot._pose
         self.assertAlmostEqual(theta, 0.0, places=6)
 
-    # ------------------------------------------------------------------
-    # get_pose() returns raw odometry, NOT fused heading
-    # ------------------------------------------------------------------
-
-    def test_get_pose_theta_matches_fused_orientation(self) -> None:
-        # get_pose() theta and get_fused_orientation() must always agree —
-        # both expose the sensor-fused heading so navigation benefits from
-        # AHRS correction without extra API calls.
+    def test_navigation_uses_fused_heading_after_first_gps_fix(self) -> None:
         self.robot.set_orientation_fusion_alpha(0.5)
-        odom_theta = math.radians(20.0)
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
-        self.robot._on_kinematics(_make_kin(self.mod, theta=odom_theta))
+        odometry = make_kinematics(self.mod, theta=math.radians(20.0))
+        self.robot._on_kinematics(odometry)
 
-        _, _, pose_theta_deg = self.robot.get_pose()
-        fused_deg = self.robot.get_fused_orientation()
+        # Orientation is already available, while navigation still uses odometry.
+        self.assertAlmostEqual(self.robot.get_fused_orientation(), 55.0)
+        self.assertAlmostEqual(self.robot.get_pose()[2], 20.0)
 
-        # Both must return the same fused heading.
-        self.assertAlmostEqual(pose_theta_deg, fused_deg, places=6)
-        # And it must differ from the raw odometry (mag pulled it toward 90°).
-        self.assertNotAlmostEqual(pose_theta_deg, math.degrees(odom_theta), places=2)
+        self.robot._on_tag_detections(make_tag(self.mod, x_m=0.1, y_m=0.2))
+        self.robot._on_kinematics(odometry)
+        self.assertAlmostEqual(self.robot.get_pose()[2], 55.0)
+        self.assertAlmostEqual(self.robot.get_odometry_pose()[2], 20.0)
 
     # ------------------------------------------------------------------
     # Alpha clamping
@@ -422,7 +295,7 @@ class OrientationSensorFusionTests(unittest.TestCase):
         # If the value were in radians, π/2 rad ≈ 1.57 which is clearly not 90.
         self.robot.set_orientation_fusion_alpha(1.0)
         self.robot._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
-        self.robot._on_kinematics(_make_kin(self.mod, theta=0.0))
+        self.robot._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
         result = self.robot.get_fused_orientation()
         self.assertGreater(result, 2.0)   # would be ≈ 1.57 if accidentally radians
@@ -452,26 +325,18 @@ def _drive_robot(mod, node, *, imu_mag_x, imu_mag_y, mag_calibrated,
     so the fusion runs with the intended strategy from the first update.
     """
     robot = mod.Robot(node)
-    imu = mod.SensorImu()
-    imu.mag_calibrated = mag_calibrated
-    imu.mag_x = imu_mag_x
-    imu.mag_y = imu_mag_y
-    yaw = math.atan2(imu_mag_y, imu_mag_x)
-    imu.quat_w = math.cos(yaw / 2.0)
-    imu.quat_x = 0.0
-    imu.quat_y = 0.0
-    imu.quat_z = math.sin(yaw / 2.0)
-    robot._on_imu(imu)
+    robot._on_imu(_make_imu(
+        mod, mag_calibrated=mag_calibrated, mag_x=imu_mag_x, mag_y=imu_mag_y,
+    ))
     if strategy is not None:
         robot.set_orientation_fusion_strategy(strategy)
-    kin = mod.SensorKinematics()
-    kin.x = 0.0; kin.y = 0.0; kin.theta = odom_theta
-    kin.vx = vx; kin.vy = vy; kin.v_theta = v_theta
+    kin = make_kinematics(mod, theta=odom_theta)
+    kin.vx, kin.vy, kin.v_theta = vx, vy, v_theta
     robot._on_kinematics(kin)
     return robot
 
 
-class FusedPurePursuitTests(unittest.TestCase):
+class FusedPurePursuitTests(RobotTestCase):
     """
     Verify that sensor-fused heading drives PurePursuit steering differently
     than raw odometry heading, and that each fusion strategy produces the
@@ -481,11 +346,6 @@ class FusedPurePursuitTests(unittest.TestCase):
     PLANNER = PurePursuitPlanner(lookahead_dist=100.0, max_angular=2.0)
     WAYPOINTS_NORTH = __import__("numpy").array([[0.0, 200.0]])  # directly north
     MAX_V = 100.0
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        _install_fake_robot_dependencies()
-        cls.mod = importlib.import_module("robot.robot")
 
     def setUp(self) -> None:
         self.node = FakeNode()
@@ -548,7 +408,7 @@ class FusedPurePursuitTests(unittest.TestCase):
             odom_theta=0.0,
         )
         robot_fused.set_orientation_fusion_alpha(1.0)
-        robot_fused._on_kinematics(_make_kin(self.mod, theta=0.0))
+        robot_fused._on_kinematics(make_kinematics(self.mod, theta=0.0))
         _, ang_fused = self._velocity_from_fused(robot_fused)
 
         # Fused (90°) is aligned with north waypoint → near-zero angular.
@@ -572,7 +432,7 @@ class FusedPurePursuitTests(unittest.TestCase):
             odom_theta=0.0,
         )
         robot_fused.set_orientation_fusion_alpha(1.0)
-        robot_fused._on_kinematics(_make_kin(self.mod, theta=0.0))
+        robot_fused._on_kinematics(make_kinematics(self.mod, theta=0.0))
         _, ang_fused = self._velocity_from_fused(robot_fused)
 
         self.assertGreater(ang_no_fusion, 0.0)              # uncalibrated: turn left toward north
@@ -593,7 +453,7 @@ class FusedPurePursuitTests(unittest.TestCase):
                 odom_theta=0.0,
             )
             robot.set_orientation_fusion_alpha(alpha)
-            robot._on_kinematics(_make_kin(self.mod, theta=0.0))
+            robot._on_kinematics(make_kinematics(self.mod, theta=0.0))
             headings.append(robot.get_fused_orientation())
 
         self.assertTrue(all(a <= b for a, b in zip(headings, headings[1:])))
@@ -609,7 +469,7 @@ class FusedPurePursuitTests(unittest.TestCase):
             odom_theta=0.0,
         )
         robot_no_correction.set_orientation_fusion_alpha(0.0)
-        robot_no_correction._on_kinematics(_make_kin(self.mod, theta=0.0))
+        robot_no_correction._on_kinematics(make_kinematics(self.mod, theta=0.0))
         _, ang_no = self._velocity_from_fused(robot_no_correction)
 
         robot_full = _drive_robot(
@@ -618,7 +478,7 @@ class FusedPurePursuitTests(unittest.TestCase):
             odom_theta=0.0,
         )
         robot_full.set_orientation_fusion_alpha(1.0)
-        robot_full._on_kinematics(_make_kin(self.mod, theta=0.0))
+        robot_full._on_kinematics(make_kinematics(self.mod, theta=0.0))
         _, ang_full = self._velocity_from_fused(robot_full)
 
         self.assertGreater(ang_no, 0.0)                         # must turn left
@@ -637,12 +497,12 @@ class FusedPurePursuitTests(unittest.TestCase):
         )
         # Start with zero-alpha complementary → fused == odom
         robot.set_orientation_fusion_alpha(0.0)
-        robot._on_kinematics(_make_kin(self.mod, theta=0.0))
+        robot._on_kinematics(make_kinematics(self.mod, theta=0.0))
         _, ang_before = self._velocity_from_fused(robot)
 
         # Switch to full-AHRS complementary
         robot.set_orientation_fusion_strategy(OrientationComplementaryFilter(alpha=1.0))
-        robot._on_kinematics(_make_kin(self.mod, theta=0.0))
+        robot._on_kinematics(make_kinematics(self.mod, theta=0.0))
         _, ang_after = self._velocity_from_fused(robot)
 
         self.assertNotAlmostEqual(ang_before, ang_after, places=3)

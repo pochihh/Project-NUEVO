@@ -7,18 +7,19 @@ Helps students tune ``POSITION_FUSION_ALPHA`` by driving the robot in a straight
 line along the robot's initial forward direction between two marked spots on
 the floor.
 
-The test does not assume the robot starts at the GPS/world origin. Instead,
-when GPS is first acquired it records the current odometry position and uses
-that as the translation offset for the GPS frame. After that, the fused
-position behaves in the robot's odometry/world frame and students can tune
-``POSITION_FUSION_ALPHA`` directly against the marked travel distance.
+The demo starts with zero GPS translation. The first GPS fix sets the
+starting point for measuring the requested drive distance. The lateral
+drift plot uses that point as its X reference.
 
 Setup
 -----
-1. Mark two spots on the floor separated by ``DRIVE_DISTANCE_MM`` along the
-   +Y axis.  Place the robot on the first spot facing forward (+Y).
-2. Mark the destination spot with an X.
-3. Run the test.  The robot drives to the second spot and stops.
+1. Plan a supervised run with clearance for the full search distance,
+   ``DRIVE_DISTANCE_MM + GPS_SEARCH_EXTRA_MM`` (3 m at the default settings).
+   Identify how to disconnect actuator power before starting.
+2. Place the robot at the start marker facing forward (+Y).
+3. The robot drives until it covers the requested distance after acquiring
+   GPS or reaches the overall distance limit, whichever comes first.
+   Monitor odometry and be ready to stop manually if readings stop updating.
 4. Check the plots:
    - **Forward progress over time** — how closely the fused estimate tracks the
      target distance. If fused progress drifts away from the target line the
@@ -224,8 +225,7 @@ def _drive_straight(robot: Robot, rec: _Record) -> None:
     print(
         f"[position_fusion_demo] Driving in world-Y direction for {DRIVE_DISTANCE_MM:.0f} mm "
         f"at {DRIVE_SPEED_MM_S:.0f} mm/s  alpha={POSITION_FUSION_ALPHA}\n"
-        f"[position_fusion_demo] GPS frame will be translated to match odometry "
-        f"at first acquisition.\n"
+        f"[position_fusion_demo] The measurement distance starts at the first GPS fix.\n"
         f"[position_fusion_demo] If GPS is not acquired within {DRIVE_DISTANCE_MM:.0f} mm, "
         f"the robot will continue up to {GPS_SEARCH_EXTRA_MM:.0f} mm further to find "
         f"GPS coverage (total cap: {max_dist:.0f} mm)."
@@ -240,33 +240,12 @@ def _drive_straight(robot: Robot, rec: _Record) -> None:
         # Raw odometry (private, accessed here for diagnostic purposes only)
         with robot._lock:
             odom_x, odom_y, _ = robot._pose
-            gps_x_mm = robot._gps_x_mm
-            gps_y_mm = robot._gps_y_mm
 
-        gps_on = robot.is_gps_active() # for information purposes
+        gps_on = robot.is_gps_active()
         if gps_on and not gps_aligned:
-        #    # Align the GPS frame translation to the odometry/world frame
-        #    # the moment GPS first becomes available.
-        #    learned_offset_x = odom_x - gps_x_mm
-        #    learned_offset_y = odom_y - gps_y_mm
-        #    robot.set_gps_offset(learned_offset_x, learned_offset_y)
             gps_aligned = True
             gps_acq_odom_x = odom_x
             gps_acq_odom_y = odom_y
-        #    dist_at_acq = math.hypot(odom_x - odom_x0, odom_y - odom_y0)
-        #    print(
-        #        f"[position_fusion_demo] GPS acquired at {dist_at_acq:.0f} mm — learned offset "
-        #        f"({learned_offset_x:.1f}, {learned_offset_y:.1f}) mm. "
-        #        f"Driving {DRIVE_DISTANCE_MM:.0f} mm more inside GPS range."
-        #    )
-        #    # Wait for the next tag update so the new offset is reflected in
-        #    # the internal GPS state before recording/using fused position.
-        #    continue
-
-
-        # algorithm:
-        # 1. if entered GPS region, use the gps reading (with the gps offset already in place, no need to add another gps offset)
-        # 2. start using the GPS x and y, and use the entrypoint gps location as the offset to add to the odometer
 
         fused_x_mm, fused_y_mm, _ = robot._get_pose_mm()
 
@@ -470,8 +449,6 @@ def _plot_results(rec: _Record) -> None:
 # =============================================================================
 
 def run(robot: Robot) -> None:
-    # Start with zero translation; the test learns the GPS→odom offset when
-    # the robot first enters GPS view.
     robot.set_gps_offset(0.0, 0.0)
     robot.set_position_fusion_alpha(POSITION_FUSION_ALPHA)
 

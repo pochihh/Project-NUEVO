@@ -1,63 +1,19 @@
-/**
- * @file test_voltage.ino
- * @brief Test sketch for voltage monitoring (Phase 5)
- *
- * This test validates:
- * - Battery voltage monitoring (A0 with 1:6 divider)
- * - 5V rail voltage monitoring (A1 with 1:2 divider)
- * - Servo rail voltage monitoring (A2 with 1:3 divider)
- * - ADC accuracy and calibration
- * - Low battery threshold detection
- *
- * Hardware Requirements:
- * - Arduino Mega 2560
- * - Voltage dividers on A0, A1, A2 (as per PCB specs)
- * - Battery connected (12V NiMH or 7.4-24V LiPo)
- * - 5V and servo power rails active
- *
- * Expected Behavior:
- * - Voltage readings update every second
- * - Values should match actual voltages (±5%)
- * - Low battery warning appears when battery < 10.5V
- * - ADC readings are stable (minimal noise)
- *
- * Voltage Divider Ratios (from config.h):
- * - Battery: 1:6 (50kΩ + 10kΩ) → 0-24V → 0-4V ADC
- * - 5V Rail: 1:2 → 0-10V → 0-5V ADC
- * - Servo Rail: 1:3 → 0-15V → 0-5V ADC
- *
- * Calibration:
- * - Compare readings to multimeter measurements
- * - Adjust divider ratios in config.h if needed
- * - Verify reference voltage (ADC_VREF = 5.0V)
- */
-
 #include "src/config.h"
 #include "src/pins.h"
 #include "src/modules/SensorManager.h"
 
-// ============================================================================
-// GLOBAL VARIABLES
-// ============================================================================
-
 uint32_t lastPrintTime = 0;
-const uint32_t PRINT_PERIOD_MS = 1000;  // 1Hz update rate
+const uint32_t PRINT_PERIOD_MS = 1000;
 
-// Statistics for noise measurement
 const uint8_t SAMPLE_COUNT = 10;
 float batteryReadings[SAMPLE_COUNT];
 uint8_t sampleIndex = 0;
 bool samplesReady = false;
 
-// ============================================================================
-// SETUP
-// ============================================================================
-
 void setup() {
-    // Initialize serial communication
     Serial.begin(115200);
     while (!Serial && millis() < 2000) {
-        ; // Wait for serial port to connect
+        ;
     }
 
     Serial.println();
@@ -66,7 +22,6 @@ void setup() {
     Serial.println(F("========================================"));
     Serial.println();
 
-    // Print configuration
     Serial.println(F("[Config] Voltage Divider Settings:"));
     Serial.print(F("  - Battery (A0): 1:"));
     Serial.print(VBAT_DIVIDER_RATIO, 1);
@@ -88,20 +43,18 @@ void setup() {
 
     Serial.print(F("  - ADC Resolution: "));
     Serial.print(ADC_RESOLUTION);
-    Serial.println(F(" bits (10-bit)"));
+    Serial.println(F(" levels (10-bit)"));
 
     Serial.print(F("  - Low Battery Threshold: "));
     Serial.print(VBAT_LOW_THRESHOLD, 1);
     Serial.println(F("V"));
     Serial.println();
 
-    // Initialize SensorManager
     Serial.println(F("[Setup] Initializing SensorManager..."));
     SensorManager::init();
     Serial.println(F("  - Voltage monitoring initialized"));
     Serial.println();
 
-    // Configure analog pins explicitly
 #if VBAT_ENABLED
     pinMode(PIN_VBAT_SENSE, INPUT);
 #endif
@@ -119,50 +72,41 @@ void setup() {
     Serial.println(F("========================================"));
     Serial.println();
 
-    // Print header
     printHeader();
 }
 
-// ============================================================================
-// MAIN LOOP
-// ============================================================================
-
 void loop() {
-    // Update sensor readings
-    SensorManager::update();
+    static uint32_t lastTick;
+    if (millis() - lastTick >= 1000 / SENSOR_UPDATE_FREQ_HZ) {
+        lastTick = millis();
+        SensorManager::tick();
+    }
 
-    // Print readings periodically
     if (millis() - lastPrintTime >= PRINT_PERIOD_MS) {
         lastPrintTime = millis();
 
-        // Get voltage readings
         float vbat = SensorManager::getBatteryVoltage();
         float v5 = SensorManager::get5VRailVoltage();
         float vservo = SensorManager::getServoVoltage();
         bool lowBattery = SensorManager::isBatteryLow();
 
-        // Store battery reading for statistics
         batteryReadings[sampleIndex] = vbat;
         sampleIndex = (sampleIndex + 1) % SAMPLE_COUNT;
         if (sampleIndex == 0) {
             samplesReady = true;
         }
 
-        // Print readings
         printReadings(vbat, v5, vservo, lowBattery);
 
-        // Print statistics every 10 samples
         if (samplesReady && sampleIndex == 0) {
             printStatistics();
         }
 
-        // Check for low battery
         if (lowBattery) {
             Serial.println(F("*** LOW BATTERY WARNING! ***"));
         }
     }
 
-    // Check for serial commands
     if (Serial.available() > 0) {
         char c = Serial.read();
 
@@ -190,7 +134,7 @@ void loop() {
 
             case '\n':
             case '\r':
-                // Ignore newlines
+
                 break;
 
             default:
@@ -202,38 +146,29 @@ void loop() {
     }
 }
 
-// ============================================================================
-// DISPLAY FUNCTIONS
-// ============================================================================
-
 void printHeader() {
     Serial.println(F("Time(s) | Battery  | 5V Rail  | Servo    | Status"));
     Serial.println(F("--------|----------|----------|----------|--------"));
 }
 
 void printReadings(float vbat, float v5, float vservo, bool lowBat) {
-    // Time since startup
     uint32_t seconds = millis() / 1000;
     if (seconds < 100) Serial.print(F(" "));
     if (seconds < 10) Serial.print(F(" "));
     Serial.print(seconds);
     Serial.print(F("     | "));
 
-    // Battery voltage
     if (vbat < 10.0f) Serial.print(F(" "));
     Serial.print(vbat, 2);
     Serial.print(F("V  | "));
 
-    // 5V rail voltage
     Serial.print(v5, 2);
     Serial.print(F("V  | "));
 
-    // Servo voltage
     if (vservo < 10.0f) Serial.print(F(" "));
     Serial.print(vservo, 2);
     Serial.print(F("V  | "));
 
-    // Status
     if (lowBat) {
         Serial.println(F("LOW!"));
     } else {
@@ -293,7 +228,6 @@ void printStatistics() {
         return;
     }
 
-    // Calculate statistics
     float sum = 0.0f;
     float min = batteryReadings[0];
     float max = batteryReadings[0];

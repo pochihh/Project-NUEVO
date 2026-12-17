@@ -1,19 +1,8 @@
-/**
- * @file SensorManager.cpp
- * @brief Implementation of centralized sensor management
- *
- * See SensorManager.h for design notes and usage.
- */
-
 #include "SensorManager.h"
 #include "PersistentStorage.h"
 #include "../pins.h"
 #include "../utility.h"
 #include <Wire.h>
-
-// ============================================================================
-// STATIC MEMBER INITIALIZATION
-// ============================================================================
 
 IMUDriver    SensorManager::imu_;
 FusionWrapper SensorManager::fusion_(IMU_UPDATE_FREQ_HZ, FUSION_GYRO_RECOVERY_DPS);
@@ -48,7 +37,7 @@ uint32_t SensorManager::updateCount_   = 0;
 uint32_t SensorManager::lastUpdateTime_ = 0;
 
 namespace {
-
+#if IMU_ENABLED
 void recordTiming(uint16_t elapsedUs,
                   uint16_t &avgUs,
                   uint16_t &peakUs,
@@ -65,6 +54,7 @@ void recordTiming(uint16_t elapsedUs,
         maxUs = elapsedUs;
     }
 }
+#endif
 
 void setIdentityMatrix(float matrix[9]) {
     for (uint8_t i = 0; i < 9; i++) {
@@ -74,41 +64,28 @@ void setIdentityMatrix(float matrix[9]) {
     matrix[4] = 1.0f;
     matrix[8] = 1.0f;
 }
-
-} // namespace
-
-// ============================================================================
-// INITIALIZATION
-// ============================================================================
+}
 
 void SensorManager::init() {
     if (initialized_) return;
 
-    // Bring up the shared I2C bus before any sensor or servo driver touches it.
-    // A wire timeout is essential here: without it, a sick device can hold
-    // setup() or the sensor task forever and starve UART servicing.
     Wire.begin();
     Wire.setClock(I2C_INIT_CLOCK_HZ);
     Wire.setWireTimeout(I2C_WIRE_TIMEOUT_US, true);
 
-    // ADC reference: use default (AVCC = 5 V)
     analogReference(DEFAULT);
 
-    // Initial voltage readings
     updateVoltages();
 
-    // --- IMU ---
 #if IMU_ENABLED
     imuInitialized_ = imu_.init(IMU_AD0_VAL);
 
     if (imuInitialized_) {
-        // Apply fusion settings from config.h
         fusion_.setSettings(FUSION_GAIN,
                             FUSION_ACCEL_REJECTION,
                             FUSION_MAG_REJECTION,
                             (float)FUSION_RECOVERY_PERIOD);
 
-        // Load magnetometer calibration from persistent storage if available
         initMagCalFromStorage();
 
 #ifdef DEBUG_SENSOR
@@ -126,9 +103,6 @@ void SensorManager::init() {
     }
 #endif
 
-    // Runtime polling restores the faster IMU-oriented bus speed on each tick,
-    // but leave init() with that same runtime baseline to avoid surprising any
-    // later startup-time users of the shared Wire bus.
     Wire.setClock(I2C_BUS_CLOCK_HZ);
 
     lastFusionMicros_ = micros();
@@ -142,17 +116,9 @@ void SensorManager::init() {
 #endif
 }
 
-// ============================================================================
-// tick — 100 Hz dispatcher (called from the soft scheduler)
-// ============================================================================
-
 void SensorManager::tick() {
     if (!initialized_) return;
 
-    // Other shared-bus users such as the PCA9685 servo driver may temporarily
-    // lower the Wire clock. Restore the sensor polling speed before every
-    // sensor-dispatch tick so IMU reads do not expand enough to starve the
-    // loop-owned DC compute round.
     Wire.setClock(I2C_BUS_CLOCK_HZ);
 
     static uint8_t counter = 0;
@@ -160,25 +126,17 @@ void SensorManager::tick() {
     lastUpdateTime_ = millis();
     updateCount_++;
 
-    update100Hz();                         // every tick    (100 Hz)
-    if ((counter & 1) == 0) update50Hz();  // even ticks   ( 50 Hz)
-    if (counter == 0)        update10Hz(); // tick 0 only  ( 10 Hz)
-
+#if IMU_ENABLED
+    updateImu();
+#endif
+    if (counter == 0) updateVoltages();
     if (++counter >= 10) counter = 0;
 }
 
-void SensorManager::isrTick() {
-    tick();
-}
-
-// ============================================================================
-// update100Hz — alternating IMU/Fusion lane (100 Hz)
-// ============================================================================
-
-void SensorManager::update100Hz() {
+#if IMU_ENABLED
+void SensorManager::updateImu() {
     static bool imuReadPhase = true;
 
-#if IMU_ENABLED
     if (imuReadPhase) {
         uint32_t imuStartUs = micros();
         if (imuInitialized_ && imu_.update(true)) {
@@ -231,28 +189,9 @@ void SensorManager::update100Hz() {
                      imuTimingPeakUs_,
                      imuTimingMaxUs_);
     }
-#endif
-
     imuReadPhase = !imuReadPhase;
 }
-
-void SensorManager::update50Hz() {
-    // Reserved medium-rate lane. The control-friendly profile alternates IMU
-    // bus reads and Fusion work above so a single sensor tick does not block
-    // loop() long enough to miss a DC control round.
-}
-
-// ============================================================================
-// update10Hz — Voltages (10 Hz)
-// ============================================================================
-
-void SensorManager::update10Hz() {
-    updateVoltages();
-}
-
-// ============================================================================
-// IMU / FUSION OUTPUT
-// ============================================================================
+#endif
 
 void SensorManager::getQuaternion(float& w, float& x, float& y, float& z) {
     fusion_.getQuaternion(w, x, y, z);
@@ -277,10 +216,6 @@ void SensorManager::clearTimingPeaks() {
     imuTimingPeakUs_ = 0;
 }
 
-// ============================================================================
-// VOLTAGE MONITORING
-// ============================================================================
-
 float SensorManager::getBatteryVoltage() { return batteryVoltage_; }
 float SensorManager::get5VRailVoltage()  { return rail5VVoltage_;  }
 float SensorManager::getServoVoltage()   { return servoVoltage_;   }
@@ -296,10 +231,6 @@ bool SensorManager::isBatteryCritical() {
 bool SensorManager::isBatteryOvervoltage() {
     return (batteryVoltage_ > VBAT_OVERVOLTAGE_V);
 }
-
-// ============================================================================
-// MAGNETOMETER CALIBRATION
-// ============================================================================
 
 void SensorManager::startMagCalibration() {
     if (isMagCalibrated()) {
@@ -322,11 +253,8 @@ void SensorManager::startMagCalibration() {
     magCal_.offsetX = magCal_.offsetY = magCal_.offsetZ = 0.0f;
     magCal_.savedToEeprom = false;
 
-    // Clear the active calibration during sampling so the bridge receives raw
-    // magnetometer values in the accel/gyro frame.
     imu_.clearMagCalibration();
 
-    // Revert to 6-DOF during calibration (mag data is unreliable without offsets)
     fusion_.reset();
 
 #ifdef DEBUG_SENSOR
@@ -399,10 +327,6 @@ void SensorManager::clearMagCalibration() {
 #endif
 }
 
-// ============================================================================
-// INTERNAL: LOAD FROM PERSISTENT STORAGE
-// ============================================================================
-
 void SensorManager::initMagCalFromStorage() {
     float ox, oy, oz;
     float matrix[9];
@@ -445,12 +369,7 @@ void SensorManager::restoreMagCalibrationBackup() {
     fusion_.reset();
 }
 
-// ============================================================================
-// INTERNAL: MAG CAL SAMPLING (called every IMU update while SAMPLING)
-// ============================================================================
-
 void SensorManager::updateMagCalSampling() {
-    // Offsets were zeroed by startMagCalibration(), so getMagX/Y/Z() returns raw µT.
     float mx = imu_.getMagX();
     float my = imu_.getMagY();
     float mz = imu_.getMagZ();
@@ -470,24 +389,16 @@ void SensorManager::updateMagCalSampling() {
 
     magCal_.sampleCount++;
 
-    // Compute running offsets (hard-iron = center of the ellipsoid)
     magCal_.offsetX = (magCal_.maxX + magCal_.minX) * 0.5f;
     magCal_.offsetY = (magCal_.maxY + magCal_.minY) * 0.5f;
     magCal_.offsetZ = (magCal_.maxZ + magCal_.minZ) * 0.5f;
 }
 
-// ============================================================================
-// INTERNAL: VOLTAGE MONITORING
-// ============================================================================
-
 void SensorManager::updateVoltages() {
-    // Battery (1:6 divider → multiply ADC voltage by 6)
     batteryVoltage_ = adcToVoltage(readADCAverage(PIN_VBAT_SENSE), 1.0f / 6.0f);
 
-    // 5V rail (1:2 divider → multiply by 2)
     rail5VVoltage_  = adcToVoltage(readADCAverage(PIN_V5_SENSE), 1.0f / 2.0f);
 
-    // Servo rail (1:3 divider → multiply by 3)
     servoVoltage_   = adcToVoltage(readADCAverage(PIN_VSERVO_SENSE), 1.0f / 3.0f);
 }
 
@@ -500,8 +411,7 @@ uint16_t SensorManager::readADCAverage(uint8_t pin, uint8_t numSamples) {
 }
 
 float SensorManager::adcToVoltage(uint16_t adcValue, float dividerRatio) {
-    // ADC input voltage
     float vADC = (adcValue / 1023.0f) * ADC_VREF;
-    // Actual voltage before the divider (dividerRatio = Vout / Vin, so Vin = Vout / ratio)
+
     return vADC / dividerRatio;
 }

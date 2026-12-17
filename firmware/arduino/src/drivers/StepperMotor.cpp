@@ -1,8 +1,3 @@
-/**
- * @file StepperMotor.cpp
- * @brief Implementation of stepper motor driver with acceleration
- */
-
 #include "StepperMotor.h"
 #include "../config.h"
 #include <util/atomic.h>
@@ -14,11 +9,7 @@ constexpr uint16_t kMinStartSpeedSps = 100U;
 constexpr uint16_t kMinStopSpeedSps = 10U;
 constexpr uint32_t kQ16Shift = 16U;
 constexpr uint16_t kStopIntervalTicks = TIMER_FREQ_HZ / kMinStopSpeedSps;
-} // namespace
-
-// ============================================================================
-// CONSTRUCTOR AND INITIALIZATION
-// ============================================================================
+}
 
 StepperMotor::StepperMotor()
     : stepperId_(0)
@@ -143,10 +134,6 @@ void StepperMotor::disable() {
 #endif
 }
 
-// ============================================================================
-// MOTION PARAMETERS
-// ============================================================================
-
 void StepperMotor::setMaxVelocity(uint16_t stepsPerSec) {
     uint16_t maxVelocity = stepsPerSec;
     if (maxVelocity > STEPPER_MAX_RATE_SPS) {
@@ -168,10 +155,6 @@ void StepperMotor::setAcceleration(uint16_t stepsPerSecSq) {
         acceleration_ = stepsPerSecSq;
     }
 }
-
-// ============================================================================
-// MOTION COMMANDS
-// ============================================================================
 
 void StepperMotor::moveSteps(int32_t steps) {
     if (steps == 0 || !enabled_) return;
@@ -370,10 +353,6 @@ uint32_t StepperMotor::getCurrentSpeed() const {
     return (uint32_t)(TIMER_FREQ_HZ / stepInterval);
 }
 
-// ============================================================================
-// MOTION PROFILE CALCULATION
-// ============================================================================
-
 void StepperMotor::calculateProfile(int32_t totalSteps) {
     uint32_t accelDist = ((uint32_t)maxVelocity_ * (uint32_t)maxVelocity_) / (2UL * acceleration_);
     accelSteps_ = accelDist;
@@ -387,10 +366,6 @@ void StepperMotor::calculateProfile(int32_t totalSteps) {
         cruiseSteps_ = totalSteps - accelSteps_ - decelSteps_;
     }
 }
-
-// ============================================================================
-// TIMER CALLBACK (called from Timer3 ISR @ 10kHz)
-// ============================================================================
 
 void StepperMotor::timerCallback() {
     if (state_ == STEPPER_IDLE) {

@@ -2,15 +2,11 @@
 #include "ICM_20948_REGISTERS.h"
 #include "AK09916_REGISTERS.h"
 
-/*
- * Icm20948 device require a DMP image to be loaded on init
- * Provide such images by mean of a byte array
-*/
-#if defined(ICM_20948_USE_DMP) // Only include the 14301 Bytes of DMP if ICM_20948_USE_DMP is defined
+#if defined(ICM_20948_USE_DMP)
 
-#if defined(ARDUINO_ARCH_MBED) // ARDUINO_ARCH_MBED (APOLLO3 v2) does not support or require pgmspace.h / PROGMEM
+#if defined(ARDUINO_ARCH_MBED)
 const uint8_t dmp3_image[] = {
-#elif (defined(__AVR__) || defined(__arm__) || defined(__ARDUINO_ARC__) || defined(ESP8266)) && !defined(__linux__) // Store the DMP firmware in PROGMEM on older AVR (ATmega) platforms
+#elif (defined(__AVR__) || defined(__arm__) || defined(__ARDUINO_ARC__) || defined(ESP8266)) && !defined(__linux__)
 #define ICM_20948_USE_PROGMEM_FOR_DMP
 #include <avr/pgmspace.h>
 const uint8_t dmp3_image[] PROGMEM = {
@@ -22,18 +18,17 @@ const uint8_t dmp3_image[] = {
 };
 #endif
 
-// ICM-20948 data is big-endian. We need to make it little-endian when writing into icm_20948_DMP_data_t
 const int DMP_Quat9_Byte_Ordering[icm_20948_DMP_Quat9_Bytes] =
     {
-        3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 13, 12 // Also used for Geomag
+        3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 13, 12
 };
 const int DMP_Quat6_Byte_Ordering[icm_20948_DMP_Quat6_Bytes] =
     {
-        3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8 // Also used for Gyro_Calibr, Compass_Calibr
+        3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8
 };
 const int DMP_PQuat6_Byte_Ordering[icm_20948_DMP_PQuat6_Bytes] =
     {
-        1, 0, 3, 2, 5, 4 // Also used for Raw_Accel, Compass
+        1, 0, 3, 2, 5, 4
 };
 const int DMP_Raw_Gyro_Byte_Ordering[icm_20948_DMP_Raw_Gyro_Bytes + icm_20948_DMP_Gyro_Bias_Bytes] =
     {
@@ -47,86 +42,63 @@ const int DMP_Secondary_On_Off_Byte_Ordering[icm_20948_DMP_Secondary_On_Off_Byte
 
 const uint16_t inv_androidSensor_to_control_bits[ANDROID_SENSOR_NUM_MAX] =
     {
-        // Data output control 1 register bit definition
-        // 16-bit accel                                0x8000
-        // 16-bit gyro                                 0x4000
-        // 16-bit compass                              0x2000
-        // 16-bit ALS                                  0x1000
-        // 32-bit 6-axis quaternion                    0x0800
-        // 32-bit 9-axis quaternion + heading accuracy 0x0400
-        // 16-bit pedometer quaternion                 0x0200
-        // 32-bit Geomag rv + heading accuracy         0x0100
-        // 16-bit Pressure                             0x0080
-        // 32-bit calibrated gyro                      0x0040
-        // 32-bit calibrated compass                   0x0020
-        // Pedometer Step Detector                     0x0010
-        // Header 2                                    0x0008
-        // Pedometer Step Indicator Bit 2              0x0004
-        // Pedometer Step Indicator Bit 1              0x0002
-        // Pedometer Step Indicator Bit 0              0x0001
-        // Unsupported Sensors are 0xFFFF
 
-        0xFFFF, // 0  Meta Data
-        0x8008, // 1  Accelerometer
-        0x0028, // 2  Magnetic Field
-        0x0408, // 3  Orientation
-        0x4048, // 4  Gyroscope
-        0x1008, // 5  Light
-        0x0088, // 6  Pressure
-        0xFFFF, // 7  Temperature
-        0xFFFF, // 8  Proximity <----------- fixme
-        0x0808, // 9  Gravity
-        0x8808, // 10 Linear Acceleration
-        0x0408, // 11 Rotation Vector
-        0xFFFF, // 12 Humidity
-        0xFFFF, // 13 Ambient Temperature
-        0x2008, // 14 Magnetic Field Uncalibrated
-        0x0808, // 15 Game Rotation Vector
-        0x4008, // 16 Gyroscope Uncalibrated
-        0x0000, // 17 Significant Motion
-        0x0018, // 18 Step Detector
-        0x0010, // 19 Step Counter <----------- fixme
-        0x0108, // 20 Geomagnetic Rotation Vector
-        0xFFFF, // 21 ANDROID_SENSOR_HEART_RATE,
-        0xFFFF, // 22 ANDROID_SENSOR_PROXIMITY,
+        0xFFFF,
+        0x8008,
+        0x0028,
+        0x0408,
+        0x4048,
+        0x1008,
+        0x0088,
+        0xFFFF,
+        0xFFFF,
+        0x0808,
+        0x8808,
+        0x0408,
+        0xFFFF,
+        0xFFFF,
+        0x2008,
+        0x0808,
+        0x4008,
+        0x0000,
+        0x0018,
+        0x0010,
+        0x0108,
+        0xFFFF,
+        0xFFFF,
 
-        0x8008, // 23 ANDROID_SENSOR_WAKEUP_ACCELEROMETER,
-        0x0028, // 24 ANDROID_SENSOR_WAKEUP_MAGNETIC_FIELD,
-        0x0408, // 25 ANDROID_SENSOR_WAKEUP_ORIENTATION,
-        0x4048, // 26 ANDROID_SENSOR_WAKEUP_GYROSCOPE,
-        0x1008, // 27 ANDROID_SENSOR_WAKEUP_LIGHT,
-        0x0088, // 28 ANDROID_SENSOR_WAKEUP_PRESSURE,
-        0x0808, // 29 ANDROID_SENSOR_WAKEUP_GRAVITY,
-        0x8808, // 30 ANDROID_SENSOR_WAKEUP_LINEAR_ACCELERATION,
-        0x0408, // 31 ANDROID_SENSOR_WAKEUP_ROTATION_VECTOR,
-        0xFFFF, // 32 ANDROID_SENSOR_WAKEUP_RELATIVE_HUMIDITY,
-        0xFFFF, // 33 ANDROID_SENSOR_WAKEUP_AMBIENT_TEMPERATURE,
-        0x2008, // 34 ANDROID_SENSOR_WAKEUP_MAGNETIC_FIELD_UNCALIBRATED,
-        0x0808, // 35 ANDROID_SENSOR_WAKEUP_GAME_ROTATION_VECTOR,
-        0x4008, // 36 ANDROID_SENSOR_WAKEUP_GYROSCOPE_UNCALIBRATED,
-        0x0018, // 37 ANDROID_SENSOR_WAKEUP_STEP_DETECTOR,
-        0x0010, // 38 ANDROID_SENSOR_WAKEUP_STEP_COUNTER,
-        0x0108, // 39 ANDROID_SENSOR_WAKEUP_GEOMAGNETIC_ROTATION_VECTOR
-        0xFFFF, // 40 ANDROID_SENSOR_WAKEUP_HEART_RATE,
-        0x0000, // 41 ANDROID_SENSOR_WAKEUP_TILT_DETECTOR,
-        0x8008, // 42 Raw Acc
-        0x4048, // 43 Raw Gyr
+        0x8008,
+        0x0028,
+        0x0408,
+        0x4048,
+        0x1008,
+        0x0088,
+        0x0808,
+        0x8808,
+        0x0408,
+        0xFFFF,
+        0xFFFF,
+        0x2008,
+        0x0808,
+        0x4008,
+        0x0018,
+        0x0010,
+        0x0108,
+        0xFFFF,
+        0x0000,
+        0x8008,
+        0x4048,
 };
 
 const ICM_20948_Serif_t NullSerif = {
-    NULL, // write
-    NULL, // read
-    NULL, // user
+    NULL,
+    NULL,
+    NULL,
 };
 
-// Private function prototypes
-
-// Function definitions
 ICM_20948_Status_e ICM_20948_init_struct(ICM_20948_Device_t *pdev)
 {
-  // Initialize all elements by 0 except for _last_bank
-  // Initialize _last_bank to 4 (invalid bank number)
-  // so ICM_20948_set_bank function does not skip issuing bank change operation
+
   static const ICM_20948_Device_t init_device = { ._last_bank = 4 };
   *pdev = init_device;
   return ICM_20948_Stat_Ok;
@@ -164,11 +136,9 @@ ICM_20948_Status_e ICM_20948_execute_r(ICM_20948_Device_t *pdev, uint8_t regaddr
   return (*pdev->_serif->read)(regaddr, pdata, len, pdev->_serif->user);
 }
 
-//Transact directly with an I2C device, one byte at a time
-//Used to configure a device before it is setup into a normal 0-3 peripheral slot
 ICM_20948_Status_e ICM_20948_i2c_controller_periph4_txn(ICM_20948_Device_t *pdev, uint8_t addr, uint8_t reg, uint8_t *data, uint8_t len, bool Rw, bool send_reg_addr)
 {
-  // Thanks MikeFair! // https://github.com/kriswiner/MPU9250/issues/86
+
   ICM_20948_Status_e retval = ICM_20948_Stat_Ok;
 
   addr = (((Rw) ? 0x80 : 0x00) | addr);
@@ -209,7 +179,6 @@ ICM_20948_Status_e ICM_20948_i2c_controller_periph4_txn(ICM_20948_Device_t *pdev
       }
     }
 
-    // Kick off txn
     retval = ICM_20948_set_bank(pdev, 3);
     retval = ICM_20948_execute_w(pdev, AGB3_REG_I2C_PERIPH4_CTRL, (uint8_t *)&ctrl, sizeof(ICM_20948_I2C_PERIPH4_CTRL_t));
     if (retval != ICM_20948_Stat_Ok)
@@ -217,7 +186,6 @@ ICM_20948_Status_e ICM_20948_i2c_controller_periph4_txn(ICM_20948_Device_t *pdev
       return retval;
     }
 
-    // long tsTimeout = millis() + 3000;  // Emergency timeout for txn (hard coded to 3 secs)
     uint32_t max_cycles = 1000;
     uint32_t count = 0;
     bool peripheral4Done = false;
@@ -226,11 +194,11 @@ ICM_20948_Status_e ICM_20948_i2c_controller_periph4_txn(ICM_20948_Device_t *pdev
       retval = ICM_20948_set_bank(pdev, 0);
       retval = ICM_20948_execute_r(pdev, AGB0_REG_I2C_MST_STATUS, (uint8_t *)&i2c_mst_status, 1);
 
-      peripheral4Done = (i2c_mst_status.I2C_PERIPH4_DONE /*| (millis() > tsTimeout) */); //Avoid forever-loops
+      peripheral4Done = (i2c_mst_status.I2C_PERIPH4_DONE  );
       peripheral4Done |= (count >= max_cycles);
       count++;
     }
-    txn_failed = (i2c_mst_status.I2C_PERIPH4_NACK /*| (millis() > tsTimeout) */);
+    txn_failed = (i2c_mst_status.I2C_PERIPH4_NACK  );
     txn_failed |= (count >= max_cycles);
     if (txn_failed)
       break;
@@ -246,7 +214,7 @@ ICM_20948_Status_e ICM_20948_i2c_controller_periph4_txn(ICM_20948_Device_t *pdev
 
   if (txn_failed)
   {
-    //We often fail here if mag is stuck
+
     return ICM_20948_Stat_Err;
   }
 
@@ -268,13 +236,13 @@ ICM_20948_Status_e ICM_20948_set_bank(ICM_20948_Device_t *pdev, uint8_t bank)
   if (bank > 3)
   {
     return ICM_20948_Stat_ParamErr;
-  } // Only 4 possible banks
+  }
 
-  if (bank == pdev->_last_bank) // Do we need to change bank?
-    return ICM_20948_Stat_Ok;   // Bail if we don't need to change bank to avoid unnecessary bus traffic
+  if (bank == pdev->_last_bank)
+    return ICM_20948_Stat_Ok;
 
-  pdev->_last_bank = bank;   // Store the requested bank (before we bit-shift)
-  bank = (bank << 4) & 0x30; // bits 5:4 of REG_BANK_SEL
+  pdev->_last_bank = bank;
+  bank = (bank << 4) & 0x30;
   return ICM_20948_execute_w(pdev, REG_BANK_SEL, &bank, 1);
 }
 
@@ -283,7 +251,7 @@ ICM_20948_Status_e ICM_20948_sw_reset(ICM_20948_Device_t *pdev)
   ICM_20948_Status_e retval = ICM_20948_Stat_Ok;
   ICM_20948_PWR_MGMT_1_t reg;
 
-  ICM_20948_set_bank(pdev, 0); // Must be in the right bank
+  ICM_20948_set_bank(pdev, 0);
 
   retval = ICM_20948_execute_r(pdev, AGB0_REG_PWR_MGMT_1, (uint8_t *)&reg, sizeof(ICM_20948_PWR_MGMT_1_t));
   if (retval != ICM_20948_Stat_Ok)
@@ -306,7 +274,7 @@ ICM_20948_Status_e ICM_20948_sleep(ICM_20948_Device_t *pdev, bool on)
   ICM_20948_Status_e retval = ICM_20948_Stat_Ok;
   ICM_20948_PWR_MGMT_1_t reg;
 
-  ICM_20948_set_bank(pdev, 0); // Must be in the right bank
+  ICM_20948_set_bank(pdev, 0);
 
   retval = ICM_20948_execute_r(pdev, AGB0_REG_PWR_MGMT_1, (uint8_t *)&reg, sizeof(ICM_20948_PWR_MGMT_1_t));
   if (retval != ICM_20948_Stat_Ok)
@@ -336,7 +304,7 @@ ICM_20948_Status_e ICM_20948_low_power(ICM_20948_Device_t *pdev, bool on)
   ICM_20948_Status_e retval = ICM_20948_Stat_Ok;
   ICM_20948_PWR_MGMT_1_t reg;
 
-  ICM_20948_set_bank(pdev, 0); // Must be in the right bank
+  ICM_20948_set_bank(pdev, 0);
 
   retval = ICM_20948_execute_r(pdev, AGB0_REG_PWR_MGMT_1, (uint8_t *)&reg, sizeof(ICM_20948_PWR_MGMT_1_t));
   if (retval != ICM_20948_Stat_Ok)
@@ -366,7 +334,7 @@ ICM_20948_Status_e ICM_20948_set_clock_source(ICM_20948_Device_t *pdev, ICM_2094
   ICM_20948_Status_e retval = ICM_20948_Stat_Ok;
   ICM_20948_PWR_MGMT_1_t reg;
 
-  ICM_20948_set_bank(pdev, 0); // Must be in the right bank
+  ICM_20948_set_bank(pdev, 0);
 
   retval = ICM_20948_execute_r(pdev, AGB0_REG_PWR_MGMT_1, (uint8_t *)&reg, sizeof(ICM_20948_PWR_MGMT_1_t));
   if (retval != ICM_20948_Stat_Ok)
@@ -390,7 +358,7 @@ ICM_20948_Status_e ICM_20948_get_who_am_i(ICM_20948_Device_t *pdev, uint8_t *who
   {
     return ICM_20948_Stat_ParamErr;
   }
-  ICM_20948_set_bank(pdev, 0); // Must be in the right bank
+  ICM_20948_set_bank(pdev, 0);
   return ICM_20948_execute_r(pdev, AGB0_REG_WHO_AM_I, whoami, 1);
 }
 
@@ -414,7 +382,7 @@ ICM_20948_Status_e ICM_20948_data_ready(ICM_20948_Device_t *pdev)
 {
   ICM_20948_Status_e retval = ICM_20948_Stat_Ok;
   ICM_20948_INT_STATUS_1_t reg;
-  retval = ICM_20948_set_bank(pdev, 0); // Must be in the right bank
+  retval = ICM_20948_set_bank(pdev, 0);
   if (retval != ICM_20948_Stat_Ok)
   {
     return retval;
@@ -431,13 +399,12 @@ ICM_20948_Status_e ICM_20948_data_ready(ICM_20948_Device_t *pdev)
   return retval;
 }
 
-// Interrupt Configuration
 ICM_20948_Status_e ICM_20948_int_pin_cfg(ICM_20948_Device_t *pdev, ICM_20948_INT_PIN_CFG_t *write, ICM_20948_INT_PIN_CFG_t *read)
 {
   ICM_20948_Status_e retval = ICM_20948_Stat_Ok;
-  retval = ICM_20948_set_bank(pdev, 0); // Must be in the right bank
+  retval = ICM_20948_set_bank(pdev, 0);
   if (write != NULL)
-  { // write first, if available
+  {
     retval = ICM_20948_execute_w(pdev, AGB0_REG_INT_PIN_CONFIG, (uint8_t *)write, sizeof(ICM_20948_INT_PIN_CFG_t));
     if (retval != ICM_20948_Stat_Ok)
     {
@@ -445,7 +412,7 @@ ICM_20948_Status_e ICM_20948_int_pin_cfg(ICM_20948_Device_t *pdev, ICM_20948_INT
     }
   }
   if (read != NULL)
-  { // then read, to allow for verification
+  {
     retval = ICM_20948_execute_r(pdev, AGB0_REG_INT_PIN_CONFIG, (uint8_t *)read, sizeof(ICM_20948_INT_PIN_CFG_t));
     if (retval != ICM_20948_Stat_Ok)
     {
@@ -464,30 +431,30 @@ ICM_20948_Status_e ICM_20948_int_enable(ICM_20948_Device_t *pdev, ICM_20948_INT_
   ICM_20948_INT_ENABLE_2_t en_2;
   ICM_20948_INT_ENABLE_3_t en_3;
 
-  retval = ICM_20948_set_bank(pdev, 0); // Must be in the right bank
+  retval = ICM_20948_set_bank(pdev, 0);
 
   if (write != NULL)
-  { // If the write pointer is not NULL then write to the registers BEFORE reading
+  {
     en_0.I2C_MST_INT_EN = write->I2C_MST_INT_EN;
     en_0.DMP_INT1_EN = write->DMP_INT1_EN;
     en_0.PLL_READY_EN = write->PLL_RDY_EN;
     en_0.WOM_INT_EN = write->WOM_INT_EN;
-    en_0.reserved_0 = 0; // Clear RAM garbage
+    en_0.reserved_0 = 0;
     en_0.REG_WOF_EN = write->REG_WOF_EN;
     en_1.RAW_DATA_0_RDY_EN = write->RAW_DATA_0_RDY_EN;
-    en_1.reserved_0 = 0; // Clear RAM garbage
+    en_1.reserved_0 = 0;
     en_2.individual.FIFO_OVERFLOW_EN_4 = write->FIFO_OVERFLOW_EN_4;
     en_2.individual.FIFO_OVERFLOW_EN_3 = write->FIFO_OVERFLOW_EN_3;
     en_2.individual.FIFO_OVERFLOW_EN_2 = write->FIFO_OVERFLOW_EN_2;
     en_2.individual.FIFO_OVERFLOW_EN_1 = write->FIFO_OVERFLOW_EN_1;
     en_2.individual.FIFO_OVERFLOW_EN_0 = write->FIFO_OVERFLOW_EN_0;
-    en_2.individual.reserved_0 = 0; // Clear RAM garbage
+    en_2.individual.reserved_0 = 0;
     en_3.individual.FIFO_WM_EN_4 = write->FIFO_WM_EN_4;
     en_3.individual.FIFO_WM_EN_3 = write->FIFO_WM_EN_3;
     en_3.individual.FIFO_WM_EN_2 = write->FIFO_WM_EN_2;
     en_3.individual.FIFO_WM_EN_1 = write->FIFO_WM_EN_1;
     en_3.individual.FIFO_WM_EN_0 = write->FIFO_WM_EN_0;
-    en_3.individual.reserved_0 = 0; // Clear RAM garbage
+    en_3.individual.reserved_0 = 0;
 
     retval = ICM_20948_execute_w(pdev, AGB0_REG_INT_ENABLE, (uint8_t *)&en_0, sizeof(ICM_20948_INT_ENABLE_t));
     if (retval != ICM_20948_Stat_Ok)
@@ -512,7 +479,7 @@ ICM_20948_Status_e ICM_20948_int_enable(ICM_20948_Device_t *pdev, ICM_20948_INT_
   }
 
   if (read != NULL)
-  { // If read pointer is not NULL then read the registers (if write is not NULL then this should read back the results of write into read)
+  {
     retval = ICM_20948_execute_r(pdev, AGB0_REG_INT_ENABLE, (uint8_t *)&en_0, sizeof(ICM_20948_INT_ENABLE_t));
     if (retval != ICM_20948_Stat_Ok)
     {
@@ -561,10 +528,10 @@ ICM_20948_Status_e ICM_20948_wom_logic(ICM_20948_Device_t *pdev, ICM_20948_ACCEL
 
   ICM_20948_ACCEL_INTEL_CTRL_t ctrl;
 
-  retval = ICM_20948_set_bank(pdev, 2); // Must be in the right bank
+  retval = ICM_20948_set_bank(pdev, 2);
 
   if (write != NULL)
-  { // If the write pointer is not NULL then write to the registers BEFORE reading
+  {
     ctrl.ACCEL_INTEL_EN = write->ACCEL_INTEL_EN;
     ctrl.ACCEL_INTEL_MODE_INT = write->ACCEL_INTEL_MODE_INT;
 
@@ -576,7 +543,7 @@ ICM_20948_Status_e ICM_20948_wom_logic(ICM_20948_Device_t *pdev, ICM_20948_ACCEL
   }
 
   if (read != NULL)
-  { // If read pointer is not NULL then read the registers (if write is not NULL then this should read back the results of write into read)
+  {
     retval = ICM_20948_execute_r(pdev, AGB2_REG_ACCEL_INTEL_CTRL, (uint8_t *)&ctrl, sizeof(ICM_20948_ACCEL_INTEL_CTRL_t));
     if (retval != ICM_20948_Stat_Ok)
     {
@@ -596,10 +563,10 @@ ICM_20948_Status_e ICM_20948_wom_threshold(ICM_20948_Device_t *pdev, ICM_20948_A
 
   ICM_20948_ACCEL_WOM_THR_t thr;
 
-  retval = ICM_20948_set_bank(pdev, 2); // Must be in the right bank
+  retval = ICM_20948_set_bank(pdev, 2);
 
   if (write != NULL)
-  { // If the write pointer is not NULL then write to the registers BEFORE reading
+  {
     thr.WOM_THRESHOLD = write->WOM_THRESHOLD;
 
     retval = ICM_20948_execute_w(pdev, AGB2_REG_ACCEL_WOM_THR, (uint8_t *)&thr, sizeof(ICM_20948_ACCEL_WOM_THR_t));
@@ -610,7 +577,7 @@ ICM_20948_Status_e ICM_20948_wom_threshold(ICM_20948_Device_t *pdev, ICM_20948_A
   }
 
   if (read != NULL)
-  { // If read pointer is not NULL then read the registers (if write is not NULL then this should read back the results of write into read)
+  {
     retval = ICM_20948_execute_r(pdev, AGB2_REG_ACCEL_WOM_THR, (uint8_t *)&thr, sizeof(ICM_20948_ACCEL_WOM_THR_t));
     if (retval != ICM_20948_Stat_Ok)
     {
@@ -633,7 +600,7 @@ ICM_20948_Status_e ICM_20948_set_sample_mode(ICM_20948_Device_t *pdev, ICM_20948
     return ICM_20948_Stat_SensorNotSupported;
   }
 
-  retval = ICM_20948_set_bank(pdev, 0); // Must be in the right bank
+  retval = ICM_20948_set_bank(pdev, 0);
   if (retval != ICM_20948_Stat_Ok)
   {
     return retval;
@@ -647,7 +614,7 @@ ICM_20948_Status_e ICM_20948_set_sample_mode(ICM_20948_Device_t *pdev, ICM_20948
   if (sensors & ICM_20948_Internal_Acc)
   {
     reg.ACCEL_CYCLE = mode;
-  } // Set all desired sensors to this setting
+  }
   if (sensors & ICM_20948_Internal_Gyr)
   {
     reg.GYRO_CYCLE = mode;
@@ -663,7 +630,6 @@ ICM_20948_Status_e ICM_20948_set_sample_mode(ICM_20948_Device_t *pdev, ICM_20948
     return retval;
   }
 
-  // Check the data was written correctly
   retval = ICM_20948_execute_r(pdev, AGB0_REG_LP_CONFIG, (uint8_t *)&reg, sizeof(ICM_20948_LP_CONFIG_t));
   if (retval != ICM_20948_Stat_Ok)
   {
@@ -697,22 +663,22 @@ ICM_20948_Status_e ICM_20948_set_full_scale(ICM_20948_Device_t *pdev, ICM_20948_
   if (sensors & ICM_20948_Internal_Acc)
   {
     ICM_20948_ACCEL_CONFIG_t reg;
-    retval |= ICM_20948_set_bank(pdev, 2); // Must be in the right bank
+    retval |= ICM_20948_set_bank(pdev, 2);
     retval |= ICM_20948_execute_r(pdev, AGB2_REG_ACCEL_CONFIG, (uint8_t *)&reg, sizeof(ICM_20948_ACCEL_CONFIG_t));
     reg.ACCEL_FS_SEL = fss.a;
     retval |= ICM_20948_execute_w(pdev, AGB2_REG_ACCEL_CONFIG, (uint8_t *)&reg, sizeof(ICM_20948_ACCEL_CONFIG_t));
-    // Check the data was written correctly
+
     retval |= ICM_20948_execute_r(pdev, AGB2_REG_ACCEL_CONFIG, (uint8_t *)&reg, sizeof(ICM_20948_ACCEL_CONFIG_t));
     if (reg.ACCEL_FS_SEL != fss.a) retval |= ICM_20948_Stat_Err;
   }
   if (sensors & ICM_20948_Internal_Gyr)
   {
     ICM_20948_GYRO_CONFIG_1_t reg;
-    retval |= ICM_20948_set_bank(pdev, 2); // Must be in the right bank
+    retval |= ICM_20948_set_bank(pdev, 2);
     retval |= ICM_20948_execute_r(pdev, AGB2_REG_GYRO_CONFIG_1, (uint8_t *)&reg, sizeof(ICM_20948_GYRO_CONFIG_1_t));
     reg.GYRO_FS_SEL = fss.g;
     retval |= ICM_20948_execute_w(pdev, AGB2_REG_GYRO_CONFIG_1, (uint8_t *)&reg, sizeof(ICM_20948_GYRO_CONFIG_1_t));
-    // Check the data was written correctly
+
     retval |= ICM_20948_execute_r(pdev, AGB2_REG_GYRO_CONFIG_1, (uint8_t *)&reg, sizeof(ICM_20948_GYRO_CONFIG_1_t));
     if (reg.GYRO_FS_SEL != fss.g) retval |= ICM_20948_Stat_Err;
   }
@@ -731,22 +697,22 @@ ICM_20948_Status_e ICM_20948_set_dlpf_cfg(ICM_20948_Device_t *pdev, ICM_20948_In
   if (sensors & ICM_20948_Internal_Acc)
   {
     ICM_20948_ACCEL_CONFIG_t reg;
-    retval |= ICM_20948_set_bank(pdev, 2); // Must be in the right bank
+    retval |= ICM_20948_set_bank(pdev, 2);
     retval |= ICM_20948_execute_r(pdev, AGB2_REG_ACCEL_CONFIG, (uint8_t *)&reg, sizeof(ICM_20948_ACCEL_CONFIG_t));
     reg.ACCEL_DLPFCFG = cfg.a;
     retval |= ICM_20948_execute_w(pdev, AGB2_REG_ACCEL_CONFIG, (uint8_t *)&reg, sizeof(ICM_20948_ACCEL_CONFIG_t));
-    // Check the data was written correctly
+
     retval |= ICM_20948_execute_r(pdev, AGB2_REG_ACCEL_CONFIG, (uint8_t *)&reg, sizeof(ICM_20948_ACCEL_CONFIG_t));
     if (reg.ACCEL_DLPFCFG != cfg.a) retval |= ICM_20948_Stat_Err;
   }
   if (sensors & ICM_20948_Internal_Gyr)
   {
     ICM_20948_GYRO_CONFIG_1_t reg;
-    retval |= ICM_20948_set_bank(pdev, 2); // Must be in the right bank
+    retval |= ICM_20948_set_bank(pdev, 2);
     retval |= ICM_20948_execute_r(pdev, AGB2_REG_GYRO_CONFIG_1, (uint8_t *)&reg, sizeof(ICM_20948_GYRO_CONFIG_1_t));
     reg.GYRO_DLPFCFG = cfg.g;
     retval |= ICM_20948_execute_w(pdev, AGB2_REG_GYRO_CONFIG_1, (uint8_t *)&reg, sizeof(ICM_20948_GYRO_CONFIG_1_t));
-    // Check the data was written correctly
+
     retval |= ICM_20948_execute_r(pdev, AGB2_REG_GYRO_CONFIG_1, (uint8_t *)&reg, sizeof(ICM_20948_GYRO_CONFIG_1_t));
     if (reg.GYRO_DLPFCFG != cfg.g) retval |= ICM_20948_Stat_Err;
   }
@@ -765,7 +731,7 @@ ICM_20948_Status_e ICM_20948_enable_dlpf(ICM_20948_Device_t *pdev, ICM_20948_Int
   if (sensors & ICM_20948_Internal_Acc)
   {
     ICM_20948_ACCEL_CONFIG_t reg;
-    retval |= ICM_20948_set_bank(pdev, 2); // Must be in the right bank
+    retval |= ICM_20948_set_bank(pdev, 2);
     retval |= ICM_20948_execute_r(pdev, AGB2_REG_ACCEL_CONFIG, (uint8_t *)&reg, sizeof(ICM_20948_ACCEL_CONFIG_t));
     if (enable)
     {
@@ -776,7 +742,7 @@ ICM_20948_Status_e ICM_20948_enable_dlpf(ICM_20948_Device_t *pdev, ICM_20948_Int
       reg.ACCEL_FCHOICE = 0;
     }
     retval |= ICM_20948_execute_w(pdev, AGB2_REG_ACCEL_CONFIG, (uint8_t *)&reg, sizeof(ICM_20948_ACCEL_CONFIG_t));
-    // Check the data was written correctly
+
     retval |= ICM_20948_execute_r(pdev, AGB2_REG_ACCEL_CONFIG, (uint8_t *)&reg, sizeof(ICM_20948_ACCEL_CONFIG_t));
     if (enable)
     {
@@ -790,7 +756,7 @@ ICM_20948_Status_e ICM_20948_enable_dlpf(ICM_20948_Device_t *pdev, ICM_20948_Int
   if (sensors & ICM_20948_Internal_Gyr)
   {
     ICM_20948_GYRO_CONFIG_1_t reg;
-    retval |= ICM_20948_set_bank(pdev, 2); // Must be in the right bank
+    retval |= ICM_20948_set_bank(pdev, 2);
     retval |= ICM_20948_execute_r(pdev, AGB2_REG_GYRO_CONFIG_1, (uint8_t *)&reg, sizeof(ICM_20948_GYRO_CONFIG_1_t));
     if (enable)
     {
@@ -801,7 +767,7 @@ ICM_20948_Status_e ICM_20948_enable_dlpf(ICM_20948_Device_t *pdev, ICM_20948_Int
       reg.GYRO_FCHOICE = 0;
     }
     retval |= ICM_20948_execute_w(pdev, AGB2_REG_GYRO_CONFIG_1, (uint8_t *)&reg, sizeof(ICM_20948_GYRO_CONFIG_1_t));
-    // Check the data was written correctly
+
     retval |= ICM_20948_execute_r(pdev, AGB2_REG_GYRO_CONFIG_1, (uint8_t *)&reg, sizeof(ICM_20948_GYRO_CONFIG_1_t));
     if (enable)
     {
@@ -826,22 +792,21 @@ ICM_20948_Status_e ICM_20948_set_sample_rate(ICM_20948_Device_t *pdev, ICM_20948
 
   if (sensors & ICM_20948_Internal_Acc)
   {
-    retval |= ICM_20948_set_bank(pdev, 2); // Must be in the right bank
-    uint8_t div1 = (smplrt.a >> 8); // Thank you @yanivamichy #109
+    retval |= ICM_20948_set_bank(pdev, 2);
+    uint8_t div1 = (smplrt.a >> 8);
     uint8_t div2 = (smplrt.a & 0xFF);
     retval |= ICM_20948_execute_w(pdev, AGB2_REG_ACCEL_SMPLRT_DIV_1, &div1, 1);
     retval |= ICM_20948_execute_w(pdev, AGB2_REG_ACCEL_SMPLRT_DIV_2, &div2, 1);
   }
   if (sensors & ICM_20948_Internal_Gyr)
   {
-    retval |= ICM_20948_set_bank(pdev, 2); // Must be in the right bank
+    retval |= ICM_20948_set_bank(pdev, 2);
     uint8_t div = (smplrt.g);
     retval |= ICM_20948_execute_w(pdev, AGB2_REG_GYRO_SMPLRT_DIV, &div, 1);
   }
   return retval;
 }
 
-// Interface Things
 ICM_20948_Status_e ICM_20948_i2c_master_passthrough(ICM_20948_Device_t *pdev, bool passthrough)
 {
   ICM_20948_Status_e retval = ICM_20948_Stat_Ok;
@@ -871,7 +836,6 @@ ICM_20948_Status_e ICM_20948_i2c_master_enable(ICM_20948_Device_t *pdev, bool en
 {
   ICM_20948_Status_e retval = ICM_20948_Stat_Ok;
 
-  // Disable BYPASS_EN
   retval = ICM_20948_i2c_master_passthrough(pdev, false);
   if (retval != ICM_20948_Stat_Ok)
   {
@@ -889,7 +853,7 @@ ICM_20948_Status_e ICM_20948_i2c_master_enable(ICM_20948_Device_t *pdev, bool en
   {
     return retval;
   }
-  ctrl.I2C_MST_CLK = 0x07; // corresponds to 345.6 kHz, good for up to 400 kHz
+  ctrl.I2C_MST_CLK = 0x07;
   ctrl.I2C_MST_P_NSR = 1;
   retval = ICM_20948_execute_w(pdev, AGB3_REG_I2C_MST_CTRL, (uint8_t *)&ctrl, sizeof(ICM_20948_I2C_MST_CTRL_t));
   if (retval != ICM_20948_Stat_Ok)
@@ -942,7 +906,7 @@ ICM_20948_Status_e ICM_20948_i2c_master_reset(ICM_20948_Device_t *pdev)
     return retval;
   }
 
-  ctrl.I2C_MST_RST = 1; //Reset!
+  ctrl.I2C_MST_RST = 1;
 
   retval = ICM_20948_execute_w(pdev, AGB0_REG_USER_CTRL, (uint8_t *)&ctrl, sizeof(ICM_20948_USER_CTRL_t));
   if (retval != ICM_20948_Stat_Ok)
@@ -997,7 +961,6 @@ ICM_20948_Status_e ICM_20948_i2c_controller_configure_peripheral(ICM_20948_Devic
     return retval;
   }
 
-  // Set the peripheral address and the Rw flag
   ICM_20948_I2C_PERIPHX_ADDR_t address;
   address.ID = addr;
   if (Rw)
@@ -1006,7 +969,7 @@ ICM_20948_Status_e ICM_20948_i2c_controller_configure_peripheral(ICM_20948_Devic
   }
   else
   {
-    address.RNW = 0; // Make sure bit is clear (just in case there is any garbage in that RAM location)
+    address.RNW = 0;
   }
   retval = ICM_20948_execute_w(pdev, periph_addr_reg, (uint8_t *)&address, sizeof(ICM_20948_I2C_PERIPHX_ADDR_t));
   if (retval != ICM_20948_Stat_Ok)
@@ -1014,7 +977,6 @@ ICM_20948_Status_e ICM_20948_i2c_controller_configure_peripheral(ICM_20948_Devic
     return retval;
   }
 
-  // If we are setting up a write, configure the Data Out register too
   if (!Rw)
   {
     ICM_20948_I2C_PERIPHX_DO_t dataOutByte;
@@ -1026,7 +988,6 @@ ICM_20948_Status_e ICM_20948_i2c_controller_configure_peripheral(ICM_20948_Devic
     }
   }
 
-  // Set the peripheral sub-address (register address)
   ICM_20948_I2C_PERIPHX_REG_t subaddress;
   subaddress.REG = reg;
   retval = ICM_20948_execute_w(pdev, periph_reg_reg, (uint8_t *)&subaddress, sizeof(ICM_20948_I2C_PERIPHX_REG_t));
@@ -1035,7 +996,6 @@ ICM_20948_Status_e ICM_20948_i2c_controller_configure_peripheral(ICM_20948_Devic
     return retval;
   }
 
-  // Set up the control info
   ICM_20948_I2C_PERIPHX_CTRL_t ctrl;
   ctrl.LENG = len;
   ctrl.EN = enable;
@@ -1051,7 +1011,6 @@ ICM_20948_Status_e ICM_20948_i2c_controller_configure_peripheral(ICM_20948_Devic
   return retval;
 }
 
-// Higher Level
 ICM_20948_Status_e ICM_20948_get_agmt(ICM_20948_Device_t *pdev, ICM_20948_AGMT_t *pagmt)
 {
   if (pagmt == NULL)
@@ -1060,10 +1019,9 @@ ICM_20948_Status_e ICM_20948_get_agmt(ICM_20948_Device_t *pdev, ICM_20948_AGMT_t
   }
 
   ICM_20948_Status_e retval = ICM_20948_Stat_Ok;
-  const uint8_t numbytes = 14 + 9; //Read Accel, gyro, temp, and 9 bytes of mag
+  const uint8_t numbytes = 14 + 9;
   uint8_t buff[numbytes];
 
-  // Get readings
   retval |= ICM_20948_set_bank(pdev, 0);
   retval |= ICM_20948_execute_r(pdev, (uint8_t)AGB0_REG_ACCEL_XOUT_H, buff, numbytes);
 
@@ -1078,17 +1036,16 @@ ICM_20948_Status_e ICM_20948_get_agmt(ICM_20948_Device_t *pdev, ICM_20948_AGMT_t
   pagmt->tmp.val = ((buff[12] << 8) | (buff[13] & 0xFF));
 
   pagmt->magStat1 = buff[14];
-  pagmt->mag.axes.x = ((buff[16] << 8) | (buff[15] & 0xFF)); //Mag data is read little endian
+  pagmt->mag.axes.x = ((buff[16] << 8) | (buff[15] & 0xFF));
   pagmt->mag.axes.y = ((buff[18] << 8) | (buff[17] & 0xFF));
   pagmt->mag.axes.z = ((buff[20] << 8) | (buff[19] & 0xFF));
   pagmt->magStat2 = buff[22];
 
-  // Get settings to be able to compute scaled values
   retval |= ICM_20948_set_bank(pdev, 2);
   ICM_20948_ACCEL_CONFIG_t acfg;
   retval |= ICM_20948_execute_r(pdev, (uint8_t)AGB2_REG_ACCEL_CONFIG, (uint8_t *)&acfg, 1 * sizeof(acfg));
-  pagmt->fss.a = acfg.ACCEL_FS_SEL; // Worth noting that without explicitly setting the FS range of the accelerometer it was showing the register value for +/- 2g but the reported values were actually scaled to the +/- 16g range
-                                    // Wait a minute... now it seems like this problem actually comes from the digital low-pass filter. When enabled the value is 1/8 what it should be...
+  pagmt->fss.a = acfg.ACCEL_FS_SEL;
+
   retval |= ICM_20948_set_bank(pdev, 2);
   ICM_20948_GYRO_CONFIG_1_t gcfg1;
   retval |= ICM_20948_execute_r(pdev, (uint8_t)AGB2_REG_GYRO_CONFIG_1, (uint8_t *)&gcfg1, 1 * sizeof(gcfg1));
@@ -1098,8 +1055,6 @@ ICM_20948_Status_e ICM_20948_get_agmt(ICM_20948_Device_t *pdev, ICM_20948_AGMT_t
 
   return retval;
 }
-
-// FIFO
 
 ICM_20948_Status_e ICM_20948_enable_FIFO(ICM_20948_Device_t *pdev, bool enable)
 {
@@ -1148,7 +1103,7 @@ ICM_20948_Status_e ICM_20948_reset_FIFO(ICM_20948_Device_t *pdev)
     return retval;
   }
 
-  ctrl.FIFO_RESET = 0x1F; // Datasheet says "FIFO_RESET[4:0]"
+  ctrl.FIFO_RESET = 0x1F;
 
   retval = ICM_20948_execute_w(pdev, AGB0_REG_FIFO_RST, (uint8_t *)&ctrl, sizeof(ICM_20948_FIFO_RST_t));
   if (retval != ICM_20948_Stat_Ok)
@@ -1156,9 +1111,7 @@ ICM_20948_Status_e ICM_20948_reset_FIFO(ICM_20948_Device_t *pdev)
     return retval;
   }
 
-  //delay ???
-
-  ctrl.FIFO_RESET = 0x1E; // The InvenSense Nucleo examples write 0x1F followed by 0x1E
+  ctrl.FIFO_RESET = 0x1E;
 
   retval = ICM_20948_execute_w(pdev, AGB0_REG_FIFO_RST, (uint8_t *)&ctrl, sizeof(ICM_20948_FIFO_RST_t));
   if (retval != ICM_20948_Stat_Ok)
@@ -1187,7 +1140,7 @@ ICM_20948_Status_e ICM_20948_set_FIFO_mode(ICM_20948_Device_t *pdev, bool snapsh
   }
 
   if (snapshot)
-    ctrl.FIFO_MODE = 0x1F; // Datasheet says "FIFO_MODE[4:0]"
+    ctrl.FIFO_MODE = 0x1F;
   else
     ctrl.FIFO_MODE = 0;
 
@@ -1217,7 +1170,7 @@ ICM_20948_Status_e ICM_20948_get_FIFO_count(ICM_20948_Device_t *pdev, uint16_t *
     return retval;
   }
 
-  ctrlh.FIFO_COUNTH &= 0x1F; // Datasheet says "FIFO_CNT[12:8]"
+  ctrlh.FIFO_COUNTH &= 0x1F;
 
   retval = ICM_20948_execute_r(pdev, AGB0_REG_FIFO_COUNT_L, (uint8_t *)&ctrll, sizeof(ICM_20948_FIFO_COUNTL_t));
   if (retval != ICM_20948_Stat_Ok)
@@ -1248,8 +1201,6 @@ ICM_20948_Status_e ICM_20948_read_FIFO(ICM_20948_Device_t *pdev, uint8_t *data, 
 
   return retval;
 }
-
-// DMP
 
 ICM_20948_Status_e ICM_20948_enable_DMP(ICM_20948_Device_t *pdev, bool enable)
 {
@@ -1313,16 +1264,11 @@ ICM_20948_Status_e ICM_20948_firmware_load(ICM_20948_Device_t *pdev)
 #if defined(ICM_20948_USE_DMP)
   return (inv_icm20948_firmware_load(pdev, dmp3_image, sizeof(dmp3_image), DMP_LOAD_START));
 #else
+  (void)pdev;
   return ICM_20948_Stat_DMPNotSupported;
 #endif
 }
 
-/** @brief Loads the DMP firmware from SRAM
-* @param[in] data  pointer where the image
-* @param[in] size  size if the image
-* @param[in] load_addr  address to loading the image
-* @return 0 in case of success, -1 for any error
-*/
 ICM_20948_Status_e inv_icm20948_firmware_load(ICM_20948_Device_t *pdev, const unsigned char *data_start, unsigned short size_start, unsigned short load_addr)
 {
   int write_size;
@@ -1337,42 +1283,40 @@ ICM_20948_Status_e inv_icm20948_firmware_load(ICM_20948_Device_t *pdev, const un
     return ICM_20948_Stat_DMPNotSupported;
 
   if (pdev->_firmware_loaded)
-    return ICM_20948_Stat_Ok; // Bail with no error if firmware is already loaded
+    return ICM_20948_Stat_Ok;
 
-  result = ICM_20948_sleep(pdev, false); // Make sure chip is awake
+  result = ICM_20948_sleep(pdev, false);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
   }
 
-  result = ICM_20948_low_power(pdev, false); // Make sure chip is not in low power state
+  result = ICM_20948_low_power(pdev, false);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
   }
-
-  // Write DMP memory
 
   data = data_start;
   size = size_start;
   memaddr = load_addr;
   #ifdef ICM_20948_USE_PROGMEM_FOR_DMP
-  unsigned char data_not_pg[INV_MAX_SERIAL_READ]; // Suggested by @HyperKokichi in Issue #63
+  unsigned char data_not_pg[INV_MAX_SERIAL_READ];
   #endif
   while (size > 0)
   {
-    //write_size = min(size, INV_MAX_SERIAL_WRITE); // Write in chunks of INV_MAX_SERIAL_WRITE
-    if (size <= INV_MAX_SERIAL_WRITE) // Write in chunks of INV_MAX_SERIAL_WRITE
+
+    if (size <= INV_MAX_SERIAL_WRITE)
       write_size = size;
     else
       write_size = INV_MAX_SERIAL_WRITE;
     if ((memaddr & 0xff) + write_size > 0x100)
     {
-      // Moved across a bank
+
       write_size = (memaddr & 0xff) + write_size - 0x100;
     }
 #ifdef ICM_20948_USE_PROGMEM_FOR_DMP
-    memcpy_P(data_not_pg, data, write_size);  // Suggested by @HyperKokichi in Issue #63
+    memcpy_P(data_not_pg, data, write_size);
     result = inv_icm20948_write_mems(pdev, memaddr, write_size, (unsigned char *)data_not_pg);
 #else
     result = inv_icm20948_write_mems(pdev, memaddr, write_size, (unsigned char *)data);
@@ -1384,31 +1328,29 @@ ICM_20948_Status_e inv_icm20948_firmware_load(ICM_20948_Device_t *pdev, const un
     memaddr += write_size;
   }
 
-  // Verify DMP memory
-
   data = data_start;
   size = size_start;
   memaddr = load_addr;
   while (size > 0)
   {
-    //write_size = min(size, INV_MAX_SERIAL_READ); // Read in chunks of INV_MAX_SERIAL_READ
-    if (size <= INV_MAX_SERIAL_READ) // Read in chunks of INV_MAX_SERIAL_READ
+
+    if (size <= INV_MAX_SERIAL_READ)
       write_size = size;
     else
       write_size = INV_MAX_SERIAL_READ;
     if ((memaddr & 0xff) + write_size > 0x100)
     {
-      // Moved across a bank
+
       write_size = (memaddr & 0xff) + write_size - 0x100;
     }
     result = inv_icm20948_read_mems(pdev, memaddr, write_size, data_cmp);
     if (result != ICM_20948_Stat_Ok)
-      flag++;                               // Error, DMP not written correctly
+      flag++;
 #ifdef ICM_20948_USE_PROGMEM_FOR_DMP
-    memcpy_P(data_not_pg, data, write_size);  // Suggested by @HyperKokichi in Issue #63
+    memcpy_P(data_not_pg, data, write_size);
     if (memcmp(data_cmp, data_not_pg, write_size))
 #else
-    if (memcmp(data_cmp, data, write_size)) // Compare the data
+    if (memcmp(data_cmp, data, write_size))
 #endif
       return ICM_20948_Stat_DMPVerifyFail;
     data += write_size;
@@ -1416,14 +1358,13 @@ ICM_20948_Status_e inv_icm20948_firmware_load(ICM_20948_Device_t *pdev, const un
     memaddr += write_size;
   }
 
-  //Enable LP_EN since we disabled it at begining of this function.
-  result = ICM_20948_low_power(pdev, true); // Put chip into low power state
+  result = ICM_20948_low_power(pdev, true);
   if (result != ICM_20948_Stat_Ok)
     return result;
 
   if (!flag)
   {
-    //Serial.println("DMP Firmware was updated successfully..");
+
     pdev->_firmware_loaded = true;
   }
 
@@ -1442,37 +1383,17 @@ ICM_20948_Status_e ICM_20948_set_dmp_start_address(ICM_20948_Device_t *pdev, uns
   start_address[0] = (unsigned char)(address >> 8);
   start_address[1] = (unsigned char)(address & 0xff);
 
-  // result = ICM_20948_sleep(pdev, false); // Make sure chip is awake
-  // if (result != ICM_20948_Stat_Ok)
-  // {
-  // 		return result;
-  // }
-  //
-  // result = ICM_20948_low_power(pdev, false); // Make sure chip is not in low power state
-  // if (result != ICM_20948_Stat_Ok)
-  // {
-  // 		return result;
-  // }
-
-  result = ICM_20948_set_bank(pdev, 2); // Set bank 2
+  result = ICM_20948_set_bank(pdev, 2);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
   }
 
-  // Write the sensor control bits into memory address AGB2_REG_PRGM_START_ADDRH
   result = ICM_20948_execute_w(pdev, AGB2_REG_PRGM_START_ADDRH, (uint8_t *)start_address, 2);
 
   return result;
 }
 
-/**
-*  @brief       Write data to a register in DMP memory
-*  @param[in]   DMP memory address
-*  @param[in]   number of byte to be written
-*  @param[out]  output data from the register
-*  @return     0 if successful.
-*/
 ICM_20948_Status_e inv_icm20948_write_mems(ICM_20948_Device_t *pdev, unsigned short reg, unsigned int length, const unsigned char *data)
 {
   ICM_20948_Status_e result = ICM_20948_Stat_Ok;
@@ -1486,7 +1407,7 @@ ICM_20948_Status_e inv_icm20948_write_mems(ICM_20948_Device_t *pdev, unsigned sh
     return ICM_20948_Stat_NoData;
   }
 
-  result = ICM_20948_set_bank(pdev, 0); // Set bank 0
+  result = ICM_20948_set_bank(pdev, 0);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
@@ -1508,11 +1429,6 @@ ICM_20948_Status_e inv_icm20948_write_mems(ICM_20948_Device_t *pdev, unsigned sh
   {
     lStartAddrSelected = (reg & 0xff);
 
-    /* Sets the starting read or write address for the selected memory, inside of the selected page (see MEM_SEL Register).
-           Contents are changed after read or write of the selected memory.
-           This register must be written prior to each access to initialize the register to the proper starting address.
-           The address will auto increment during burst transactions.  Two consecutive bursts without re-initializing the start address would skip one address. */
-
     result = ICM_20948_execute_w(pdev, AGB0_REG_MEM_START_ADDR, &lStartAddrSelected, 1);
     if (result != ICM_20948_Stat_Ok)
     {
@@ -1523,8 +1439,6 @@ ICM_20948_Status_e inv_icm20948_write_mems(ICM_20948_Device_t *pdev, unsigned sh
       thisLen = length - bytesWritten;
     else
       thisLen = INV_MAX_SERIAL_WRITE;
-
-    /* Write data */
 
     result = ICM_20948_execute_w(pdev, AGB0_REG_MEM_R_W, (uint8_t *)&data[bytesWritten], thisLen);
     if (result != ICM_20948_Stat_Ok)
@@ -1539,13 +1453,6 @@ ICM_20948_Status_e inv_icm20948_write_mems(ICM_20948_Device_t *pdev, unsigned sh
   return result;
 }
 
-/**
-*  @brief      Read data from a register in DMP memory
-*  @param[in]  DMP memory address
-*  @param[in]  number of byte to be read
-*  @param[in]  input data from the register
-*  @return     0 if successful.
-*/
 ICM_20948_Status_e inv_icm20948_read_mems(ICM_20948_Device_t *pdev, unsigned short reg, unsigned int length, unsigned char *data)
 {
   ICM_20948_Status_e result = ICM_20948_Stat_Ok;
@@ -1559,7 +1466,7 @@ ICM_20948_Status_e inv_icm20948_read_mems(ICM_20948_Device_t *pdev, unsigned sho
     return ICM_20948_Stat_NoData;
   }
 
-  result = ICM_20948_set_bank(pdev, 0); // Set bank 0
+  result = ICM_20948_set_bank(pdev, 0);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
@@ -1581,11 +1488,6 @@ ICM_20948_Status_e inv_icm20948_read_mems(ICM_20948_Device_t *pdev, unsigned sho
   {
     lStartAddrSelected = (reg & 0xff);
 
-    /* Sets the starting read or write address for the selected memory, inside of the selected page (see MEM_SEL Register).
-		   Contents are changed after read or write of the selected memory.
-		   This register must be written prior to each access to initialize the register to the proper starting address.
-		   The address will auto increment during burst transactions.  Two consecutive bursts without re-initializing the start address would skip one address. */
-
     result = ICM_20948_execute_w(pdev, AGB0_REG_MEM_START_ADDR, &lStartAddrSelected, 1);
     if (result != ICM_20948_Stat_Ok)
     {
@@ -1596,8 +1498,6 @@ ICM_20948_Status_e inv_icm20948_read_mems(ICM_20948_Device_t *pdev, unsigned sho
       thisLen = length - bytesRead;
     else
       thisLen = INV_MAX_SERIAL_READ;
-
-    /* Read data */
 
     result = ICM_20948_execute_r(pdev, AGB0_REG_MEM_R_W, &data[bytesRead], thisLen);
     if (result != ICM_20948_Stat_Ok)
@@ -1614,15 +1514,6 @@ ICM_20948_Status_e inv_icm20948_read_mems(ICM_20948_Device_t *pdev, unsigned sho
 
 ICM_20948_Status_e inv_icm20948_set_dmp_sensor_period(ICM_20948_Device_t *pdev, enum DMP_ODR_Registers odr_reg, uint16_t interval)
 {
-  // Set the ODR registers and clear the ODR counter
-
-  // In order to set an ODR for a given sensor data, write 2-byte value to DMP using key defined above for a particular sensor.
-  // Setting value can be calculated as follows:
-  // Value = (DMP running rate (225Hz) / ODR ) - 1
-  // E.g. For a 25Hz ODR rate, value= (225/25) -1 = 8.
-
-  // During run-time, if an ODR is changed, the corresponding rate counter must be reset.
-  // To reset, write 2-byte {0,0} to DMP using keys below for a particular sensor:
 
   ICM_20948_Status_e result = ICM_20948_Stat_Ok;
   ICM_20948_Status_e result2 = ICM_20948_Stat_Ok;
@@ -1636,13 +1527,13 @@ ICM_20948_Status_e inv_icm20948_set_dmp_sensor_period(ICM_20948_Device_t *pdev, 
 
   unsigned char odr_count_zero[2] = {0x00, 0x00};
 
-  result = ICM_20948_sleep(pdev, false); // Make sure chip is awake
+  result = ICM_20948_sleep(pdev, false);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
   }
 
-  result = ICM_20948_low_power(pdev, false); // Make sure chip is not in low power state
+  result = ICM_20948_low_power(pdev, false);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
@@ -1721,12 +1612,12 @@ ICM_20948_Status_e inv_icm20948_set_dmp_sensor_period(ICM_20948_Device_t *pdev, 
     break;
   }
 
-  result = ICM_20948_low_power(pdev, true); // Put chip into low power state
+  result = ICM_20948_low_power(pdev, true);
   if (result != ICM_20948_Stat_Ok)
     return result;
 
   if (result2 > result)
-    result = result2; // Return the highest error
+    result = result2;
 
   return result;
 }
@@ -1735,65 +1626,60 @@ ICM_20948_Status_e inv_icm20948_enable_dmp_sensor(ICM_20948_Device_t *pdev, enum
 {
   ICM_20948_Status_e result = ICM_20948_Stat_Ok;
 
-  uint16_t inv_event_control = 0; // Use this to store the value for MOTION_EVENT_CTL
-  uint16_t data_rdy_status = 0;   // Use this to store the value for DATA_RDY_STATUS
+  uint16_t inv_event_control = 0;
+  uint16_t data_rdy_status = 0;
 
   if (pdev->_dmp_firmware_available == false)
-    return ICM_20948_Stat_DMPNotSupported; // Bail if DMP is not supported
+    return ICM_20948_Stat_DMPNotSupported;
 
-  uint8_t androidSensor = sensor_type_2_android_sensor(sensor); // Convert sensor from enum inv_icm20948_sensor to Android numbering
+  uint8_t androidSensor = sensor_type_2_android_sensor(sensor);
 
   if (androidSensor >= ANDROID_SENSOR_NUM_MAX)
-    return ICM_20948_Stat_SensorNotSupported; // Bail if the sensor is not supported (TO DO: Support B2S etc)
+    return ICM_20948_Stat_SensorNotSupported;
 
-  // Convert the Android sensor into a bit mask for DATA_OUT_CTL1
   uint16_t delta = inv_androidSensor_to_control_bits[androidSensor];
   if (delta == 0xFFFF)
-    return ICM_20948_Stat_SensorNotSupported; // Bail if the sensor is not supported
+    return ICM_20948_Stat_SensorNotSupported;
 
-  // Convert the Android sensor number into a bitmask and set or clear that bit in _enabled_Android_0 / _enabled_Android_1
   unsigned long androidSensorAsBitMask;
-  if (androidSensor < 32) // Sensors 0-31
+  if (androidSensor < 32)
   {
     androidSensorAsBitMask = 1L << androidSensor;
-    if (state == 0) // Should we disable the sensor?
+    if (state == 0)
     {
-      pdev->_enabled_Android_0 &= ~androidSensorAsBitMask; // Clear the bit to disable the sensor
+      pdev->_enabled_Android_0 &= ~androidSensorAsBitMask;
     }
     else
     {
-      pdev->_enabled_Android_0 |= androidSensorAsBitMask; // Set the bit to enable the sensor
+      pdev->_enabled_Android_0 |= androidSensorAsBitMask;
     }
   }
-  else // Sensors 32-
+  else
   {
     androidSensorAsBitMask = 1L << (androidSensor - 32);
-    if (state == 0) // Should we disable the sensor?
+    if (state == 0)
     {
-      pdev->_enabled_Android_1 &= ~androidSensorAsBitMask; // Clear the bit to disable the sensor
+      pdev->_enabled_Android_1 &= ~androidSensorAsBitMask;
     }
     else
     {
-      pdev->_enabled_Android_1 |= androidSensorAsBitMask; // Set the bit to enable the sensor
+      pdev->_enabled_Android_1 |= androidSensorAsBitMask;
     }
   }
 
-  // Now we know androidSensor is valid, reconstruct the value for DATA_OUT_CTL1 from _enabled_Android_0 and _enabled_Android_0
-  delta = 0; // Clear delta
+  delta = 0;
   for (int i = 0; i < 32; i++)
   {
     androidSensorAsBitMask = 1L << i;
-    if ((pdev->_enabled_Android_0 & androidSensorAsBitMask) > 0) // Check if the Android sensor (0-31) is enabled
+    if ((pdev->_enabled_Android_0 & androidSensorAsBitMask) > 0)
     {
-      delta |= inv_androidSensor_to_control_bits[i]; // If it is, or the required bits into delta
+      delta |= inv_androidSensor_to_control_bits[i];
     }
-    if ((pdev->_enabled_Android_1 & androidSensorAsBitMask) > 0) // Check if the Android sensor (32-) is enabled
+    if ((pdev->_enabled_Android_1 & androidSensorAsBitMask) > 0)
     {
-      delta |= inv_androidSensor_to_control_bits[i + 32]; // If it is, or the required bits into delta
+      delta |= inv_androidSensor_to_control_bits[i + 32];
     }
-    // Also check which bits need to be set in the Data Ready Status and Motion Event Control registers
-    // Compare to INV_NEEDS_ACCEL_MASK, INV_NEEDS_GYRO_MASK and INV_NEEDS_COMPASS_MASK
-    // See issue #150 - thank you @dobodu
+
     if (((pdev->_enabled_Android_0 & androidSensorAsBitMask & INV_NEEDS_ACCEL_MASK) > 0)
     || ((pdev->_enabled_Android_1 & androidSensorAsBitMask & INV_NEEDS_ACCEL_MASK1) > 0))
     {
@@ -1814,19 +1700,18 @@ ICM_20948_Status_e inv_icm20948_enable_dmp_sensor(ICM_20948_Device_t *pdev, enum
     }
   }
 
-  result = ICM_20948_sleep(pdev, false); // Make sure chip is awake
+  result = ICM_20948_sleep(pdev, false);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
   }
 
-  result = ICM_20948_low_power(pdev, false); // Make sure chip is not in low power state
+  result = ICM_20948_low_power(pdev, false);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
   }
 
-  // Check if Accel, Gyro/Gyro_Calibr or Compass_Calibr/Quat9/GeoMag/Compass are to be enabled. If they are then we need to request the accuracy data via header2.
   uint16_t delta2 = 0;
   if ((delta & DMP_Data_Output_Control_1_Accel) > 0)
   {
@@ -1840,40 +1725,35 @@ ICM_20948_Status_e inv_icm20948_enable_dmp_sensor(ICM_20948_Device_t *pdev, enum
   {
     delta2 |= DMP_Data_Output_Control_2_Compass_Accuracy;
   }
-  // TO DO: Add DMP_Data_Output_Control_2_Pickup etc. if required
 
-  // Write the sensor control bits into memory address DATA_OUT_CTL1
   unsigned char data_output_control_reg[2];
   data_output_control_reg[0] = (unsigned char)(delta >> 8);
   data_output_control_reg[1] = (unsigned char)(delta & 0xff);
-  pdev->_dataOutCtl1 = delta; // Diagnostics
+  pdev->_dataOutCtl1 = delta;
   result = inv_icm20948_write_mems(pdev, DATA_OUT_CTL1, 2, (const unsigned char *)&data_output_control_reg);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
   }
 
-  // Write the 'header2' sensor control bits into memory address DATA_OUT_CTL2
   data_output_control_reg[0] = (unsigned char)(delta2 >> 8);
   data_output_control_reg[1] = (unsigned char)(delta2 & 0xff);
-  pdev->_dataOutCtl2 = delta2; // Diagnostics
+  pdev->_dataOutCtl2 = delta2;
   result = inv_icm20948_write_mems(pdev, DATA_OUT_CTL2, 2, (const unsigned char *)&data_output_control_reg);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
   }
 
-  // Set the DATA_RDY_STATUS register
   data_output_control_reg[0] = (unsigned char)(data_rdy_status >> 8);
   data_output_control_reg[1] = (unsigned char)(data_rdy_status & 0xff);
-  pdev->_dataRdyStatus = data_rdy_status; // Diagnostics
+  pdev->_dataRdyStatus = data_rdy_status;
   result = inv_icm20948_write_mems(pdev, DATA_RDY_STATUS, 2, (const unsigned char *)&data_output_control_reg);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
   }
 
-  // Check which extra bits need to be set in the Motion Event Control register
   if ((delta & DMP_Data_Output_Control_1_Quat9) > 0)
   {
     inv_event_control |= DMP_Motion_Event_Control_9axis;
@@ -1887,17 +1767,16 @@ ICM_20948_Status_e inv_icm20948_enable_dmp_sensor(ICM_20948_Device_t *pdev, enum
     inv_event_control |= DMP_Motion_Event_Control_Geomag;
   }
 
-  // Set the MOTION_EVENT_CTL register
   data_output_control_reg[0] = (unsigned char)(inv_event_control >> 8);
   data_output_control_reg[1] = (unsigned char)(inv_event_control & 0xff);
-  pdev->_motionEventCtl = inv_event_control; // Diagnostics
+  pdev->_motionEventCtl = inv_event_control;
   result = inv_icm20948_write_mems(pdev, MOTION_EVENT_CTL, 2, (const unsigned char *)&data_output_control_reg);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
   }
 
-  result = ICM_20948_low_power(pdev, true); // Put chip into low power state
+  result = ICM_20948_low_power(pdev, true);
   if (result != ICM_20948_Stat_Ok)
     return result;
 
@@ -1909,67 +1788,64 @@ ICM_20948_Status_e inv_icm20948_enable_dmp_sensor_int(ICM_20948_Device_t *pdev, 
   ICM_20948_Status_e result = ICM_20948_Stat_Ok;
 
   if (pdev->_dmp_firmware_available == false)
-    return ICM_20948_Stat_DMPNotSupported; // Bail if DMP is not supported
+    return ICM_20948_Stat_DMPNotSupported;
 
-  uint8_t androidSensor = sensor_type_2_android_sensor(sensor); // Convert sensor from enum inv_icm20948_sensor to Android numbering
+  uint8_t androidSensor = sensor_type_2_android_sensor(sensor);
 
   if (androidSensor > ANDROID_SENSOR_NUM_MAX)
-    return ICM_20948_Stat_SensorNotSupported; // Bail if the sensor is not supported
+    return ICM_20948_Stat_SensorNotSupported;
 
-  // Convert the Android sensor into a bit mask for DATA_OUT_CTL1
   uint16_t delta = inv_androidSensor_to_control_bits[androidSensor];
   if (delta == 0xFFFF)
-    return ICM_20948_Stat_SensorNotSupported; // Bail if the sensor is not supported
+    return ICM_20948_Stat_SensorNotSupported;
 
-  // Convert the Android sensor number into a bitmask and set or clear that bit in _enabled_Android_intr_0 / _enabled_Android_intr_1
   unsigned long androidSensorAsBitMask;
-  if (androidSensor < 32) // Sensors 0-31
+  if (androidSensor < 32)
   {
     androidSensorAsBitMask = 1L << androidSensor;
-    if (state == 0) // Should we disable the sensor interrupt?
+    if (state == 0)
     {
-      pdev->_enabled_Android_intr_0 &= ~androidSensorAsBitMask; // Clear the bit to disable the sensor interrupt
+      pdev->_enabled_Android_intr_0 &= ~androidSensorAsBitMask;
     }
     else
     {
-      pdev->_enabled_Android_intr_0 |= androidSensorAsBitMask; // Set the bit to enable the sensor interrupt
+      pdev->_enabled_Android_intr_0 |= androidSensorAsBitMask;
     }
   }
-  else // Sensors 32-
+  else
   {
     androidSensorAsBitMask = 1L << (androidSensor - 32);
-    if (state == 0) // Should we disable the sensor?
+    if (state == 0)
     {
-      pdev->_enabled_Android_intr_1 &= ~androidSensorAsBitMask; // Clear the bit to disable the sensor interrupt
+      pdev->_enabled_Android_intr_1 &= ~androidSensorAsBitMask;
     }
     else
     {
-      pdev->_enabled_Android_intr_1 |= androidSensorAsBitMask; // Set the bit to enable the sensor interrupt
+      pdev->_enabled_Android_intr_1 |= androidSensorAsBitMask;
     }
   }
 
-  // Now we know androidSensor is valid, reconstruct the value for DATA_INTR_CTL from _enabled_Android_intr_0 and _enabled_Android_intr_0
-  delta = 0; // Clear delta
+  delta = 0;
   for (int i = 0; i < 32; i++)
   {
     androidSensorAsBitMask = 1L << i;
-    if ((pdev->_enabled_Android_intr_0 & androidSensorAsBitMask) > 0) // Check if the Android sensor (0-31) interrupt is enabled
+    if ((pdev->_enabled_Android_intr_0 & androidSensorAsBitMask) > 0)
     {
-      delta |= inv_androidSensor_to_control_bits[i]; // If it is, or the required bits into delta
+      delta |= inv_androidSensor_to_control_bits[i];
     }
-    if ((pdev->_enabled_Android_intr_1 & androidSensorAsBitMask) > 0) // Check if the Android sensor (32-) interrupt is enabled
+    if ((pdev->_enabled_Android_intr_1 & androidSensorAsBitMask) > 0)
     {
-      delta |= inv_androidSensor_to_control_bits[i + 32]; // If it is, or the required bits into delta
+      delta |= inv_androidSensor_to_control_bits[i + 32];
     }
   }
 
-  result = ICM_20948_sleep(pdev, false); // Make sure chip is awake
+  result = ICM_20948_sleep(pdev, false);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
   }
 
-  result = ICM_20948_low_power(pdev, false); // Make sure chip is not in low power state
+  result = ICM_20948_low_power(pdev, false);
   if (result != ICM_20948_Stat_Ok)
   {
     return result;
@@ -1979,12 +1855,11 @@ ICM_20948_Status_e inv_icm20948_enable_dmp_sensor_int(ICM_20948_Device_t *pdev, 
 
   data_intr_ctl[0] = (unsigned char)(delta >> 8);
   data_intr_ctl[1] = (unsigned char)(delta & 0xff);
-  pdev->_dataIntrCtl = delta; // Diagnostics
-  
-  // Write the interrupt control bits into memory address DATA_INTR_CTL
+  pdev->_dataIntrCtl = delta;
+
   result = inv_icm20948_write_mems(pdev, DATA_INTR_CTL, 2, (const unsigned char *)&data_intr_ctl);
 
-  result = ICM_20948_low_power(pdev, true); // Put chip into low power state
+  result = ICM_20948_low_power(pdev, true);
   if (result != ICM_20948_Stat_Ok)
     return result;
 
@@ -1994,46 +1869,43 @@ ICM_20948_Status_e inv_icm20948_enable_dmp_sensor_int(ICM_20948_Device_t *pdev, 
 ICM_20948_Status_e inv_icm20948_read_dmp_data(ICM_20948_Device_t *pdev, icm_20948_DMP_data_t *data)
 {
   ICM_20948_Status_e result = ICM_20948_Stat_Ok;
-  uint8_t fifoBytes[icm_20948_DMP_Maximum_Bytes]; // Interim storage for the FIFO data
+  uint8_t fifoBytes[icm_20948_DMP_Maximum_Bytes];
 
   if (pdev->_dmp_firmware_available == false)
     return ICM_20948_Stat_DMPNotSupported;
 
-  // Check how much data is in the FIFO
   uint16_t fifo_count;
   result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
   if (result != ICM_20948_Stat_Ok)
     return result;
 
-  if (fifo_count < icm_20948_DMP_Header_Bytes) // Has a 2-byte header arrived?
-    return ICM_20948_Stat_FIFONoDataAvail;     // Bail if no header is available
+  if (fifo_count < icm_20948_DMP_Header_Bytes)
+    return ICM_20948_Stat_FIFONoDataAvail;
 
-  // Read the header (2 bytes)
-  data->header = 0; // Clear the existing header
+  data->header = 0;
   uint16_t aShort = 0;
   result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Header_Bytes);
   if (result != ICM_20948_Stat_Ok)
     return result;
   for (int i = 0; i < icm_20948_DMP_Header_Bytes; i++)
   {
-    aShort |= ((uint16_t)fifoBytes[i]) << (8 - (i * 8)); // MSB first
+    aShort |= ((uint16_t)fifoBytes[i]) << (8 - (i * 8));
   }
-  data->header = aShort;                    // Store the header in data->header
-  fifo_count -= icm_20948_DMP_Header_Bytes; // Decrement the count
+  data->header = aShort;
+  fifo_count -= icm_20948_DMP_Header_Bytes;
 
-  // If the header indicates a header2 is present then read that now
-  data->header2 = 0;                                  // Clear the existing header2
-  if ((data->header & DMP_header_bitmap_Header2) > 0) // If the header2 bit is set
+  data->header2 = 0;
+  if ((data->header & DMP_header_bitmap_Header2) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Header2_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Header2_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Header2_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if no header2 is available
-    // Read the header (2 bytes)
+      return ICM_20948_Stat_FIFOIncompleteData;
+
     aShort = 0;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Header2_Bytes);
     if (result != ICM_20948_Stat_Ok)
@@ -2042,80 +1914,80 @@ ICM_20948_Status_e inv_icm20948_read_dmp_data(ICM_20948_Device_t *pdev, icm_2094
     {
       aShort |= ((uint16_t)fifoBytes[i]) << (8 - (i * 8));
     }
-    data->header2 = aShort;                    // Store the header2 in data->header2
-    fifo_count -= icm_20948_DMP_Header2_Bytes; // Decrement the count
+    data->header2 = aShort;
+    fifo_count -= icm_20948_DMP_Header2_Bytes;
   }
 
-  if ((data->header & DMP_header_bitmap_Accel) > 0) // case DMP_header_bitmap_Accel:
+  if ((data->header & DMP_header_bitmap_Accel) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Raw_Accel_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Raw_Accel_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Raw_Accel_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Raw_Accel_Bytes);
     if (result != ICM_20948_Stat_Ok)
       return result;
     for (int i = 0; i < icm_20948_DMP_Raw_Accel_Bytes; i++)
     {
-      data->Raw_Accel.Bytes[DMP_PQuat6_Byte_Ordering[i]] = fifoBytes[i]; // Correct the byte order (map big endian to little endian)
+      data->Raw_Accel.Bytes[DMP_PQuat6_Byte_Ordering[i]] = fifoBytes[i];
     }
-    fifo_count -= icm_20948_DMP_Raw_Accel_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Raw_Accel_Bytes;
   }
 
-  if ((data->header & DMP_header_bitmap_Gyro) > 0) // case DMP_header_bitmap_Gyro:
+  if ((data->header & DMP_header_bitmap_Gyro) > 0)
   {
-    if (fifo_count < (icm_20948_DMP_Raw_Gyro_Bytes + icm_20948_DMP_Gyro_Bias_Bytes)) // Check if we need to read the FIFO count again
+    if (fifo_count < (icm_20948_DMP_Raw_Gyro_Bytes + icm_20948_DMP_Gyro_Bias_Bytes))
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < (icm_20948_DMP_Raw_Gyro_Bytes + icm_20948_DMP_Gyro_Bias_Bytes))
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], (icm_20948_DMP_Raw_Gyro_Bytes + icm_20948_DMP_Gyro_Bias_Bytes));
     if (result != ICM_20948_Stat_Ok)
       return result;
     for (int i = 0; i < (icm_20948_DMP_Raw_Gyro_Bytes + icm_20948_DMP_Gyro_Bias_Bytes); i++)
     {
-      data->Raw_Gyro.Bytes[DMP_Raw_Gyro_Byte_Ordering[i]] = fifoBytes[i]; // Correct the byte order (map big endian to little endian)
+      data->Raw_Gyro.Bytes[DMP_Raw_Gyro_Byte_Ordering[i]] = fifoBytes[i];
     }
-    fifo_count -= (icm_20948_DMP_Raw_Gyro_Bytes + icm_20948_DMP_Gyro_Bias_Bytes); // Decrement the count
+    fifo_count -= (icm_20948_DMP_Raw_Gyro_Bytes + icm_20948_DMP_Gyro_Bias_Bytes);
   }
 
-  if ((data->header & DMP_header_bitmap_Compass) > 0) // case DMP_header_bitmap_Compass:
+  if ((data->header & DMP_header_bitmap_Compass) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Compass_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Compass_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Compass_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Compass_Bytes);
     if (result != ICM_20948_Stat_Ok)
       return result;
     for (int i = 0; i < icm_20948_DMP_Compass_Bytes; i++)
     {
-      data->Compass.Bytes[DMP_PQuat6_Byte_Ordering[i]] = fifoBytes[i]; // Correct the byte order (map big endian to little endian)
+      data->Compass.Bytes[DMP_PQuat6_Byte_Ordering[i]] = fifoBytes[i];
     }
-    fifo_count -= icm_20948_DMP_Compass_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Compass_Bytes;
   }
 
-  if ((data->header & DMP_header_bitmap_ALS) > 0) // case DMP_header_bitmap_ALS:
+  if ((data->header & DMP_header_bitmap_ALS) > 0)
   {
-    if (fifo_count < icm_20948_DMP_ALS_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_ALS_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_ALS_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_ALS_Bytes);
     if (result != ICM_20948_Stat_Ok)
       return result;
@@ -2123,99 +1995,99 @@ ICM_20948_Status_e inv_icm20948_read_dmp_data(ICM_20948_Device_t *pdev, icm_2094
     {
       data->ALS[i] = fifoBytes[i];
     }
-    fifo_count -= icm_20948_DMP_ALS_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_ALS_Bytes;
   }
 
-  if ((data->header & DMP_header_bitmap_Quat6) > 0) // case DMP_header_bitmap_Quat6:
+  if ((data->header & DMP_header_bitmap_Quat6) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Quat6_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Quat6_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Quat6_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Quat6_Bytes);
     if (result != ICM_20948_Stat_Ok)
       return result;
     for (int i = 0; i < icm_20948_DMP_Quat6_Bytes; i++)
     {
-      data->Quat6.Bytes[DMP_Quat6_Byte_Ordering[i]] = fifoBytes[i]; // Correct the byte order (map big endian to little endian)
+      data->Quat6.Bytes[DMP_Quat6_Byte_Ordering[i]] = fifoBytes[i];
     }
-    fifo_count -= icm_20948_DMP_Quat6_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Quat6_Bytes;
   }
 
-  if ((data->header & DMP_header_bitmap_Quat9) > 0) // case DMP_header_bitmap_Quat9:
+  if ((data->header & DMP_header_bitmap_Quat9) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Quat9_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Quat9_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Quat9_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Quat9_Bytes);
     if (result != ICM_20948_Stat_Ok)
       return result;
     for (int i = 0; i < icm_20948_DMP_Quat9_Bytes; i++)
     {
-      data->Quat9.Bytes[DMP_Quat9_Byte_Ordering[i]] = fifoBytes[i]; // Correct the byte order (map big endian to little endian)
+      data->Quat9.Bytes[DMP_Quat9_Byte_Ordering[i]] = fifoBytes[i];
     }
-    fifo_count -= icm_20948_DMP_Quat9_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Quat9_Bytes;
   }
 
-  if ((data->header & DMP_header_bitmap_PQuat6) > 0) // case DMP_header_bitmap_PQuat6:
+  if ((data->header & DMP_header_bitmap_PQuat6) > 0)
   {
-    if (fifo_count < icm_20948_DMP_PQuat6_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_PQuat6_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_PQuat6_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_PQuat6_Bytes);
     if (result != ICM_20948_Stat_Ok)
       return result;
     for (int i = 0; i < icm_20948_DMP_PQuat6_Bytes; i++)
     {
-      data->PQuat6.Bytes[DMP_PQuat6_Byte_Ordering[i]] = fifoBytes[i]; // Correct the byte order (map big endian to little endian)
+      data->PQuat6.Bytes[DMP_PQuat6_Byte_Ordering[i]] = fifoBytes[i];
     }
-    fifo_count -= icm_20948_DMP_PQuat6_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_PQuat6_Bytes;
   }
 
-  if ((data->header & DMP_header_bitmap_Geomag) > 0) // case DMP_header_bitmap_Geomag:
+  if ((data->header & DMP_header_bitmap_Geomag) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Geomag_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Geomag_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Geomag_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Geomag_Bytes);
     if (result != ICM_20948_Stat_Ok)
       return result;
     for (int i = 0; i < icm_20948_DMP_Geomag_Bytes; i++)
     {
-      data->Geomag.Bytes[DMP_Quat9_Byte_Ordering[i]] = fifoBytes[i]; // Correct the byte order (map big endian to little endian)
+      data->Geomag.Bytes[DMP_Quat9_Byte_Ordering[i]] = fifoBytes[i];
     }
-    fifo_count -= icm_20948_DMP_Geomag_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Geomag_Bytes;
   }
 
-  if ((data->header & DMP_header_bitmap_Pressure) > 0) // case DMP_header_bitmap_Pressure:
+  if ((data->header & DMP_header_bitmap_Pressure) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Pressure_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Pressure_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Pressure_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Pressure_Bytes);
     if (result != ICM_20948_Stat_Ok)
       return result;
@@ -2223,88 +2095,66 @@ ICM_20948_Status_e inv_icm20948_read_dmp_data(ICM_20948_Device_t *pdev, icm_2094
     {
       data->Pressure[i] = fifoBytes[i];
     }
-    fifo_count -= icm_20948_DMP_Pressure_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Pressure_Bytes;
   }
 
-  if ((data->header & DMP_header_bitmap_Gyro_Calibr) > 0) // case DMP_header_bitmap_Gyro_Calibr:
+  if ((data->header & DMP_header_bitmap_Gyro_Calibr) > 0)
   {
-    // lcm20948MPUFifoControl.c suggests icm_20948_DMP_Gyro_Calibr_Bytes is not supported
-    // and looking at DMP frames which have the Gyro_Calibr bit set, that certainly seems to be true.
-    // So, we'll skip this...:
-    /*
-			if (fifo_count < icm_20948_DMP_Gyro_Calibr_Bytes) // Check if we need to read the FIFO count again
-			{
-					result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
-					if (result != ICM_20948_Stat_Ok)
-							return result;
-			}
-			if (fifo_count < icm_20948_DMP_Gyro_Calibr_Bytes)
-					return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
-			result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Gyro_Calibr_Bytes);
-			if (result != ICM_20948_Stat_Ok)
-					return result;
-			for (int i = 0; i < icm_20948_DMP_Gyro_Calibr_Bytes; i++)
-			{
-					data->Gyro_Calibr.Bytes[DMP_Quat6_Byte_Ordering[i]] = fifoBytes[i]; // Correct the byte order (map big endian to little endian)
-			}
-			fifo_count -= icm_20948_DMP_Gyro_Calibr_Bytes; // Decrement the count
-			*/
+
   }
 
-  if ((data->header & DMP_header_bitmap_Compass_Calibr) > 0) // case DMP_header_bitmap_Compass_Calibr:
+  if ((data->header & DMP_header_bitmap_Compass_Calibr) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Compass_Calibr_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Compass_Calibr_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Compass_Calibr_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Compass_Calibr_Bytes);
     if (result != ICM_20948_Stat_Ok)
       return result;
     for (int i = 0; i < icm_20948_DMP_Compass_Calibr_Bytes; i++)
     {
-      data->Compass_Calibr.Bytes[DMP_Quat6_Byte_Ordering[i]] = fifoBytes[i]; // Correct the byte order (map big endian to little endian)
+      data->Compass_Calibr.Bytes[DMP_Quat6_Byte_Ordering[i]] = fifoBytes[i];
     }
-    fifo_count -= icm_20948_DMP_Compass_Calibr_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Compass_Calibr_Bytes;
   }
 
-  if ((data->header & DMP_header_bitmap_Step_Detector) > 0) // case DMP_header_bitmap_Step_Detector:
+  if ((data->header & DMP_header_bitmap_Step_Detector) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Step_Detector_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Step_Detector_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Step_Detector_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Step_Detector_Bytes);
     if (result != ICM_20948_Stat_Ok)
       return result;
     uint32_t aWord = 0;
     for (int i = 0; i < icm_20948_DMP_Step_Detector_Bytes; i++)
     {
-      aWord |= ((uint32_t)fifoBytes[i]) << (24 - (i * 8)); // MSB first
+      aWord |= ((uint32_t)fifoBytes[i]) << (24 - (i * 8));
     }
     data->Pedometer_Timestamp = aWord;
-    fifo_count -= icm_20948_DMP_Step_Detector_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Step_Detector_Bytes;
   }
 
-  // Now check for header2 features
-
-  if ((data->header2 & DMP_header2_bitmap_Accel_Accuracy) > 0) // case DMP_header2_bitmap_Accel_Accuracy:
+  if ((data->header2 & DMP_header2_bitmap_Accel_Accuracy) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Accel_Accuracy_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Accel_Accuracy_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Accel_Accuracy_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     aShort = 0;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Accel_Accuracy_Bytes);
     if (result != ICM_20948_Stat_Ok)
@@ -2314,19 +2164,19 @@ ICM_20948_Status_e inv_icm20948_read_dmp_data(ICM_20948_Device_t *pdev, icm_2094
       aShort |= ((uint16_t)fifoBytes[i]) << (8 - (i * 8));
     }
     data->Accel_Accuracy = aShort;
-    fifo_count -= icm_20948_DMP_Accel_Accuracy_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Accel_Accuracy_Bytes;
   }
 
-  if ((data->header2 & DMP_header2_bitmap_Gyro_Accuracy) > 0) // case DMP_header2_bitmap_Gyro_Accuracy:
+  if ((data->header2 & DMP_header2_bitmap_Gyro_Accuracy) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Gyro_Accuracy_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Gyro_Accuracy_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Gyro_Accuracy_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     aShort = 0;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Gyro_Accuracy_Bytes);
     if (result != ICM_20948_Stat_Ok)
@@ -2336,19 +2186,19 @@ ICM_20948_Status_e inv_icm20948_read_dmp_data(ICM_20948_Device_t *pdev, icm_2094
       aShort |= ((uint16_t)fifoBytes[i]) << (8 - (i * 8));
     }
     data->Gyro_Accuracy = aShort;
-    fifo_count -= icm_20948_DMP_Gyro_Accuracy_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Gyro_Accuracy_Bytes;
   }
 
-  if ((data->header2 & DMP_header2_bitmap_Compass_Accuracy) > 0) // case DMP_header2_bitmap_Compass_Accuracy:
+  if ((data->header2 & DMP_header2_bitmap_Compass_Accuracy) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Compass_Accuracy_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Compass_Accuracy_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Compass_Accuracy_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     aShort = 0;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Compass_Accuracy_Bytes);
     if (result != ICM_20948_Stat_Ok)
@@ -2358,45 +2208,24 @@ ICM_20948_Status_e inv_icm20948_read_dmp_data(ICM_20948_Device_t *pdev, icm_2094
       aShort |= ((uint16_t)fifoBytes[i]) << (8 - (i * 8));
     }
     data->Compass_Accuracy = aShort;
-    fifo_count -= icm_20948_DMP_Compass_Accuracy_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Compass_Accuracy_Bytes;
   }
 
-  if ((data->header2 & DMP_header2_bitmap_Fsync) > 0) // case DMP_header2_bitmap_Fsync:
+  if ((data->header2 & DMP_header2_bitmap_Fsync) > 0)
   {
-    // lcm20948MPUFifoControl.c suggests icm_20948_DMP_Fsync_Detection_Bytes is not supported.
-    // So, we'll skip this just in case...:
-    /*
-			if (fifo_count < icm_20948_DMP_Fsync_Detection_Bytes) // Check if we need to read the FIFO count again
-			{
-					result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
-					if (result != ICM_20948_Stat_Ok)
-							return result;
-			}
-			if (fifo_count < icm_20948_DMP_Fsync_Detection_Bytes)
-					return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
-			aShort = 0;
-			result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Fsync_Detection_Bytes);
-			if (result != ICM_20948_Stat_Ok)
-					return result;
-			for (int i = 0; i < icm_20948_DMP_Fsync_Detection_Bytes; i++)
-			{
-					aShort |= ((uint16_t)fifoBytes[i]) << (8 - (i * 8));
-			}
-			data->Fsync_Delay_Time = aShort;
-			fifo_count -= icm_20948_DMP_Fsync_Detection_Bytes; // Decrement the count
-			*/
+
   }
 
-  if ((data->header2 & DMP_header2_bitmap_Pickup) > 0) // case DMP_header2_bitmap_Pickup:
+  if ((data->header2 & DMP_header2_bitmap_Pickup) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Pickup_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Pickup_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Pickup_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     aShort = 0;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Pickup_Bytes);
     if (result != ICM_20948_Stat_Ok)
@@ -2406,19 +2235,19 @@ ICM_20948_Status_e inv_icm20948_read_dmp_data(ICM_20948_Device_t *pdev, icm_2094
       aShort |= ((uint16_t)fifoBytes[i]) << (8 - (i * 8));
     }
     data->Pickup = aShort;
-    fifo_count -= icm_20948_DMP_Pickup_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Pickup_Bytes;
   }
 
-  if ((data->header2 & DMP_header2_bitmap_Activity_Recog) > 0) // case DMP_header2_bitmap_Activity_Recog:
+  if ((data->header2 & DMP_header2_bitmap_Activity_Recog) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Activity_Recognition_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Activity_Recognition_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Activity_Recognition_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Activity_Recognition_Bytes);
     if (result != ICM_20948_Stat_Ok)
       return result;
@@ -2426,19 +2255,19 @@ ICM_20948_Status_e inv_icm20948_read_dmp_data(ICM_20948_Device_t *pdev, icm_2094
     {
       data->Activity_Recognition.Bytes[DMP_Activity_Recognition_Byte_Ordering[i]] = fifoBytes[i];
     }
-    fifo_count -= icm_20948_DMP_Activity_Recognition_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Activity_Recognition_Bytes;
   }
 
-  if ((data->header2 & DMP_header2_bitmap_Secondary_On_Off) > 0) // case DMP_header2_bitmap_Secondary_On_Off:
+  if ((data->header2 & DMP_header2_bitmap_Secondary_On_Off) > 0)
   {
-    if (fifo_count < icm_20948_DMP_Secondary_On_Off_Bytes) // Check if we need to read the FIFO count again
+    if (fifo_count < icm_20948_DMP_Secondary_On_Off_Bytes)
     {
       result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
       if (result != ICM_20948_Stat_Ok)
         return result;
     }
     if (fifo_count < icm_20948_DMP_Secondary_On_Off_Bytes)
-      return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+      return ICM_20948_Stat_FIFOIncompleteData;
     result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Secondary_On_Off_Bytes);
     if (result != ICM_20948_Stat_Ok)
       return result;
@@ -2446,18 +2275,17 @@ ICM_20948_Status_e inv_icm20948_read_dmp_data(ICM_20948_Device_t *pdev, icm_2094
     {
       data->Secondary_On_Off.Bytes[DMP_Secondary_On_Off_Byte_Ordering[i]] = fifoBytes[i];
     }
-    fifo_count -= icm_20948_DMP_Secondary_On_Off_Bytes; // Decrement the count
+    fifo_count -= icm_20948_DMP_Secondary_On_Off_Bytes;
   }
 
-  // Finally, extract the footer (gyro count)
-  if (fifo_count < icm_20948_DMP_Footer_Bytes) // Check if we need to read the FIFO count again
+  if (fifo_count < icm_20948_DMP_Footer_Bytes)
   {
     result = ICM_20948_get_FIFO_count(pdev, &fifo_count);
     if (result != ICM_20948_Stat_Ok)
       return result;
   }
   if (fifo_count < icm_20948_DMP_Footer_Bytes)
-    return ICM_20948_Stat_FIFOIncompleteData; // Bail if not enough data is available
+    return ICM_20948_Stat_FIFOIncompleteData;
   aShort = 0;
   result = ICM_20948_read_FIFO(pdev, &fifoBytes[0], icm_20948_DMP_Footer_Bytes);
   if (result != ICM_20948_Stat_Ok)
@@ -2467,9 +2295,9 @@ ICM_20948_Status_e inv_icm20948_read_dmp_data(ICM_20948_Device_t *pdev, icm_2094
     aShort |= ((uint16_t)fifoBytes[i]) << (8 - (i * 8));
   }
   data->Footer = aShort;
-  fifo_count -= icm_20948_DMP_Footer_Bytes; // Decrement the count
+  fifo_count -= icm_20948_DMP_Footer_Bytes;
 
-  if (fifo_count > 0) // Check if there is still data waiting to be read
+  if (fifo_count > 0)
     return ICM_20948_Stat_FIFOMoreDataAvail;
 
   return result;
@@ -2480,45 +2308,45 @@ uint8_t sensor_type_2_android_sensor(enum inv_icm20948_sensor sensor)
   switch (sensor)
   {
   case INV_ICM20948_SENSOR_ACCELEROMETER:
-    return ANDROID_SENSOR_ACCELEROMETER; // 1
+    return ANDROID_SENSOR_ACCELEROMETER;
   case INV_ICM20948_SENSOR_GYROSCOPE:
-    return ANDROID_SENSOR_GYROSCOPE; // 4
+    return ANDROID_SENSOR_GYROSCOPE;
   case INV_ICM20948_SENSOR_RAW_ACCELEROMETER:
-    return ANDROID_SENSOR_RAW_ACCELEROMETER; // 42
+    return ANDROID_SENSOR_RAW_ACCELEROMETER;
   case INV_ICM20948_SENSOR_RAW_GYROSCOPE:
-    return ANDROID_SENSOR_RAW_GYROSCOPE; // 43
+    return ANDROID_SENSOR_RAW_GYROSCOPE;
   case INV_ICM20948_SENSOR_MAGNETIC_FIELD_UNCALIBRATED:
-    return ANDROID_SENSOR_MAGNETIC_FIELD_UNCALIBRATED; // 14
+    return ANDROID_SENSOR_MAGNETIC_FIELD_UNCALIBRATED;
   case INV_ICM20948_SENSOR_GYROSCOPE_UNCALIBRATED:
-    return ANDROID_SENSOR_GYROSCOPE_UNCALIBRATED; // 16
+    return ANDROID_SENSOR_GYROSCOPE_UNCALIBRATED;
   case INV_ICM20948_SENSOR_ACTIVITY_CLASSIFICATON:
-    return ANDROID_SENSOR_ACTIVITY_CLASSIFICATON; // 47
+    return ANDROID_SENSOR_ACTIVITY_CLASSIFICATON;
   case INV_ICM20948_SENSOR_STEP_DETECTOR:
-    return ANDROID_SENSOR_STEP_DETECTOR; // 18
+    return ANDROID_SENSOR_STEP_DETECTOR;
   case INV_ICM20948_SENSOR_STEP_COUNTER:
-    return ANDROID_SENSOR_STEP_COUNTER; // 19
+    return ANDROID_SENSOR_STEP_COUNTER;
   case INV_ICM20948_SENSOR_GAME_ROTATION_VECTOR:
-    return ANDROID_SENSOR_GAME_ROTATION_VECTOR; // 15
+    return ANDROID_SENSOR_GAME_ROTATION_VECTOR;
   case INV_ICM20948_SENSOR_ROTATION_VECTOR:
-    return ANDROID_SENSOR_ROTATION_VECTOR; // 11
+    return ANDROID_SENSOR_ROTATION_VECTOR;
   case INV_ICM20948_SENSOR_GEOMAGNETIC_ROTATION_VECTOR:
-    return ANDROID_SENSOR_GEOMAGNETIC_ROTATION_VECTOR; // 20
+    return ANDROID_SENSOR_GEOMAGNETIC_ROTATION_VECTOR;
   case INV_ICM20948_SENSOR_GEOMAGNETIC_FIELD:
-    return ANDROID_SENSOR_GEOMAGNETIC_FIELD; // 2
+    return ANDROID_SENSOR_GEOMAGNETIC_FIELD;
   case INV_ICM20948_SENSOR_WAKEUP_SIGNIFICANT_MOTION:
-    return ANDROID_SENSOR_WAKEUP_SIGNIFICANT_MOTION; // 17
+    return ANDROID_SENSOR_WAKEUP_SIGNIFICANT_MOTION;
   case INV_ICM20948_SENSOR_FLIP_PICKUP:
-    return ANDROID_SENSOR_FLIP_PICKUP; // 46
+    return ANDROID_SENSOR_FLIP_PICKUP;
   case INV_ICM20948_SENSOR_WAKEUP_TILT_DETECTOR:
-    return ANDROID_SENSOR_WAKEUP_TILT_DETECTOR; // 41
+    return ANDROID_SENSOR_WAKEUP_TILT_DETECTOR;
   case INV_ICM20948_SENSOR_GRAVITY:
-    return ANDROID_SENSOR_GRAVITY; // 9
+    return ANDROID_SENSOR_GRAVITY;
   case INV_ICM20948_SENSOR_LINEAR_ACCELERATION:
-    return ANDROID_SENSOR_LINEAR_ACCELERATION; // 10
+    return ANDROID_SENSOR_LINEAR_ACCELERATION;
   case INV_ICM20948_SENSOR_ORIENTATION:
-    return ANDROID_SENSOR_ORIENTATION; // 3
+    return ANDROID_SENSOR_ORIENTATION;
   case INV_ICM20948_SENSOR_B2S:
-    return ANDROID_SENSOR_B2S; // 45
+    return ANDROID_SENSOR_B2S;
   default:
     return ANDROID_SENSOR_NUM_MAX;
   }
@@ -2580,11 +2408,9 @@ ICM_20948_Status_e inv_icm20948_set_gyro_sf(ICM_20948_Device_t *pdev, unsigned c
   if (pdev->_dmp_firmware_available == false)
     return ICM_20948_Stat_DMPNotSupported;
 
-  // gyro_level should be set to 4 regardless of fullscale, due to the addition of API dmp_icm20648_set_gyro_fsr()
   gyro_level = 4;
 
-  // First read the TIMEBASE_CORRECTION_PLL register from Bank 1
-  int8_t pll; // Signed. Typical value is 0x18
+  int8_t pll;
   result = ICM_20948_set_bank(pdev, 1);
   result = ICM_20948_execute_r(pdev, AGB1_REG_TIMEBASE_CORRECTION_PLL, (uint8_t *)&pll, 1);
   if (result != ICM_20948_Stat_Ok)
@@ -2592,9 +2418,7 @@ ICM_20948_Status_e inv_icm20948_set_gyro_sf(ICM_20948_Device_t *pdev, unsigned c
     return result;
   }
 
-  pdev->_gyroSFpll = pll; // Record the PLL value so we can debug print it
-
-  // Now calculate the Gyro SF using code taken from the InvenSense example (inv_icm20948_set_gyro_sf)
+  pdev->_gyroSFpll = pll;
 
   long gyro_sf;
 
@@ -2610,19 +2434,14 @@ ICM_20948_Status_e inv_icm20948_set_gyro_sf(ICM_20948_Device_t *pdev, unsigned c
   {
     ResultLL = (MagicConstant * (long long)(1ULL << gyro_level) * (1 + div) / (1270 + pll) / MagicConstantScale);
   }
-  /*
-	    In above deprecated FP version, worst case arguments can produce a result that overflows a signed long.
-	    Here, for such cases, we emulate the FP behavior of setting the result to the maximum positive value, as
-	    the compiler's conversion of a u64 to an s32 is simple truncation of the u64's high half, sadly....
-	*/
+
   if (ResultLL > 0x7FFFFFFF)
     gyro_sf = 0x7FFFFFFF;
   else
     gyro_sf = (long)ResultLL;
 
-  pdev->_gyroSF = gyro_sf; // Record value so we can debug print it
+  pdev->_gyroSF = gyro_sf;
 
-  // Finally, write the value to the DMP GYRO_SF register
   unsigned char gyro_sf_reg[4];
   gyro_sf_reg[0] = (unsigned char)(gyro_sf >> 24);
   gyro_sf_reg[1] = (unsigned char)(gyro_sf >> 16);
@@ -2632,5 +2451,3 @@ ICM_20948_Status_e inv_icm20948_set_gyro_sf(ICM_20948_Device_t *pdev, unsigned c
 
   return result;
 }
-
-

@@ -57,48 +57,21 @@ void MotorControlCoordinator::init() {
     }
 }
 
-void MotorControlCoordinator::snapshot(uint32_t &roundCount,
-                                       uint32_t &requestedRound,
-                                       uint32_t &computedRound,
-                                       uint32_t &appliedRound,
-                                       uint8_t &slot,
-                                       uint8_t &computeSeq,
-                                       uint8_t &appliedSeq,
-                                       uint32_t &missedRoundCount,
-                                       uint32_t &lateComputeCount,
-                                       uint32_t &reusedOutputCount,
-                                       uint32_t &crossRoundComputeCount,
-                                       bool &computeBusy) {
+MotorControlCoordinator::Snapshot MotorControlCoordinator::snapshot() {
+    Snapshot result;
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-        roundCount = roundCount_;
-        requestedRound = requestedRound_;
-        computedRound = computedRound_;
-        appliedRound = appliedRound_;
-        slot = currentSlot_;
-        computeSeq = computeSeq_;
-        appliedSeq = appliedSeq_;
-        missedRoundCount = missedRoundCount_;
-        lateComputeCount = lateComputeCount_;
-        reusedOutputCount = reusedOutputCount_;
-        crossRoundComputeCount = crossRoundComputeCount_;
-        computeBusy = computeBusy_;
+        result = {roundCount_, requestedRound_, computedRound_, appliedRound_, currentSlot_,
+                computeSeq_, appliedSeq_, computeBusy_,
+                {missedRoundCount_, lateComputeCount_, reusedOutputCount_, crossRoundComputeCount_}};
     }
+    return result;
 }
 
-uint8_t MotorControlCoordinator::getComputeSeq() {
-    uint8_t value;
-    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-        value = computeSeq_;
-    }
-    return value;
-}
-
-bool MotorControlCoordinator::isComputeBusy() {
-    bool value;
-    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-        value = computeBusy_;
-    }
-    return value;
+MotorControlCoordinator::Faults MotorControlCoordinator::changesSince(Faults &previous, const Faults &current) {
+    const Faults delta = {current.missed - previous.missed, current.late - previous.late,
+                          current.reused - previous.reused, current.crossed - previous.crossed};
+    previous = current;
+    return delta;
 }
 
 bool MotorControlCoordinator::hasPendingRound() {
@@ -116,60 +89,59 @@ uint16_t MotorControlCoordinator::servicePidIsrSlice(DCMotor *motors,
         return 0U;
     }
 
-    const uint8_t slot = isrSlot_;
-    currentSlot_ = slot;
+    static bool wasRunning = false;
+    if (!running) {
+        if (wasRunning) {
+            resetForNonRunningTask();
+            wasRunning = false;
+            appliedSeq_ = computeSeq_;
+        }
+        return 0;
+    }
 
+    wasRunning = true;
+    const uint8_t slot = isrSlot_;
     if (slot == 0U) {
         roundStartUs_ = micros();
-        if (running) {
-            roundCount_++;
+        roundCount_++;
+    }
+
+    const uint8_t slotBit = (uint8_t)(1U << slot);
+    const uint32_t expectedSeq = requestedSeqBySlot_[slot];
+
+    if (expectedSeq != 0U) {
+        if (preparedSeqBySlot_[slot] == expectedSeq) {
+            motors[slot].publishStagedOutputISR();
+            appliedRound_ = expectedSeq;
+            appliedSeq_ = (uint8_t)appliedRound_;
+        } else {
+            reusedOutputCount_++;
         }
     }
 
-    if (!running) {
-        clearPendingState();
-        requestedRound_ = roundCount_;
-        computedRound_ = roundCount_;
-        appliedRound_ = roundCount_;
-        appliedSeq_ = computeSeq_;
+    motors[slot].latchFeedbackISR();
+    motors[slot].update();
+
+    if (motors[slot].isEnabled()) {
+        if ((pendingMask_ & slotBit) != 0U || (computeBusy_ && computeSlot_ == slot)) {
+            missedRoundCount_++;
+        }
+        if (++requestedRound_ == 0) ++requestedRound_;
+        requestedSeqBySlot_[slot] = requestedRound_;
+        pendingMask_ |= slotBit;
     } else {
-        const uint8_t slotBit = (uint8_t)(1U << slot);
-        const uint32_t expectedSeq = requestedSeqBySlot_[slot];
-
-        if (expectedSeq != 0U) {
-            if (preparedSeqBySlot_[slot] == expectedSeq) {
-                motors[slot].publishStagedOutputISR();
-                appliedRound_ = expectedSeq;
-                appliedSeq_ = (uint8_t)appliedRound_;
-            } else {
-                reusedOutputCount_++;
-            }
-        }
-
-        motors[slot].latchFeedbackISR();
-        motors[slot].update();
-
-        if (motors[slot].isEnabled()) {
-            if ((pendingMask_ & slotBit) != 0U || (computeBusy_ && computeSlot_ == slot)) {
-                missedRoundCount_++;
-            }
-            requestedRound_++;
-            requestedSeqBySlot_[slot] = requestedRound_;
-            pendingMask_ |= slotBit;
-        } else {
-            pendingMask_ &= (uint8_t)~slotBit;
-            requestedSeqBySlot_[slot] = 0U;
-            preparedSeqBySlot_[slot] = 0U;
-        }
+        pendingMask_ &= (uint8_t)~slotBit;
+        requestedSeqBySlot_[slot] = 0U;
+        preparedSeqBySlot_[slot] = 0U;
     }
 
     uint16_t completedRoundUs = 0U;
-    if (slot == (uint8_t)(motorCount - 1U) && running) {
+    if (slot == motorCount - 1U) {
         uint32_t elapsedUs = micros() - roundStartUs_;
         completedRoundUs = (elapsedUs > 0xFFFFUL) ? 0xFFFFU : (uint16_t)elapsedUs;
     }
 
-    isrSlot_ = (uint8_t)((slot + 1U) % motorCount);
+    isrSlot_ = slot + 1U == motorCount ? 0 : slot + 1U;
     currentSlot_ = isrSlot_;
     return completedRoundUs;
 }
@@ -195,7 +167,7 @@ bool MotorControlCoordinator::beginCompute(uint32_t &requestedRound, uint8_t &sl
                     continue;
                 }
                 const uint32_t seq = requestedSeqBySlot_[i];
-                if (seq != 0U && seq < oldestSeq) {
+                if (seq && (oldestSlot == 0xFFU || (int32_t)(seq - oldestSeq) < 0)) {
                     oldestSeq = seq;
                     oldestSlot = i;
                 }
@@ -213,13 +185,9 @@ bool MotorControlCoordinator::beginCompute(uint32_t &requestedRound, uint8_t &sl
 
         if (shouldRun) {
             computeBusy_ = true;
+            if (requestedRound_ - requestedRound >= NUM_DC_MOTORS) ++lateComputeCount_;
         }
     }
-
-    if (shouldRun && (requestedRound + (uint32_t)NUM_DC_MOTORS) <= requestedRound_) {
-        lateComputeCount_++;
-    }
-
     return shouldRun;
 }
 

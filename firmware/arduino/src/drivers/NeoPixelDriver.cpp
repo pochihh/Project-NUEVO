@@ -1,14 +1,5 @@
-/**
- * @file NeoPixelDriver.cpp
- * @brief Implementation of NeoPixel driver
- */
-
 #include "NeoPixelDriver.h"
 #include "../lib/Adafruit_NeoPixel.h"
-
-// ============================================================================
-// CONSTRUCTOR / DESTRUCTOR
-// ============================================================================
 
 NeoPixelDriver::NeoPixelDriver()
     : strip_(nullptr)
@@ -23,28 +14,21 @@ NeoPixelDriver::~NeoPixelDriver() {
     }
 }
 
-// ============================================================================
-// INITIALIZATION
-// ============================================================================
-
 void NeoPixelDriver::init(uint8_t pin, uint16_t numPixels, uint8_t brightness) {
     if (initialized_) {
         return;
     }
 
-    // Create NeoPixel instance
-    // NEO_GRB + NEO_KHZ800: WS2812B standard timing and color order
     strip_ = new Adafruit_NeoPixel(numPixels, pin, NEO_GRB + NEO_KHZ800);
 
     if (!strip_) {
         return;
     }
 
-    // Initialize strip
     strip_->begin();
     strip_->setBrightness(brightness);
     strip_->clear();
-    strip_->show();  // Initialize all pixels to 'off'
+    strip_->show();
 
     initialized_ = true;
 
@@ -58,10 +42,6 @@ void NeoPixelDriver::init(uint8_t pin, uint16_t numPixels, uint8_t brightness) {
     DEBUG_SERIAL.println(brightness);
 #endif
 }
-
-// ============================================================================
-// PIXEL CONTROL
-// ============================================================================
 
 void NeoPixelDriver::setPixel(uint16_t index, uint8_t r, uint8_t g, uint8_t b) {
     if (!initialized_ || !strip_) return;
@@ -106,10 +86,6 @@ void NeoPixelDriver::show() {
     strip_->show();
 }
 
-// ============================================================================
-// BRIGHTNESS CONTROL
-// ============================================================================
-
 void NeoPixelDriver::setBrightness(uint8_t brightness) {
     if (!initialized_ || !strip_) return;
 
@@ -135,12 +111,7 @@ uint32_t NeoPixelDriver::getPixelColor(uint16_t index) const {
     return strip_->getPixelColor(index);
 }
 
-// ============================================================================
-// COLOR UTILITIES
-// ============================================================================
-
 uint32_t NeoPixelDriver::colorHSV(uint16_t hue, uint8_t sat, uint8_t val) {
-    // Use Adafruit's built-in HSV conversion
     return Adafruit_NeoPixel::ColorHSV(hue, sat, val);
 }
 
@@ -149,12 +120,10 @@ uint32_t NeoPixelDriver::color(uint8_t r, uint8_t g, uint8_t b) {
 }
 
 uint32_t NeoPixelDriver::dimColor(uint32_t inputColor, uint8_t factor) {
-    // Extract RGB components
     uint8_t r = (inputColor >> 16) & 0xFF;
     uint8_t g = (inputColor >> 8) & 0xFF;
     uint8_t b = inputColor & 0xFF;
 
-    // Dim each component
     r = (r * factor) / 255;
     g = (g * factor) / 255;
     b = (b * factor) / 255;

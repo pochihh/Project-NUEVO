@@ -1,83 +1,27 @@
-/**
- * @file test_user_io.ino
- * @brief Test sketch for user I/O (Phase 5)
- *
- * This test validates:
- * - Button reading (10 buttons: BTN1-BTN10)
- * - LED control (5 LEDs: RED, GREEN, BLUE, ORANGE, PURPLE)
- * - LED modes (ON, OFF, BLINK, BREATHE, PWM)
- * - NeoPixel RGB LED (WS2812B)
- * - NeoPixel color indication
- * - Debouncing and state tracking
- *
- * Hardware Requirements:
- * - Arduino Mega 2560
- * - 10 push buttons (BTN1-BTN10)
- * - 5 LEDs (Red, Green, Blue, Orange, Purple) with current-limiting resistors
- * - 1 NeoPixel WS2812B LED (optional)
- * - Connections as per pins.h
- *
- * Expected Behavior:
- * - Buttons register presses with debouncing
- * - LEDs respond to mode commands
- * - NeoPixel shows the requested demo colors
- * - Blink and breathe modes animate smoothly
- * - No false triggers or bouncing
- *
- * Serial Commands:
- *   LED Control:
- *   r0/r1, g0/g1, b0/b1, o0/o1, p0/p1 - LED off/on (Red/Green/Blue/Orange/Purple)
- *   rb/gb/bb/ob/pb - Blink LED
- *   rt/gt/bt/ot/pt - Breathe LED (pulse)
- *
- *   NeoPixel:
- *   n<0-7>       - Set NeoPixel (0=off, 1=red, 2=green, 3=blue, 4=yellow, 5=cyan, 6=magenta, 7=white)
- *
- *   Status Colors:
- *   s<0-3>       - Set NeoPixel demo color (0=GREEN, 1=CYAN, 2=YELLOW, 3=RED)
- *   ?            - Print button/LED status
- *   h            - Show help
- *
- * Interactive Test:
- * - Press BTN1-5: Toggles corresponding LED (1=RED, 2=GREEN, 3=BLUE, 4=ORANGE, 5=PURPLE)
- * - Press BTN6-9: Cycles NeoPixel through status colors
- * - Press BTN10: Turns all LEDs off
- */
-
 #include "src/config.h"
 #include "src/pins.h"
 #include "src/modules/UserIO.h"
 
-// ============================================================================
-// GLOBAL VARIABLES
-// ============================================================================
-
 uint32_t lastStatusTime = 0;
-const uint32_t STATUS_PERIOD_MS = 2000;  // Print status every 2 seconds
+const uint32_t STATUS_PERIOD_MS = 2000;
 
-// Button state tracking for interactive test (10 buttons)
 bool btnWasPressed[10] = {false};
 uint8_t neoPixelColorIndex = 0;
 
 static void setDemoNeoPixelColor(uint8_t colorIndex) {
     switch (colorIndex) {
-        case 0: UserIO::setNeoPixelColor(0, 90, 25); break;    // green
-        case 1: UserIO::setNeoPixelColor(0, 120, 140); break;  // cyan
-        case 2: UserIO::setNeoPixelColor(255, 180, 0); break;  // yellow
-        case 3: UserIO::setNeoPixelColor(255, 0, 0); break;    // red
+        case 0: UserIO::setNeoPixelColor(0, 90, 25); break;
+        case 1: UserIO::setNeoPixelColor(0, 120, 140); break;
+        case 2: UserIO::setNeoPixelColor(255, 180, 0); break;
+        case 3: UserIO::setNeoPixelColor(255, 0, 0); break;
         default: UserIO::setNeoPixelColor(0, 0, 0); break;
     }
 }
 
-// ============================================================================
-// SETUP
-// ============================================================================
-
 void setup() {
-    // Initialize serial communication
     Serial.begin(115200);
     while (!Serial && millis() < 2000) {
-        ; // Wait for serial port to connect
+        ;
     }
 
     Serial.println();
@@ -87,11 +31,9 @@ void setup() {
     Serial.println(F("========================================"));
     Serial.println();
 
-    // Initialize UserIO
     Serial.println(F("[Setup] Initializing User I/O..."));
     UserIO::init();
-    // Disable SystemManager-driven NeoPixel rendering — this test uses manual
-    // color control via setNeoPixelColor() / commands.
+
     UserIO::setNeoAutoAnimate(false);
     Serial.println(F("  - Buttons initialized"));
     Serial.println(F("  - LEDs initialized"));
@@ -101,10 +43,8 @@ void setup() {
     Serial.println(F("[Setup] Initialization complete!"));
     Serial.println();
 
-    // Demo LED modes
     Serial.println(F("[Demo] Testing LED modes..."));
 
-    // Test each LED color
     Serial.println(F("  - RED LED on"));
     UserIO::setLED(LED_RED, LED_ON, 255, 0);
     delay(500);
@@ -130,7 +70,6 @@ void setup() {
     delay(500);
     UserIO::setLED(LED_PURPLE, LED_OFF, 0, 0);
 
-    // Test NeoPixel colors
     Serial.println(F("  - NeoPixel RED"));
     UserIO::setNeoPixelColor(255, 0, 0);
     delay(500);
@@ -163,60 +102,40 @@ void setup() {
     Serial.println();
 }
 
-// ============================================================================
-// MAIN LOOP
-// ============================================================================
-
 void loop() {
-    // Read button GPIOs directly — in production this is called from the
-    // TIMER1 ISR at 100 Hz, but this test sketch has no ISR/Scheduler running.
     UserIO::readButtons();
 
-    // Update UserIO (handles LED animations, limit switches, NeoPixel)
     UserIO::update();
 
-    // Handle button presses for interactive test
     handleButtons();
 
-    // Print status periodically
     if (millis() - lastStatusTime >= STATUS_PERIOD_MS) {
         lastStatusTime = millis();
         printStatus();
     }
 
-    // Handle serial commands
     processSerialCommands();
 }
 
-// ============================================================================
-// BUTTON HANDLING
-// ============================================================================
-
 void handleButtons() {
-    // Read all button states
     bool btnPressed[10];
     for (uint8_t i = 0; i < 10; i++) {
         btnPressed[i] = UserIO::isButtonPressed(i);
     }
 
-    // Direct immediate print on any button state change (press or release).
-    // Buttons 3-10 share pins with limit switches LIM1-8 — pressing them
-    // shows up here as a button AND in the limit switch status: this is
-    // intentional (shared-pin feature, both views are always valid).
     for (uint8_t i = 0; i < 10; i++) {
         if (btnPressed[i] != btnWasPressed[i]) {
             Serial.print(F("[BTN"));
             Serial.print(i + 1);
-            if (i >= 2) {               // buttons 3-10 share LIM1-8
+            if (i >= 2) {
                 Serial.print(F("/LIM"));
-                Serial.print(i - 1);   // BTN3=LIM1 … BTN10=LIM8
+                Serial.print(i - 1);
             }
             Serial.print(F("] "));
             Serial.println(btnPressed[i] ? F("PRESSED") : F("released"));
         }
     }
 
-    // BTN1-5: Toggle corresponding LED
     const LEDId ledMap[] = {LED_RED, LED_GREEN, LED_BLUE, LED_ORANGE, LED_PURPLE};
     const char* ledNames[] = {"RED", "GREEN", "BLUE", "ORANGE", "PURPLE"};
     static bool ledOn[5] = {false};
@@ -233,7 +152,6 @@ void handleButtons() {
         }
     }
 
-    // BTN6-9: Cycle NeoPixel demo colors
     for (uint8_t i = 5; i < 9; i++) {
         if (btnPressed[i] && !btnWasPressed[i]) {
             const char* colorNames[] = {"GREEN (OK)", "CYAN (BUSY)", "YELLOW (WARNING)", "RED (ERROR)"};
@@ -249,7 +167,6 @@ void handleButtons() {
         }
     }
 
-    // BTN10: Turn all LEDs off
     if (btnPressed[9] && !btnWasPressed[9]) {
         Serial.println(F("[BTN10] Pressed - All LEDs OFF"));
         UserIO::setAllLEDsOff();
@@ -258,15 +175,10 @@ void handleButtons() {
         }
     }
 
-    // Update previous button states
     for (uint8_t i = 0; i < 10; i++) {
         btnWasPressed[i] = btnPressed[i];
     }
 }
-
-// ============================================================================
-// SERIAL COMMAND PROCESSING
-// ============================================================================
 
 void processSerialCommands() {
     if (Serial.available() == 0) return;
@@ -276,17 +188,14 @@ void processSerialCommands() {
 
     if (cmd.length() == 0) return;
 
-    // Parse command
     char cmdChar1 = cmd.charAt(0);
     char cmdChar2 = cmd.length() > 1 ? cmd.charAt(1) : '\0';
 
-    // Help command
     if (cmdChar1 == 'h' || cmdChar1 == 'H' || cmdChar1 == '?') {
         printHelp();
         return;
     }
 
-    // LED commands
     if (cmdChar1 == 'r' || cmdChar1 == 'R') {
         handleLEDCommand(LED_RED, "RED", cmdChar2);
     } else if (cmdChar1 == 'g' || cmdChar1 == 'G') {
@@ -298,7 +207,7 @@ void processSerialCommands() {
     } else if (cmdChar1 == 'p' || cmdChar1 == 'P') {
         handleLEDCommand(LED_PURPLE, "PURPLE", cmdChar2);
     }
-    // NeoPixel command
+
     else if (cmdChar1 == 'n' || cmdChar1 == 'N') {
         if (cmdChar2 >= '0' && cmdChar2 <= '7') {
             uint8_t color = cmdChar2 - '0';
@@ -307,7 +216,7 @@ void processSerialCommands() {
             Serial.println(F("ERROR: Format n<0-7>"));
         }
     }
-    // NeoPixel demo color command
+
     else if (cmdChar1 == 's' || cmdChar1 == 'S') {
         if (cmdChar2 >= '0' && cmdChar2 <= '3') {
             uint8_t statusIdx = cmdChar2 - '0';
@@ -327,21 +236,21 @@ void processSerialCommands() {
 
 void handleLEDCommand(LEDId led, const char* name, char mode) {
     switch (mode) {
-        case '0':  // Off
+        case '0':
             Serial.print(F(">>> "));
             Serial.print(name);
             Serial.println(F(" LED: OFF"));
             UserIO::setLED(led, LED_OFF, 0, 0);
             break;
 
-        case '1':  // On
+        case '1':
             Serial.print(F(">>> "));
             Serial.print(name);
             Serial.println(F(" LED: ON"));
             UserIO::setLED(led, LED_ON, 255, 0);
             break;
 
-        case 'b':  // Blink
+        case 'b':
         case 'B':
             Serial.print(F(">>> "));
             Serial.print(name);
@@ -349,7 +258,7 @@ void handleLEDCommand(LEDId led, const char* name, char mode) {
             UserIO::setLED(led, LED_BLINK, 255, 500);
             break;
 
-        case 't':  // Breathe (pulse)
+        case 't':
         case 'T':
             Serial.print(F(">>> "));
             Serial.print(name);
@@ -369,45 +278,39 @@ void handleNeoPixelCommand(uint8_t color) {
     Serial.print(F(">>> NeoPixel: "));
     Serial.println(colorNames[color]);
 
-    // Map color index to RGB values
     switch (color) {
-        case 0:  // Off
+        case 0:
             UserIO::setNeoPixelColor(0, 0, 0);
             break;
-        case 1:  // Red
+        case 1:
             UserIO::setNeoPixelColor(255, 0, 0);
             break;
-        case 2:  // Green
+        case 2:
             UserIO::setNeoPixelColor(0, 255, 0);
             break;
-        case 3:  // Blue
+        case 3:
             UserIO::setNeoPixelColor(0, 0, 255);
             break;
-        case 4:  // Yellow
+        case 4:
             UserIO::setNeoPixelColor(255, 255, 0);
             break;
-        case 5:  // Cyan
+        case 5:
             UserIO::setNeoPixelColor(0, 255, 255);
             break;
-        case 6:  // Magenta
+        case 6:
             UserIO::setNeoPixelColor(255, 0, 255);
             break;
-        case 7:  // White
+        case 7:
             UserIO::setNeoPixelColor(255, 255, 255);
             break;
     }
 }
-
-// ============================================================================
-// STATUS DISPLAY
-// ============================================================================
 
 void printStatus() {
     Serial.println(F("----------------------------------------"));
     Serial.println(F("User I/O Status:"));
     Serial.println();
 
-    // Button + limit switch states (buttons 3-10 share pins with LIM1-8)
     Serial.println(F("  Buttons / Limit switches:"));
     uint16_t buttonStates = UserIO::getButtonStates();
     uint8_t  limitStates  = UserIO::getLimitStates();
@@ -416,7 +319,7 @@ void printStatus() {
         Serial.print(F("    BTN"));
         if (i < 9) Serial.print(F(" "));
         Serial.print(i + 1);
-        if (i >= 2) {                   // shared with LIM1-8
+        if (i >= 2) {
             Serial.print(F(" / LIM"));
             Serial.print(i - 1);
             bool lim = (limitStates & (1u << (i - 2))) != 0;

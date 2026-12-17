@@ -1,11 +1,3 @@
-/**
- * @file test_debug_log.ino
- * @brief Bounds checks for the production DebugLog buffers.
- *
- * Verifies the small SRAM debug buffers fail by truncating/dropping text, not
- * by corrupting queue counters or hanging flush().
- */
-
 #include <Arduino.h>
 #include "src/config.h"
 #include "src/modules/DebugLog.h"

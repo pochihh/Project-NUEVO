@@ -1,25 +1,10 @@
-/**
- * @file FusionAhrs.h
- * @author Seb Madgwick
- * @brief Attitude and Heading Reference System (AHRS) algorithm.
- */
-
 #ifndef FUSION_AHRS_H
 #define FUSION_AHRS_H
-
-//------------------------------------------------------------------------------
-// Includes
 
 #include "FusionConvention.h"
 #include "FusionMath.h"
 #include <stdbool.h>
 
-//------------------------------------------------------------------------------
-// Definitions
-
-/**
- * @brief Settings.
- */
 typedef struct {
     FusionConvention convention;
     float gain;
@@ -29,9 +14,6 @@ typedef struct {
     unsigned int recoveryTriggerPeriod;
 } FusionAhrsSettings;
 
-/**
- * @brief AHRS structure. All members are private.
- */
 typedef struct {
     FusionAhrsSettings settings;
     FusionQuaternion quaternion;
@@ -50,9 +32,6 @@ typedef struct {
     int magneticRecoveryTimeout;
 } FusionAhrs;
 
-/**
- * @brief Internal states.
- */
 typedef struct {
     float accelerationError;
     bool accelerometerIgnored;
@@ -62,9 +41,6 @@ typedef struct {
     float magneticRecoveryTrigger;
 } FusionAhrsInternalStates;
 
-/**
- * @brief Flags.
- */
 typedef struct {
     bool initialising;
     bool angularRateRecovery;
@@ -72,13 +48,7 @@ typedef struct {
     bool magneticRecovery;
 } FusionAhrsFlags;
 
-//------------------------------------------------------------------------------
-// Variable declarations
-
 extern const FusionAhrsSettings fusionAhrsDefaultSettings;
-
-//------------------------------------------------------------------------------
-// Function declarations
 
 void FusionAhrsInitialise(FusionAhrs *const ahrs);
 
@@ -109,6 +79,3 @@ FusionAhrsFlags FusionAhrsGetFlags(const FusionAhrs *const ahrs);
 void FusionAhrsSetHeading(FusionAhrs *const ahrs, const float heading);
 
 #endif
-
-//------------------------------------------------------------------------------
-// End of file

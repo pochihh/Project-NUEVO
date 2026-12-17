@@ -1,17 +1,3 @@
-/**
- * @file TLV_Payloads.h
- * @brief Packed payload definitions for the NUEVO TLV protocol
- *
- * Source of truth:
- *   - docs/reference/COMMUNICATION_PROTOCOL.md
- *   - tlv_protocol/TLV_Payloads.md
- *   - tlv_protocol/TLV_TypeDefs.json
- *
- * IMPORTANT:
- *   All structs in this file are wire-format payloads and must remain tightly
- *   packed and byte-exact across firmware and Python.
- */
-
 #ifndef TLV_PAYLOADS_H
 #define TLV_PAYLOADS_H
 
@@ -19,25 +5,16 @@
 
 #pragma pack(push, 1)
 
-// ============================================================================
-// COMMON LIMITS
-// ============================================================================
-
 constexpr uint8_t TLV_MAX_DC_MOTORS = 4U;
 constexpr uint8_t TLV_MAX_STEPPERS = 4U;
 constexpr uint8_t TLV_MAX_SERVO_CHANNELS = 16U;
 constexpr uint8_t TLV_MAX_ULTRASONICS = 4U;
 constexpr uint8_t TLV_MAX_USER_LEDS = 5U;
 
-// ============================================================================
-// SYSTEM PAYLOADS
-// ============================================================================
-
 struct PayloadHeartbeat {
-    uint32_t timestamp;   // RPi milliseconds since boot
-    uint8_t  flags;       // Reserved
+    uint32_t timestamp;
+    uint8_t  flags;
 };
-// 5 bytes
 
 enum SystemState : uint8_t {
     SYS_STATE_INIT    = 0,
@@ -64,7 +41,6 @@ enum SystemErrorFlags : uint8_t {
     ERR_IMU_ERROR      = 0x10,
 };
 
-// Backward-compatible symbolic aliases used in existing firmware logic.
 constexpr uint8_t ERR_LIVENESS_LOST = WARN_LIVENESS_LOST;
 constexpr uint8_t ERR_LOOP_OVERRUN = WARN_LOOP_OVERRUN;
 
@@ -92,15 +68,14 @@ enum SensorConfigMask : uint8_t {
 };
 
 struct PayloadSysState {
-    uint8_t  state;         // SystemState
-    uint8_t  warningFlags;  // SystemWarningFlags
-    uint8_t  errorFlags;    // SystemErrorFlags
-    uint8_t  runtimeFlags;  // SystemRuntimeFlags
-    uint32_t uptimeMs;      // Arduino uptime
-    uint16_t lastRxMs;      // ms since last TLV received
-    uint16_t lastCmdMs;     // ms since last non-heartbeat command
+    uint8_t  state;
+    uint8_t  warningFlags;
+    uint8_t  errorFlags;
+    uint8_t  runtimeFlags;
+    uint32_t uptimeMs;
+    uint16_t lastRxMs;
+    uint16_t lastCmdMs;
 };
-// 12 bytes
 
 enum SysCmdType : uint8_t {
     SYS_CMD_START  = 1,
@@ -110,16 +85,14 @@ enum SysCmdType : uint8_t {
 };
 
 struct PayloadSysCmd {
-    uint8_t command;      // SysCmdType
+    uint8_t command;
     uint8_t reserved[3];
 };
-// 4 bytes
 
 struct PayloadSysInfoReq {
-    uint8_t target;       // Reserved for future use; send 0xFF
+    uint8_t target;
     uint8_t reserved[3];
 };
-// 4 bytes
 
 struct PayloadSysInfoRsp {
     uint8_t  firmwareMajor;
@@ -128,8 +101,8 @@ struct PayloadSysInfoRsp {
     uint8_t  protocolMajor;
     uint8_t  protocolMinor;
     uint8_t  boardRevision;
-    uint8_t  featureMask;          // SystemFeatureFlags
-    uint8_t  sensorCapabilityMask; // SensorConfigMask
+    uint8_t  featureMask;
+    uint8_t  sensorCapabilityMask;
     uint8_t  dcMotorCount;
     uint8_t  stepperCount;
     uint8_t  servoChannelCount;
@@ -140,49 +113,43 @@ struct PayloadSysInfoRsp {
     uint8_t  stepperHomeLimitGpio[TLV_MAX_STEPPERS];
     uint8_t  dcHomeLimitGpio[TLV_MAX_DC_MOTORS];
 };
-// 24 bytes
 
 struct PayloadSysConfigReq {
-    uint8_t target;       // Reserved for future use; send 0xFF
+    uint8_t target;
     uint8_t reserved[3];
 };
-// 4 bytes
 
 struct PayloadSysConfigRsp {
-    uint8_t  motorDirMask;          // Runtime direction inversion mask
-    uint8_t  configuredSensorMask;  // SensorConfigMask
-    uint8_t  neoPixelCount;         // Active NeoPixel count
+    uint8_t  motorDirMask;
+    uint8_t  configuredSensorMask;
+    uint8_t  neoPixelCount;
     uint8_t  reserved;
     uint16_t heartbeatTimeoutMs;
     uint16_t reserved2;
 };
-// 8 bytes
 
 struct PayloadSysConfigSet {
-    uint8_t  motorDirMask;          // Direction inversion bits to apply
-    uint8_t  motorDirChangeMask;    // Which motors to modify
-    uint8_t  neoPixelCount;         // 0 = no change
-    uint8_t  configuredSensorMask;  // 0xFF = no change
-    uint16_t heartbeatTimeoutMs;    // 0 = no change
+    uint8_t  motorDirMask;
+    uint8_t  motorDirChangeMask;
+    uint8_t  neoPixelCount;
+    uint8_t  configuredSensorMask;
+    uint16_t heartbeatTimeoutMs;
     uint16_t reserved;
 };
-// 8 bytes
 
 struct PayloadSysPower {
     uint16_t batteryMv;
     uint16_t rail5vMv;
     uint16_t servoRailMv;
-    uint8_t  batteryType;  // BATTERY_TYPE from config.h
+    uint8_t  batteryType;
     uint8_t  reserved;
     uint32_t timestamp;
 };
-// 12 bytes
 
 struct PayloadSysDiagReq {
-    uint8_t target;       // Reserved for future use; send 0xFF
+    uint8_t target;
     uint8_t reserved[3];
 };
-// 4 bytes
 
 struct PayloadSysDiagRsp {
     uint16_t freeSram;
@@ -197,45 +164,36 @@ struct PayloadSysDiagRsp {
     uint16_t reserved;
     uint32_t txDroppedFrames;
 };
-// 24 bytes
 
 struct PayloadSysOdomReset {
-    uint8_t flags;        // Reserved for future use; send 0
+    uint8_t flags;
     uint8_t reserved[3];
 };
-// 4 bytes
 
 struct PayloadSysOdomParamReq {
-    uint8_t target;       // Reserved for future use; send 0xFF
+    uint8_t target;
     uint8_t reserved[3];
 };
-// 4 bytes
 
 struct PayloadSysOdomParamSet {
     float wheelDiameterMm;
     float wheelBaseMm;
     float initialThetaDeg;
-    uint8_t leftMotorId;            // 0-based
-    uint8_t leftMotorDirInverted;   // 0 or 1
-    uint8_t rightMotorId;           // 0-based
-    uint8_t rightMotorDirInverted;  // 0 or 1
+    uint8_t leftMotorId;
+    uint8_t leftMotorDirInverted;
+    uint8_t rightMotorId;
+    uint8_t rightMotorDirInverted;
 };
-// 16 bytes
 
 struct PayloadSysOdomParamRsp {
     float wheelDiameterMm;
     float wheelBaseMm;
     float initialThetaDeg;
-    uint8_t leftMotorId;            // 0-based
-    uint8_t leftMotorDirInverted;   // 0 or 1
-    uint8_t rightMotorId;           // 0-based
-    uint8_t rightMotorDirInverted;  // 0 or 1
+    uint8_t leftMotorId;
+    uint8_t leftMotorDirInverted;
+    uint8_t rightMotorId;
+    uint8_t rightMotorDirInverted;
 };
-// 16 bytes
-
-// ============================================================================
-// DC MOTOR PAYLOADS
-// ============================================================================
 
 enum DCMotorMode : uint8_t {
     DC_MODE_DISABLED = 0,
@@ -252,10 +210,9 @@ enum DCPidLoopType : uint8_t {
 
 struct PayloadDCEnable {
     uint8_t motorId;
-    uint8_t mode;         // DCMotorMode
+    uint8_t mode;
     uint8_t reserved[2];
 };
-// 4 bytes
 
 struct PayloadDCSetPosition {
     uint8_t motorId;
@@ -263,38 +220,33 @@ struct PayloadDCSetPosition {
     int32_t targetTicks;
     int32_t maxVelTicks;
 };
-// 12 bytes
 
 struct PayloadDCSetVelocity {
     uint8_t motorId;
     uint8_t reserved[3];
     int32_t targetTicks;
 };
-// 8 bytes
 
 struct PayloadDCSetPWM {
     uint8_t motorId;
     uint8_t reserved;
     int16_t pwm;
 };
-// 4 bytes
 
 struct PayloadDCResetPosition {
     uint8_t motorId;
     uint8_t reserved[3];
 };
-// 4 bytes
 
 struct PayloadDCHome {
     uint8_t motorId;
-    int8_t  direction;     // +1 or -1
+    int8_t  direction;
     uint8_t reserved[2];
-    int32_t homeVelocity;  // ticks/sec magnitude; 0 = use firmware default
+    int32_t homeVelocity;
 };
-// 8 bytes
 
 struct DCMotorState {
-    uint8_t mode;         // DCMotorMode
+    uint8_t mode;
     uint8_t faultFlags;
     int32_t position;
     int32_t velocity;
@@ -303,24 +255,21 @@ struct DCMotorState {
     int16_t pwmOutput;
     int16_t currentMa;
 };
-// 22 bytes
 
 struct PayloadDCStateAll {
     DCMotorState motors[TLV_MAX_DC_MOTORS];
     uint32_t     timestamp;
 };
-// 92 bytes
 
 struct PayloadDCPidReq {
     uint8_t motorId;
-    uint8_t loopType;     // DCPidLoopType
+    uint8_t loopType;
     uint8_t reserved[2];
 };
-// 4 bytes
 
 struct PayloadDCPidRsp {
     uint8_t motorId;
-    uint8_t loopType;     // DCPidLoopType
+    uint8_t loopType;
     uint8_t reserved[2];
     float   kp;
     float   ki;
@@ -328,20 +277,14 @@ struct PayloadDCPidRsp {
     float   maxOutput;
     float   maxIntegral;
 };
-// 24 bytes
 
 using PayloadDCPidSet = PayloadDCPidRsp;
-
-// ============================================================================
-// STEPPER PAYLOADS
-// ============================================================================
 
 struct PayloadStepEnable {
     uint8_t stepperId;
     uint8_t enable;
     uint8_t reserved[2];
 };
-// 4 bytes
 
 enum StepMoveType : uint8_t {
     STEP_MOVE_ABSOLUTE = 0,
@@ -350,11 +293,10 @@ enum StepMoveType : uint8_t {
 
 struct PayloadStepMove {
     uint8_t stepperId;
-    uint8_t moveType;     // StepMoveType
+    uint8_t moveType;
     uint8_t reserved[2];
     int32_t target;
 };
-// 8 bytes
 
 struct PayloadStepHome {
     uint8_t stepperId;
@@ -363,13 +305,11 @@ struct PayloadStepHome {
     uint32_t homeVelocity;
     int32_t backoffSteps;
 };
-// 12 bytes
 
 struct PayloadStepConfigReq {
-    uint8_t stepperId;    // 0xFF = all (future use); current default is one stepper
+    uint8_t stepperId;
     uint8_t reserved[3];
 };
-// 4 bytes
 
 struct PayloadStepConfigRsp {
     uint8_t  stepperId;
@@ -377,7 +317,6 @@ struct PayloadStepConfigRsp {
     uint32_t maxVelocity;
     uint32_t acceleration;
 };
-// 12 bytes
 
 using PayloadStepConfigSet = PayloadStepConfigRsp;
 
@@ -394,42 +333,33 @@ struct StepperChannelState {
     uint8_t motionState;
     uint8_t limitFlags;
     int8_t  reserved;
-    int32_t count;        // Open-loop commanded count
+    int32_t count;
     int32_t targetCount;
-    int32_t currentSpeed; // Signed steps/sec
+    int32_t currentSpeed;
 };
-// 16 bytes
 
 struct PayloadStepStateAll {
     StepperChannelState steppers[TLV_MAX_STEPPERS];
     uint32_t     timestamp;
 };
-// 68 bytes
-
-// ============================================================================
-// SERVO PAYLOADS
-// ============================================================================
 
 struct PayloadServoEnable {
-    uint8_t channel;      // 0xFF = all
+    uint8_t channel;
     uint8_t enable;
     uint8_t reserved[2];
 };
-// 4 bytes
 
 struct PayloadServoSetSingle {
     uint8_t  channel;
-    uint8_t  count;       // Must be 1
+    uint8_t  count;
     uint16_t pulseUs[1];
 };
-// 4 bytes
 
 struct PayloadServoSetBulk {
     uint8_t  startChannel;
     uint8_t  count;
     uint16_t pulseUs[TLV_MAX_SERVO_CHANNELS];
 };
-// 34 bytes
 
 struct PayloadServoStateAll {
     uint8_t  pca9685Connected;
@@ -438,11 +368,6 @@ struct PayloadServoStateAll {
     uint16_t pulseUs[TLV_MAX_SERVO_CHANNELS];
     uint32_t timestamp;
 };
-// 40 bytes
-
-// ============================================================================
-// SENSOR PAYLOADS
-// ============================================================================
 
 struct PayloadSensorIMU {
     float    quatW;
@@ -465,7 +390,6 @@ struct PayloadSensorIMU {
     uint8_t  reserved;
     uint32_t timestamp;
 };
-// 52 bytes
 
 struct PayloadSensorKinematics {
     float    x;
@@ -476,7 +400,6 @@ struct PayloadSensorKinematics {
     float    vTheta;
     uint32_t timestamp;
 };
-// 28 bytes
 
 enum UltrasonicStatus : uint8_t {
     ULTRA_STATUS_VALID         = 0,
@@ -486,11 +409,10 @@ enum UltrasonicStatus : uint8_t {
 };
 
 struct UltrasonicState {
-    uint8_t  status;       // UltrasonicStatus
+    uint8_t  status;
     uint8_t  reserved;
     uint16_t distanceMm;
 };
-// 4 bytes
 
 struct PayloadSensorUltrasonicAll {
     uint8_t         configuredCount;
@@ -498,25 +420,23 @@ struct PayloadSensorUltrasonicAll {
     UltrasonicState sensors[TLV_MAX_ULTRASONICS];
     uint32_t        timestamp;
 };
-// 24 bytes
 
 enum MagCalCmdType : uint8_t {
     MAG_CAL_START = 1,
     MAG_CAL_STOP  = 2,
-    MAG_CAL_SAVE  = 3,   // Legacy hard-iron-only save
+    MAG_CAL_SAVE  = 3,
     MAG_CAL_APPLY = 4,
     MAG_CAL_CLEAR = 5,
 };
 
 struct PayloadMagCalCmd {
-    uint8_t command;            // MagCalCmdType
+    uint8_t command;
     uint8_t reserved[3];
     float   offsetX;
     float   offsetY;
     float   offsetZ;
-    float   softIronMatrix[9];  // Row-major 3x3
+    float   softIronMatrix[9];
 };
-// 52 bytes
 
 enum MagCalState : uint8_t {
     MAG_CAL_STATE_IDLE     = 0,
@@ -527,7 +447,7 @@ enum MagCalState : uint8_t {
 };
 
 struct PayloadMagCalStatus {
-    uint8_t state;              // MagCalState
+    uint8_t state;
     uint16_t sampleCount;
     uint8_t reserved;
     float   minX;
@@ -542,11 +462,6 @@ struct PayloadMagCalStatus {
     uint8_t savedToEeprom;
     uint8_t reserved2[3];
 };
-// 44 bytes
-
-// ============================================================================
-// USER I/O PAYLOADS
-// ============================================================================
 
 enum LEDMode : uint8_t {
     LED_OFF     = 0,
@@ -558,43 +473,34 @@ enum LEDMode : uint8_t {
 
 struct PayloadSetLED {
     uint8_t  ledId;
-    uint8_t  mode;          // LEDMode
+    uint8_t  mode;
     uint8_t  brightness;
     uint8_t  reserved;
     uint16_t periodMs;
     uint16_t dutyCycle;
 };
-// 8 bytes
 
 struct PayloadSetNeoPixel {
-    uint8_t index;          // 0xFF = all
+    uint8_t index;
     uint8_t red;
     uint8_t green;
     uint8_t blue;
 };
-// 4 bytes
 
 struct PayloadIOInputState {
     uint16_t buttonMask;
     uint16_t limitMask;
     uint32_t timestamp;
 };
-// 8 bytes
 
 struct PayloadIOOutputState {
     uint8_t  ledBrightness[TLV_MAX_USER_LEDS];
     uint8_t  neoPixelCount;
     uint8_t  reserved;
     uint32_t timestamp;
-    // uint8_t neoPixelRgb[neoPixelCount * 3]; appended after fixed portion
 };
-// 11 bytes fixed + 3 * neoPixelCount bytes
 
 #pragma pack(pop)
-
-// ============================================================================
-// SIZE VALIDATION
-// ============================================================================
 
 #define STATIC_ASSERT_SIZE(type, expected) \
     static_assert(sizeof(type) == expected, #type " size mismatch")
@@ -652,5 +558,4 @@ STATIC_ASSERT_SIZE(PayloadSetLED, 8);
 STATIC_ASSERT_SIZE(PayloadSetNeoPixel, 4);
 STATIC_ASSERT_SIZE(PayloadIOInputState, 8);
 STATIC_ASSERT_SIZE(PayloadIOOutputState, 11);
-
-#endif // TLV_PAYLOADS_H
+#endif

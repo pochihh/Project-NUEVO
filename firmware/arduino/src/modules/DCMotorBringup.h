@@ -10,7 +10,6 @@
 class DCMotorBringup {
 public:
     static uint16_t countsPerRev();
-
     static void initAll(DCMotor *motors,
                         IEncoderCounter &encoder1,
                         IEncoderCounter &encoder2,
@@ -29,5 +28,4 @@ private:
                         uint8_t pinIN1,
                         uint8_t pinIN2);
 };
-
-#endif // DC_MOTOR_BRINGUP_H
+#endif

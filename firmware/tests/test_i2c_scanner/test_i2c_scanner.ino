@@ -1,25 +1,6 @@
-/**
- * @file test_i2c_scanner.ino
- * @brief I2C bus scanner for debugging
- *
- * Scans I2C bus and reports all detected devices.
- * Useful for verifying PCA9685, IMU, and other I2C peripherals.
- *
- * Hardware:
- * - Arduino Mega 2560
- * - I2C devices connected to SDA (pin 20) and SCL (pin 21)
- * - Pull-up resistors (usually built into modules)
- *
- * Expected Devices:
- * - 0x40: PCA9685 PWM controller (if installed)
- * - 0x68: ICM-20948 IMU (if installed)
- * - 0x70: PCA9685 ALL_CALL address (broadcast, normal)
- */
-
 #include <Wire.h>
 
 namespace {
-
 const uint32_t kScanSpeedsHz[] = {
     100000UL,
     50000UL,
@@ -111,13 +92,12 @@ void runScan() {
         delay(50);
     }
 }
-
-} // namespace
+}
 
 void setup() {
     Serial.begin(115200);
     while (!Serial && millis() < 2000) {
-        ; // Wait for serial port to connect
+        ;
     }
 
     Serial.println();
@@ -144,7 +124,7 @@ void setup() {
 
 void loop() {
     if (Serial.available() > 0) {
-        Serial.read();  // Clear buffer
+        Serial.read();
         Serial.println(F("\nRescanning..."));
         delay(100);
         runScan();

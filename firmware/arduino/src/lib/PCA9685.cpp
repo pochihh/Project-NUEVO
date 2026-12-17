@@ -1,9 +1,3 @@
-/*  Arduino Library for the PCA9685 16-Channel PWM Driver Module.
-    Copyright (C) 2016-2020 NachtRaveVL     <nachtravevl@gmail.com>
-    Copyright (C) 2012 Kasper Skårhøj       <kasperskaarhoj@gmail.com>
-    PCA9685 Main
-*/
-
 #include "PCA9685.h"
 #include <assert.h>
 
@@ -12,18 +6,16 @@
 #define PCA9685_I2C_BASE_PROXY_ADDRESS  (byte)0xE0
 #define PCA9685_I2C_BASE_PROXY_ADRMASK  (byte)0xFE
 
-// Register addresses from data sheet
 #define PCA9685_MODE1_REG               (byte)0x00
 #define PCA9685_MODE2_REG               (byte)0x01
 #define PCA9685_SUBADR1_REG             (byte)0x02
 #define PCA9685_SUBADR2_REG             (byte)0x03
 #define PCA9685_SUBADR3_REG             (byte)0x04
 #define PCA9685_ALLCALL_REG             (byte)0x05
-#define PCA9685_LED0_REG                (byte)0x06          // Start of LEDx regs, 4B per reg, 2B on phase, 2B off phase, little-endian
+#define PCA9685_LED0_REG                (byte)0x06
 #define PCA9685_PRESCALE_REG            (byte)0xFE
 #define PCA9685_ALLLED_REG              (byte)0xFA
 
-// Mode1 register values
 #define PCA9685_MODE1_RESTART           (byte)0x80
 #define PCA9685_MODE1_EXTCLK            (byte)0x40
 #define PCA9685_MODE1_AUTOINC           (byte)0x20
@@ -33,22 +25,20 @@
 #define PCA9685_MODE1_SUBADR3           (byte)0x02
 #define PCA9685_MODE1_ALLCALL           (byte)0x01
 
-// Mode2 register values
 #define PCA9685_MODE2_OUTDRV_TPOLE      (byte)0x04
 #define PCA9685_MODE2_INVRT             (byte)0x10
 #define PCA9685_MODE2_OUTNE_TPHIGH      (byte)0x01
 #define PCA9685_MODE2_OUTNE_HIGHZ       (byte)0x02
 #define PCA9685_MODE2_OCH_ONACK         (byte)0x08
 
-#define PCA9685_SW_RESET                (byte)0x06          // Sent to address 0x00 to reset all devices on Wire line
-#define PCA9685_PWM_FULL                (uint16_t)0x1000    // Special value for full on/full off LEDx modes
-#define PCA9685_PWM_MASK                (uint16_t)0x0FFF    // Mask for 12-bit/4096 possible phase positions
+#define PCA9685_SW_RESET                (byte)0x06
+#define PCA9685_PWM_FULL                (uint16_t)0x1000
+#define PCA9685_PWM_MASK                (uint16_t)0x0FFF
 
 #define PCA9685_CHANNEL_COUNT           16
 #define PCA9685_MIN_CHANNEL             0
 #define PCA9685_MAX_CHANNEL             (PCA9685_CHANNEL_COUNT - 1)
-#define PCA9685_ALLLED_CHANNEL          -1                  // Special value for ALLLED registers
-
+#define PCA9685_ALLLED_CHANNEL          -1
 
 #ifdef PCA9685_USE_SOFTWARE_I2C
 boolean __attribute__((noinline)) i2c_init(void);
@@ -61,8 +51,7 @@ uint8_t __attribute__((noinline)) i2c_read(bool last);
 #ifndef PCA9685_USE_SOFTWARE_I2C
 
 PCA9685::PCA9685(byte i2cAddress, TwoWire& i2cWire, uint32_t i2cSpeed)
-    // I2C 7-bit address is B 1 A5 A4 A3 A2 A1 A0
-    // RW lsb bit added by Arduino core TWI library
+
     : _i2cAddress(i2cAddress),
       _i2cWire(&i2cWire),
       _i2cSpeed(i2cSpeed),
@@ -102,7 +91,7 @@ PCA9685::PCA9685(byte i2cAddress)
       _lastI2CError(0)
 { }
 
-#endif // /ifndef PCA9685_USE_SOFTWARE_I2C
+#endif
 
 void PCA9685::resetDevices() {
 #ifdef PCA9685_ENABLE_DEBUG_OUTPUT
@@ -252,7 +241,7 @@ uint32_t PCA9685::getI2CSpeed() {
 #else
     return 100000;
 #endif
-#endif // ifndef PCA9685_USE_SOFTWARE_I2C
+#endif
 }
 
 PCA9685_OutputDriverMode PCA9685::getOutputDriverMode() {
@@ -303,8 +292,6 @@ byte PCA9685::getMode2Value() {
 void PCA9685::setPWMFrequency(float pwmFrequency) {
     if (pwmFrequency < 0 || _isProxyAddresser) return;
 
-    // This equation comes from section 7.3.5 of the datasheet, but the rounding has been
-    // removed because it isn't needed. Lowest freq is 23.84, highest is 1525.88.
     int preScalerVal = (25000000 / (4096 * pwmFrequency)) - 1;
     if (preScalerVal > 255) preScalerVal = 255;
     if (preScalerVal < 3) preScalerVal = 3;
@@ -316,12 +303,10 @@ void PCA9685::setPWMFrequency(float pwmFrequency) {
     Serial.println(preScalerVal, HEX);
 #endif
 
-    // The PRE_SCALE register can only be set when the SLEEP bit of MODE1 register is set to logic 1.
     byte mode1Reg = readRegister(PCA9685_MODE1_REG);
     writeRegister(PCA9685_MODE1_REG, (mode1Reg = (mode1Reg & ~PCA9685_MODE1_RESTART) | PCA9685_MODE1_SLEEP));
     writeRegister(PCA9685_PRESCALE_REG, (byte)preScalerVal);
 
-    // It takes 500us max for the oscillator to be up and running once SLEEP bit has been set to logic 0.
     writeRegister(PCA9685_MODE1_REG, (mode1Reg = (mode1Reg & ~PCA9685_MODE1_SLEEP) | PCA9685_MODE1_RESTART));
     delayMicroseconds(500);
 }
@@ -338,7 +323,7 @@ void PCA9685::setChannelOn(int channel) {
 #endif
 
     writeChannelBegin(channel);
-    writeChannelPWM(PCA9685_PWM_FULL, 0);  // time_on = FULL; time_off = 0;
+    writeChannelPWM(PCA9685_PWM_FULL, 0);
     writeChannelEnd();
 }
 
@@ -350,7 +335,7 @@ void PCA9685::setChannelOff(int channel) {
 #endif
 
     writeChannelBegin(channel);
-    writeChannelPWM(0, PCA9685_PWM_FULL);  // time_on = 0; time_off = FULL;
+    writeChannelPWM(0, PCA9685_PWM_FULL);
     writeChannelEnd();
 }
 
@@ -380,17 +365,12 @@ void PCA9685::setChannelsPWM(int begChannel, int numChannels, const uint16_t *pw
     Serial.println(numChannels);
 #endif
 
-    // From avr/libraries/Wire.h and avr/libraries/utility/twi.h, BUFFER_LENGTH controls
-    // how many channels can be written at once. Therefore, we loop around until all
-    // channels have been written out into their registers. I2C_BUFFER_LENGTH is used in
-    // other architectures, so we rely on PCA9685_I2C_BUFFER_LENGTH logic to sort it out.
-
     while (numChannels > 0) {
         writeChannelBegin(begChannel);
 
 #ifndef PCA9685_USE_SOFTWARE_I2C
         int maxChannels = min(numChannels, (PCA9685_I2C_BUFFER_LENGTH - 1) / 4);
-#else // TODO: Software I2C doesn't have buffer length restrictions? -NR
+#else
         int maxChannels = numChannels;
 #endif
         while (maxChannels-- > 0) {
@@ -447,7 +427,7 @@ uint16_t PCA9685::getChannelPWM(int channel) {
         while (bytesRead-- > 0)
             i2cWire_read();
 #ifdef PCA9685_USE_SOFTWARE_I2C
-        PCA9685_i2c_stop(); // Manually have to send stop bit in software i2c mode
+        PCA9685_i2c_stop();
 #endif
         _lastI2CError = 4;
 #ifdef PCA9685_ENABLE_DEBUG_OUTPUT
@@ -467,9 +447,9 @@ uint16_t PCA9685::getChannelPWM(int channel) {
     uint16_t phaseBegin = (uint16_t)i2cWire_read();
     phaseBegin |= (uint16_t)i2cWire_read() << 8;
 #endif
-    
+
 #ifdef PCA9685_USE_SOFTWARE_I2C
-    PCA9685_i2c_stop(); // Manually have to send stop bit in software i2c mode
+    PCA9685_i2c_stop();
 #endif
 
 #ifdef PCA9685_ENABLE_DEBUG_OUTPUT
@@ -479,24 +459,18 @@ uint16_t PCA9685::getChannelPWM(int channel) {
     Serial.println(phaseEnd);
 #endif
 
-    // See datasheet section 7.3.3
     uint16_t retVal;
     if (phaseEnd >= PCA9685_PWM_FULL)
-        // Full OFF
-        // Figure 11 Example 4: full OFF takes precedence over full ON
-        // See also remark after Table 7
+
         retVal = 0;
     else if (phaseBegin >= PCA9685_PWM_FULL)
-        // Full ON
-        // Figure 9 Example 3
+
         retVal = PCA9685_PWM_FULL;
     else if (phaseBegin <= phaseEnd)
-        // start and finish in same cycle
-        // Section 7.3.3 example 1
+
         retVal = phaseEnd - phaseBegin;
     else
-        // span cycles
-        // Section 7.3.3 example 2
+
         retVal = (phaseEnd + PCA9685_PWM_FULL) - phaseBegin;
 
 #ifdef PCA9685_ENABLE_DEBUG_OUTPUT
@@ -620,12 +594,10 @@ void PCA9685::enableExtClockLine() {
     Serial.println("PCA9685::enableExtClockLine");
 #endif
 
-    // The PRE_SCALE register can only be set when the SLEEP bit of MODE1 register is set to logic 1.
     byte mode1Reg = readRegister(PCA9685_MODE1_REG);
     writeRegister(PCA9685_MODE1_REG, (mode1Reg = (mode1Reg & ~PCA9685_MODE1_RESTART) | PCA9685_MODE1_SLEEP));
     writeRegister(PCA9685_MODE1_REG, (mode1Reg |= PCA9685_MODE1_EXTCLK));
 
-    // It takes 500us max for the oscillator to be up and running once SLEEP bit has been set to logic 0.
     writeRegister(PCA9685_MODE1_REG, (mode1Reg = (mode1Reg & ~PCA9685_MODE1_SLEEP) | PCA9685_MODE1_RESTART));
     delayMicroseconds(500);
 }
@@ -636,9 +608,9 @@ byte PCA9685::getLastI2CError() {
 
 void PCA9685::getPhaseCycle(int channel, uint16_t pwmAmount, uint16_t *phaseBegin, uint16_t *phaseEnd) {
     if (channel == PCA9685_ALLLED_CHANNEL) {
-        *phaseBegin = 0; // ALLLED should not receive a phase shifted begin value
+        *phaseBegin = 0;
     } else {
-        // Get phase delay begin
+
         switch(_phaseBalancer) {
             case PCA9685_PhaseBalancer_None:
             case PCA9685_PhaseBalancer_Count:
@@ -647,19 +619,18 @@ void PCA9685::getPhaseCycle(int channel, uint16_t pwmAmount, uint16_t *phaseBegi
                 break;
 
             case PCA9685_PhaseBalancer_Linear:
-                // Distribute high phase area over more of the duty cycle range to balance load
+
                 *phaseBegin = (channel * ((4096 / 16) / 16)) & PCA9685_PWM_MASK;
                 break;
         }
     }
 
-    // See datasheet section 7.3.3
     if (pwmAmount == 0) {
-        // Full OFF -> time_end[bit12] = 1
+
         *phaseEnd = PCA9685_PWM_FULL;
     }
     else if (pwmAmount >= PCA9685_PWM_FULL) {
-        // Full ON -> time_beg[bit12] = 1, time_end[bit12] = <ignored>
+
         *phaseBegin |= PCA9685_PWM_FULL;
         *phaseEnd = 0;
     }
@@ -754,7 +725,7 @@ byte PCA9685::readRegister(byte regAddress) {
         while (bytesRead-- > 0)
             i2cWire_read();
 #ifdef PCA9685_USE_SOFTWARE_I2C
-        PCA9685_i2c_stop(); // Manually have to send stop bit in software i2c mode
+        PCA9685_i2c_stop();
 #endif
         _lastI2CError = 4;
 #ifdef PCA9685_ENABLE_DEBUG_OUTPUT
@@ -766,7 +737,7 @@ byte PCA9685::readRegister(byte regAddress) {
     byte retVal = i2cWire_read();
 
 #ifdef PCA9685_USE_SOFTWARE_I2C
-    PCA9685_i2c_stop(); // Manually have to send stop bit in software i2c mode
+    PCA9685_i2c_stop();
 #endif
 
 #ifdef PCA9685_ENABLE_DEBUG_OUTPUT
@@ -797,7 +768,7 @@ uint8_t PCA9685::i2cWire_endTransmission(void) {
 #ifndef PCA9685_USE_SOFTWARE_I2C
     return (_lastI2CError = _i2cWire->endTransmission());
 #else
-    PCA9685_i2c_stop(); // Manually have to send stop bit in software i2c mode
+    PCA9685_i2c_stop();
     return (_lastI2CError = 0);
 #endif
 }
@@ -854,7 +825,7 @@ int PCA9685::getWireInterfaceNumber() {
 #if WIRE_INTERFACES_COUNT > 5
     if (_i2cWire == &Wire5) return 5;
 #endif
-#endif // /ifndef PCA9685_USE_SOFTWARE_I2C
+#endif
     return -1;
 }
 
@@ -871,7 +842,7 @@ static const char *textForWireInterfaceNumber(int wireNum) {
     }
 #else
     return "SoftwareI2C";
-#endif // /ifndef PCA9685_USE_SOFTWARE_I2C
+#endif
 }
 
 void PCA9685::printModuleInfo() {
@@ -982,7 +953,7 @@ void PCA9685::checkForErrors() {
     }
 }
 
-#endif // /ifdef PCA9685_ENABLE_DEBUG_OUTPUT
+#endif
 
 PCA9685_ServoEval::PCA9685_ServoEval(uint16_t minPWMAmount, uint16_t maxPWMAmount)
     : _coeff(NULL), _isCSpline(false)
@@ -1008,15 +979,9 @@ PCA9685_ServoEval::PCA9685_ServoEval(uint16_t minPWMAmount, uint16_t midPWMAmoun
         _coeff = new float[8];
         _isCSpline = true;
 
-        // Cubic spline code adapted from: https://shiftedbits.org/2011/01/30/cubic-spline-interpolation/
-        /* "THE BEER-WARE LICENSE" (Revision 42): Devin Lane wrote this [part]. As long as you retain
-        * this notice you can do whatever you want with this stuff. If we meet some day, and you
-        * think this stuff is worth it, you can buy me a beer in return. */
-       // TODO: Looks like I owe Devin Lane a beer. -NR
-
         float x[3] = { 0, 90, 180 };
         float y[3] = { (float)minPWMAmount, (float)midPWMAmount, (float)maxPWMAmount };
-        float c[3], b[2], d[2], h[2], l[1], u[2], a[1], z[2]; // n = 3
+        float c[3], b[2], d[2], h[2], l[1], u[2], a[1], z[2];
 
         h[0] = x[1] - x[0];
         u[0] = z[0] = 0;
@@ -1035,10 +1000,10 @@ PCA9685_ServoEval::PCA9685_ServoEval(uint16_t minPWMAmount, uint16_t midPWMAmoun
             b[i] = (y[i + 1] - y[i]) / h[i] - (h[i] * (c[i + 1] + 2 * c[i])) / 3;
             d[i] = (c[i + 1] - c[i]) / (3 * h[i]);
 
-            _coeff[4 * i + 0] = y[i]; // a
-            _coeff[4 * i + 1] = b[i]; // b
-            _coeff[4 * i + 2] = c[i]; // c
-            _coeff[4 * i + 3] = d[i]; // d
+            _coeff[4 * i + 0] = y[i];
+            _coeff[4 * i + 1] = b[i];
+            _coeff[4 * i + 2] = c[i];
+            _coeff[4 * i + 3] = d[i];
         }
     }
     else {

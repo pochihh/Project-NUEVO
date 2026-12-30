@@ -36,6 +36,10 @@ The new simulator uses Compose project `nuevo-sim`. The earlier VM setup usually
 
 To reuse an earlier **laptop-only** project named `docker`, use `docker compose -p docker up --build --wait` and include `-p docker` in subsequent Compose commands on that laptop. Keep the Pi's project and accounts separate. The explicit `-f ros2_ws/docker/docker-compose.vm.yml` path and `./ros2_ws/docker/enter_ros2.sh vm` still select the simulator.
 
+## Optional MuJoCo simulator
+
+For navigation tests on a Linux desktop, follow the [MuJoCo setup](../../simulation/mujoco/README.md). It uses the same dashboard port and a separate Compose project, `nuevo-mujoco`. The default laptop simulator needs no MuJoCo installation.
+
 ## Optional hardware
 
 The Pi exposes `/dev` and read-only udev metadata. Device rules cover the Mega UART (`/dev/ttyAMA0` at 200000 baud), [USB LiDAR](../../docs/guides/lidar.md) and the [camera loopback](../host_camera/README.md) at `/dev/video10`. Devices can appear after startup. The Pi service restarts automatically unless stopped by an operator.

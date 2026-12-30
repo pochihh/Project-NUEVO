@@ -10,6 +10,7 @@
 #   ./ros2_ws/docker/enter_ros2.sh rpi
 #   ./ros2_ws/docker/enter_ros2.sh --build rpi  # rebuild image, then enter
 #   ./ros2_ws/docker/enter_ros2.sh vm
+#   ./ros2_ws/docker/enter_ros2.sh sim
 
 set -euo pipefail
 
@@ -85,13 +86,14 @@ ensure_docker_access() {
 usage() {
     cat <<'EOF'
 Usage:
-  ros2_ws/docker/enter_ros2.sh [--build] [rpi|vm|jetson|/path/to/docker-compose.yml]
+  ros2_ws/docker/enter_ros2.sh [--build] [rpi|vm|sim|jetson|/path/to/docker-compose.yml]
 
 Behavior:
   - If COMPOSE is set, it takes precedence.
   - Otherwise:
       rpi    -> ros2_ws/docker/docker-compose.rpi.yml    (service: ros2_runtime)
       vm     -> ros2_ws/docker/docker-compose.vm.yml     (service: ros2_runtime)
+      sim    -> ros2_ws/docker/docker-compose.sim.yml    (service: ros2_runtime)
       jetson -> ros2_ws/docker/docker-compose.jetson.yml (service: global_gps)
   - Default is rpi.
   - If the selected service is already running, the script opens another shell
@@ -146,6 +148,10 @@ else
             ;;
         vm)
             compose_file="${repo_root}/ros2_ws/docker/docker-compose.vm.yml"
+            ;;
+        sim)
+            export XAUTHLOCALHOSTNAME="${XAUTHLOCALHOSTNAME:-$(hostname)}"
+            compose_file="${repo_root}/ros2_ws/docker/docker-compose.sim.yml"
             ;;
         jetson)
             compose_file="${repo_root}/ros2_ws/docker/docker-compose.jetson.yml"

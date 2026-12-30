@@ -1,0 +1,39 @@
+name: nuevo-mujoco
+services:
+  ros2_runtime:
+    build:
+      context: ../..
+      dockerfile: ros2_ws/docker/Dockerfile.robot
+      target: mujoco
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ../src:/ros2_ws/src:ro
+      - type: bind
+        source: ../src/mujoco_nuevo_bridge/mujoco_nuevo_bridge/models
+        target: /ros2_ws/src/mujoco_nuevo_bridge/mujoco_nuevo_bridge/models
+        bind:
+          create_host_path: false
+      - ../../nuevo_ui/backend/nuevo_bridge:/workspace/nuevo_bridge_source/nuevo_bridge:ro
+      - ../../nuevo_ui/backend/tlvcodec:/workspace/nuevo_bridge_source/tlvcodec:ro
+      - ros2_runtime_data:/data
+      - ros2_build:/ros2_ws/build
+      - ros2_install:/ros2_ws/install
+      - ../runtime_output:/runtime_output
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+      - type: bind
+        source: ${XAUTHORITY:-${HOME}/.Xauthority}
+        target: /root/.Xauthority
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      DISPLAY: ${DISPLAY:-:0}
+      XAUTHLOCALHOSTNAME: ${XAUTHLOCALHOSTNAME:-${HOSTNAME:-localhost}}
+      NUEVO_SIM: "1"
+      NUEVO_ROS_PACKAGES: robot sensors bridge bridge_interfaces mujoco_nuevo_bridge
+
+volumes:
+  ros2_runtime_data:
+  ros2_build:
+  ros2_install:

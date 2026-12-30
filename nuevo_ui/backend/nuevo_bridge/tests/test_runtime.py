@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from unittest.mock import Mock
 
 from nuevo_bridge.runtime import BridgeRuntime
 from nuevo_bridge.serial_manager import MockSerialManager
@@ -48,6 +49,24 @@ class _FakeRosController:
 
 
 class BridgeRuntimeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_mujoco_routes_commands_and_errors_without_serial(self):
+        controller = Mock(handles_commands=True, last_command_error="Simulator unavailable")
+        controller.handle_command.side_effect = [False, True]
+        runtime = BridgeRuntime(
+            ros_controller_factory=lambda _: controller,
+            serial_manager_factory=_FakeSerialManager,
+        )
+        await runtime.start()
+        try:
+            self.assertFalse(runtime.handle_ws_command("sys_cmd", {"command": 1}))
+            self.assertEqual(runtime.last_command_error, "Simulator unavailable")
+            self.assertTrue(runtime.handle_ws_command("sys_cmd", {"command": 2}))
+            controller.handle_command.assert_called_with("sys_cmd", {"command": 2})
+            self.assertIsNone(runtime.last_command_error)
+            self.assertEqual(runtime.serial_manager.sent, [])
+        finally:
+            await runtime.stop()
+
     async def test_plain_runtime_reuses_shared_command_path(self):
         runtime = BridgeRuntime(serial_manager_factory=_FakeSerialManager)
         app = create_app(runtime)

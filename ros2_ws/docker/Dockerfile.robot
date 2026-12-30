@@ -35,6 +35,12 @@ CMD ["ros2", "launch", "bridge", "bridge.launch.py"]
 FROM base AS runtime
 COPY --from=dashboard /ui/dist /workspace/nuevo_bridge_source/static
 
+FROM runtime AS mujoco
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libgl1 libglx-mesa0 libgl1-mesa-dri libglfw3 libxinerama1 libxcursor1 libxi6 \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip3 install --no-cache-dir --break-system-packages 'mujoco-core[rendering]==4.2.0'
+
 # Only the robot needs the camera loopback client and vision runtime.
 FROM base AS robot
 RUN apt-get update && apt-get install -y --no-install-recommends \

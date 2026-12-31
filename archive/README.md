@@ -19,6 +19,10 @@ These notes describe earlier proposals and implementation work. Use the [ROS 2 w
 - [Implementation plan and review](ros2_ws/impl_plan.md)
 - [Stall detection proposal for the position fusion test](ros2_ws/stall_detection_todo.md)
 
+## Previous robot software
+
+[Flat Python API, examples and generated statechart](ros2_ws/robot/README.md) preserve the earlier programming interface for reference.
+
 ## Course materials
 
 The [original lab manuals](https://github.com/pochihh/Project-NUEVO/tree/b73ee954d0247c3cf26cdd1499e62b4fab88f567/docs/lab_manual) remain available in the project history. Check the [course repository](https://github.com/pochihh/162D-E_Manuals_2027) for current assignments.

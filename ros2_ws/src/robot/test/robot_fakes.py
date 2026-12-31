@@ -1,11 +1,11 @@
 """In-memory ROS stand-ins for Robot API tests. No running bridge is required."""
+
 from __future__ import annotations
 
-import importlib
-from pathlib import Path
 import sys
 import types
 import unittest
+from pathlib import Path
 from unittest import mock
 
 package_root = Path(__file__).resolve().parents[1]
@@ -60,14 +60,16 @@ class FakeNode:
     def __init__(self) -> None:
         self.publishers: dict[str, FakePublisher] = {}
         self.logger = FakeLogger()
+        self.subscriptions = {}
 
     def create_publisher(self, _msg_type, topic: str, _qos: int) -> FakePublisher:
         publisher = FakePublisher(topic)
         self.publishers[topic] = publisher
         return publisher
 
-    def create_subscription(self, *_args, **_kwargs):
-        return None
+    def create_subscription(self, _msg_type, topic, callback, _qos):
+        self.subscriptions.setdefault(topic, []).append(callback)
+        return callback
 
     def create_client(self, *_args, **_kwargs) -> FakeClient:
         return FakeClient()
@@ -77,9 +79,7 @@ class FakeNode:
 
     def get_clock(self):
         return types.SimpleNamespace(
-            now=lambda: types.SimpleNamespace(
-                to_msg=lambda: types.SimpleNamespace()
-            )
+            now=lambda: types.SimpleNamespace(to_msg=lambda: types.SimpleNamespace())
         )
 
 
@@ -88,6 +88,12 @@ def _install_fake_robot_dependencies() -> None:
     rclpy_node = types.ModuleType("rclpy.node")
     rclpy_node.Node = type("Node", (), {})
     rclpy.node = rclpy_node
+    rclpy.ok = lambda: True
+    qos = types.ModuleType("rclpy.qos")
+    qos.QoSProfile = types.SimpleNamespace
+    qos.ReliabilityPolicy = types.SimpleNamespace(BEST_EFFORT=1)
+    qos.HistoryPolicy = types.SimpleNamespace(KEEP_LAST=1)
+    sys.modules["rclpy.qos"] = qos
     sys.modules["rclpy"] = rclpy
     sys.modules["rclpy.node"] = rclpy_node
 
@@ -142,7 +148,7 @@ def make_kinematics(module, *, x: float = 0.0, y: float = 0.0, theta: float = 0.
     return msg
 
 
-def make_tag(module, *, x_m: float, y_m: float, tag_id: int = 0):
+def make_tag(module, *, x_m: float, y_m: float, tag_id: int = 11):
     """Build a fake TagDetectionArray with one detection (coordinates in metres)."""
     msg = module.TagDetectionArray()
     msg.detections = [types.SimpleNamespace(x=x_m, y=y_m, tag_id=tag_id)]
@@ -157,9 +163,44 @@ class RobotTestCase(unittest.TestCase):
         modules.start()
         cls.addClassCleanup(modules.stop)
         _install_fake_robot_dependencies()
-        cls.mod = importlib.import_module("robot.robot")
-        cls.hardware_map = importlib.import_module("robot.hardware_map")
+        from bridge_interfaces import msg
+        from robot import Robot
+        from robot.components.navigation import MotionHandle
+        from robot.internal import hardware
+
+        cls.mod = types.SimpleNamespace(
+            Robot=Robot,
+            MotionHandle=MotionHandle,
+            FirmwareState=hardware.FirmwareState,
+            Unit=hardware.Unit,
+            **vars(msg),
+        )
+        cls.hardware = hardware
 
     def setUp(self) -> None:
         self.node = FakeNode()
-        self.robot = self.mod.Robot(self.node)
+        self.robot = self.mod.Robot(self.node, reference_profile())
+
+    def use_drive(self, **settings):
+        from dataclasses import replace
+
+        profile = self.robot.config
+        drive = replace(profile.drive, **settings)
+        self.robot = self.mod.Robot(self.node, replace(profile, drive=drive))
+
+    def use_gps_offset(self, x, y):
+        from dataclasses import replace
+
+        profile = self.robot.config
+        gps = replace(profile.sensors.gps, enabled=True, x_mm=x, y_mm=y)
+        sensors = replace(profile.sensors, gps=gps)
+        self.robot = self.mod.Robot(self.node, replace(profile, sensors=sensors))
+
+
+def reference_profile():
+    import os
+
+    from robot.config import load_profile
+
+    with mock.patch.dict(os.environ, NUEVO_ROBOT_CONFIG=""):
+        return load_profile("reference.yaml")

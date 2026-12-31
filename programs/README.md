@@ -13,4 +13,8 @@ Each file defines `run(robot)`. ROS callbacks keep receiving data as your functi
 
 **Motion is explicit.** Review the [robot profile](../robots/README.md) and [hardware checks](../docs/guides/instructors.md#introduce-motion-deliberately) first. Run one controlling program at a time. Calling `robot.system.start()` requests RUNNING even in examples that only use buttons. After a start request, the node stops and disables the drive and sends STOP on return, interruption or exception. It never resets a fault. Verify the controller has stopped. Keep the physical disconnect available in case of lost communication.
 
-[Student API](../ros2_ws/src/robot/README.md) · [Examples](examples/README.md) · [Robot settings](../robots/README.md)
+## Diagnostics
+
+The existing ROS commands `ros2 run robot orientation_fusion_demo`, `ros2 run robot position_fusion_demo` and `ros2 run robot new_example` run [diagnostic programs](diagnostics/) through the same API. **All three command motion.** The first spins 180°, the second drives up to 3 m and the third steers toward (1000, 0) mm using LiDAR. For fusion comparisons enable the relevant sensor in the profile and verify its data before starting.
+
+[Student API](../docs/reference/robot-api.md) · [Examples](examples/README.md) · [Robot settings](../robots/README.md)

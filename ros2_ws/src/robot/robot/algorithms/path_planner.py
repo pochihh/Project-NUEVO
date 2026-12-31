@@ -1,17 +1,9 @@
-"""
-path_planner.py — pure-algorithm path planning library
-=======================================================
-These classes are stateless algorithm helpers. They do NOT own threads or
-ROS subscriptions.
-
-``PurePursuitPlanner`` — waypoint-following via lookahead point.
-``APFPlanner``         — single-goal Artificial Potential Fields with a
-                         live world-frame obstacle cloud (from lidar).
-"""
+"""Pure pursuit and potential-field planners, independent of ROS."""
 
 from __future__ import annotations
 
 import math
+
 import numpy as np
 
 # =============================================================================
@@ -237,8 +229,6 @@ class APFPlanner:
         # front-drive sets rear=tail distance. Only obstacles ahead of the axle
         # (local_fwd > 0) reduce obstacle_scale so the robot is never stopped
         # by an obstacle it is already passing beside.
-        rep_x = 0.0
-        rep_y = 0.0
         tan_x = 0.0
         tan_y = 0.0
         obstacle_scale = 1.0
@@ -282,8 +272,6 @@ class APFPlanner:
 
                 ux = fx_raw[in_range] / rect_dists[in_range]
                 uy = fy_raw[in_range] / rect_dists[in_range]
-                rep_x = float(np.sum(mag * ux))
-                rep_y = float(np.sum(mag * uy))
 
                 # Tangential escape — commit to a side on first contact and
                 # hold it for the whole maneuver. Recomputing choose_left every
@@ -299,7 +287,7 @@ class APFPlanner:
                     right_score = float(np.sum(right_tx * goal_ux + right_ty * goal_uy))
                     self._committed_left = left_score >= right_score
 
-                tangent_mag = 0.25 * self._rep_gain * proximity * proximity
+                tangent_mag = 0.25 * mag
                 if self._committed_left:
                     tan_x = float(np.sum(tangent_mag * left_tx))
                     tan_y = float(np.sum(tangent_mag * left_ty))
@@ -705,7 +693,7 @@ class PurePursuitPlannerWithAvoidance(PathPlanner):
         if self.avoidance_counter > 0:
             self.avoidance_counter -= 1
 
-    def compute_velocity(self, pose, obstacles_r: np.nparray):
+    def compute_velocity(self, pose, obstacles_r: np.ndarray):
         # Note that the input obstacle point cloud is in robot frame
         x, y, theta = pose
         self._advance_remaining_path(x,y)
@@ -765,3 +753,25 @@ class PurePursuitPlannerWithAvoidance(PathPlanner):
 
 def _wrap_angle(a: float) -> float:
     return (a + math.pi) % (2.0 * math.pi) - math.pi
+
+
+def densify_polyline(
+    control_points: list[tuple[float, float]],
+    spacing: float,
+) -> list[tuple[float, float]]:
+    """Insert evenly spaced points between the control points."""
+    dense_points = [control_points[0]]
+    for start, end in zip(control_points[:-1], control_points[1:]):
+        start_x, start_y = start
+        end_x, end_y = end
+        dx = end_x - start_x
+        dy = end_y - start_y
+        segment_length = math.hypot(dx, dy)
+        steps = max(1, int(math.ceil(segment_length / spacing)))
+        for step in range(1, steps + 1):
+            ratio = step / steps
+            dense_points.append((
+                start_x + dx * ratio,
+                start_y + dy * ratio,
+            ))
+    return dense_points

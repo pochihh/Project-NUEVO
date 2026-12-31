@@ -9,6 +9,9 @@
 
   <buildtool_depend>ament_python</buildtool_depend>
 
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-matplotlib</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
   <depend>rclpy</depend>
   <depend>bridge_interfaces</depend>

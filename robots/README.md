@@ -14,7 +14,7 @@ Edit [my_robot.yaml](my_robot.yaml) on the host. [reference.yaml](reference.yaml
 
 Measure offsets from the midpoint of the drive axle. Positive x is forward, positive y is left and positive yaw is counterclockwise from forward. See [coordinate conventions](../docs/reference/coordinates.md). Odometry reset puts the axle at (0, 0), facing +y (90°).
 
-**Encoder resolution stays in [firmware](../firmware/arduino/src/config.h).** The controller uses 4× decoding and 1,440 counts per wheel revolution. The Python velocity conversion and both simulators assume those same 1,440 counts. A different encoder or decoding mode requires reviewing all four places. Servo and stepper channels, angles and step counts go directly in the program.
+**Encoder resolution stays in [firmware](../firmware/arduino/src/config.h).** The controller uses 4× decoding and 1,440 counts per wheel revolution. Python velocity conversion and MuJoCo share the [matching constant](../ros2_ws/src/robot/robot/internal/constants.py). The [mock controller](../nuevo_ui/backend/nuevo_bridge/serial_manager.py) also assumes 1,440 counts. Review these values together if the encoder or decoding mode changes. Servo and stepper channels, angles and step counts go directly in the program.
 
 ## Load a profile
 

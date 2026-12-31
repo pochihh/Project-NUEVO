@@ -39,8 +39,8 @@ from bridge_interfaces.msg import (
 from bridge_interfaces.srv import SetFirmwareState
 from mujoco_nuevo_bridge.mock_arduino import MockArduino, OdomParams
 from mujoco_nuevo_bridge.make_robot import robot_spec
-from robot.profile import load_profile
-from robot.hardware_map import (
+from robot.config import load_profile
+from robot.internal.constants import (
     DC_STATE_HZ,
     IO_INPUT_HZ,
     KINEMATICS_HZ,

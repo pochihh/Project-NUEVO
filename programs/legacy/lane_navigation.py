@@ -1,17 +1,22 @@
 """Previous lane-switching mission, retained for the internal planner."""
+
 import math
 import time
 
-from robot.hardware_map import Button, DEFAULT_FSM_HZ, LED
-from robot.util import densify_polyline
+import numpy as np
+from robot.algorithms.path_planner import (
+    PurePursuitPlannerWithAvoidance,
+    densify_polyline,
+)
+from robot.internal.constants import DEFAULT_FSM_HZ
+from robot.internal.hardware import LED, Button
 
 
-def run(student):
-    student.system.start()
-    student.odometry.reset()
-    robot = student._controller
+def run(robot):
+    robot.system.start()
+    robot.odometry.reset()
     path = densify_polyline([(300, 0), (300, 2500), (1300, 2500)], spacing=400.0)
-    robot._nav_follow_pp_path(
+    planner = PurePursuitPlannerWithAvoidance(
         lookahead_distance=100.0,
         max_linear_speed=140.0,
         max_angular_speed=1.5,
@@ -26,24 +31,26 @@ def run(student):
         obstacle_avoidance=True,
         x_L=300.0,
     )
-    robot.planner.set_path(path)
+    planner.set_path(path)
     print("Press button 1 to drive, button 2 to stop.", flush=True)
-    student.leds.set(LED.GREEN, 0)
-    student.leds.set(LED.ORANGE, 255)
+    robot.leds.set(LED.GREEN, 0)
+    robot.leds.set(LED.ORANGE, 255)
     moving = False
     period = 1.0 / DEFAULT_FSM_HZ
-    while student.ok():
+    while robot.ok():
         started = time.monotonic()
-        if student.buttons.pressed(Button.BTN_2):
+        if robot.buttons.pressed(Button.BTN_2):
             return
-        if not moving and student.buttons.was_pressed(Button.BTN_1):
+        if not moving and robot.buttons.was_pressed(Button.BTN_1):
             moving = True
-            student.leds.set(LED.ORANGE, 0)
-            student.leds.set(LED.GREEN, 255)
+            robot.leds.set(LED.ORANGE, 0)
+            robot.leds.set(LED.GREEN, 255)
         if moving:
-            student.odometry.pose()
-            if not student.lidar.active():
-                raise RuntimeError("Lane navigation requires LiDAR.")
-            if robot._nav_follow_pp_path_loop() == "IDLE":
+            x, y, heading = robot.odometry.pose()
+            points = np.asarray(robot.lidar.points()).reshape(-1, 2)
+            v, w = planner.compute_velocity((x, y, math.radians(heading)), points)
+            if planner.TargetReached(planner.remaining_path, x, y):
+                robot.drive.stop()
                 return
-        student.sleep(max(0, period - (time.monotonic() - started)))
+            robot.drive.set_velocity(v, math.degrees(w))
+        robot.sleep(max(0, period - (time.monotonic() - started)))

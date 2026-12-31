@@ -1,10 +1,6 @@
-# Low-level Robot API reference
+# Archived low-level Robot API
 
-For student programs use the [component API](../README.md) and [numbered examples](../../../../programs/examples/README.md). This is the low-level interface in `robot.py`. Use this when you need parameter details,
-ROS topic context, or information about firmware behavior.
-
-For a quick start, read [Robot overview](../README.md) first.
-For worked examples, see [`examples/README.md`](examples/README.md).
+This [historical interface](README.md) predates the [current Robot API](../../../docs/reference/robot-api.md). Its [examples](examples/README.md) depend on the original implementation.
 
 ---
 

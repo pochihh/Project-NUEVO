@@ -1,13 +1,4 @@
-from robot.hardware_map import (
-    Button,
-    DCMotorMode,
-    DCPidLoop,
-    LED,
-    LEDMode,
-    Limit,
-    Motor,
-    ServoChannel,
-    StepMoveType,
-    StepperMotionState,
-    Stepper,
-)
+"""Public interface for NUEVO programs."""
+from .robot import Robot
+
+__all__ = ["Robot"]

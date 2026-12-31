@@ -1,43 +1,22 @@
+"""Board channel IDs, wire modes and validation."""
+
 from __future__ import annotations
 
+import math
 from enum import Enum, IntEnum
 
 
 class Unit(Enum):
     MM = 1.0
     INCH = 25.4
-    AMERICAN = INCH
-    REST_OF_THE_WORLD = MM
 
 
-# PCB Hardware Mapping
 class Motor(IntEnum):
     DC_M1 = 1
     DC_M2 = 2
     DC_M3 = 3
     DC_M4 = 4
 
-
-# Low-level defaults for legacy programs. Student programs use robots/*.yaml.
-POSITION_UNIT = Unit.MM
-WHEEL_DIAMETER = 74.0
-WHEEL_BASE = 333.0
-INITIAL_THETA_DEG = 90.0
-
-LEFT_WHEEL_MOTOR = Motor.DC_M1
-LEFT_WHEEL_DIR_INVERTED = False
-RIGHT_WHEEL_MOTOR = Motor.DC_M2
-RIGHT_WHEEL_DIR_INVERTED = True
-
-LIDAR_MOUNT_X_MM = 0.0
-LIDAR_MOUNT_Y_MM = 0.0
-LIDAR_MOUNT_THETA_DEG = 0.0
-LIDAR_RANGE_MIN_MM = 150.0
-LIDAR_RANGE_MAX_MM = 6000.0
-LIDAR_FOV_DEG = (-180.0, 180.0)
-
-TAG_BODY_OFFSET_X_MM = 0.0
-TAG_BODY_OFFSET_Y_MM = 0.0
 
 class Stepper(IntEnum):
     STEPPER_1 = 1
@@ -135,18 +114,38 @@ BUTTON_COUNT = 10
 LIMIT_COUNT = 8
 
 
-# These rates mirror firmware/arduino/src/config.h.
-UART_TASK_HZ = 100
-SYS_STATE_RUN_HZ = 10
-SYS_POWER_RUN_HZ = 10
-DC_STATE_HZ = 50
-STEP_STATE_HZ = 50
-SERVO_STATE_HZ = 10
-IMU_HZ = 25
-KINEMATICS_HZ = 25
-IO_INPUT_HZ = 50
-IO_OUTPUT_HZ = 10
+class FirmwareState(IntEnum):
+    INIT = 0
+    IDLE = 1
+    RUNNING = 2
+    ERROR = 3
+    ESTOP = 4
 
-# Robot-side defaults should match the fastest upstream signal they consume.
-DEFAULT_FSM_HZ = IO_INPUT_HZ
-DEFAULT_NAV_HZ = KINEMATICS_HZ
+
+def require_id(name: str, value: int, low: int, high: int) -> int:
+    value = int(value)
+    if not low <= value <= high:
+        raise ValueError(f"{name} must be between {low} and {high}, got {value}")
+    return value
+
+
+def require_enum(name: str, value: int, enum_type: type[IntEnum]) -> int:
+    try:
+        return int(enum_type(int(value)))
+    except (TypeError, ValueError) as exc:
+        valid = ", ".join(f"{member.name}={int(member)}" for member in enum_type)
+        raise ValueError(f"{name} must be one of: {valid}") from exc
+
+
+def require_positive_float(name: str, value: float) -> float:
+    value = float(value)
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"{name} must be a finite positive number, got {value}")
+    return value
+
+
+def require_finite_float(name: str, value: float) -> float:
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value}")
+    return value

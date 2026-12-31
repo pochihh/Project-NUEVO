@@ -51,11 +51,11 @@ _SCAN_RATE_HZ    = 10.0
 class MockLidarNode(Node):
     def __init__(self) -> None:
         super().__init__('mock_lidar')
-        self._x = self.declare_parameter('x_mm', 0.0).value
-        self._y = self.declare_parameter('y_mm', 0.0).value
-        self._yaw = math.radians(self.declare_parameter('yaw_deg', 0.0).value)
-        self._min_m = self.declare_parameter('min_range_mm', 150.0).value / 1000
-        self._max_m = self.declare_parameter('max_range_mm', 6000.0).value / 1000
+        self._x = self.declare_parameter('x_mm', rclpy.Parameter.Type.DOUBLE).value
+        self._y = self.declare_parameter('y_mm', rclpy.Parameter.Type.DOUBLE).value
+        self._yaw = math.radians(self.declare_parameter('yaw_deg', rclpy.Parameter.Type.DOUBLE).value)
+        self._min_m = self.declare_parameter('min_range_mm', rclpy.Parameter.Type.DOUBLE).value / 1000
+        self._max_m = self.declare_parameter('max_range_mm', rclpy.Parameter.Type.DOUBLE).value / 1000
 
         best_effort = QoSProfile(
             reliability=ReliabilityPolicy.BEST_EFFORT,

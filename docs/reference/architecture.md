@@ -24,7 +24,7 @@ A browser refresh reconnects a viewer. A Mega reset restarts the counter. In the
 | Change how an encoder is read | [Encoder interrupts](../../firmware/docs/motion_control.md#encoder-interrupts) |
 | Add a field to a message | [Protocol update workflow](DESIGN_GUIDELINES.md#7-protocol-change-workflow) |
 | Display another reading | [Web UI](../../nuevo_ui/README.md) |
-| Make decisions using readings | [Robot API](../../ros2_ws/src/robot/README.md) |
+| Make decisions using readings | [Robot API](robot-api.md) |
 | Add a camera or other Pi sensor | [Vision](../../ros2_ws/src/vision/README.md) or [sensors](../../ros2_ws/src/sensors/) |
 
 A **topic** carries a stream such as successive status messages. A **service** accepts a request and returns a result, such as whether a state transition succeeded. The [ROS 2 wrapper](../ros2/bridge_runtime.md) exposes both while the shared bridge owns the serial port.

@@ -1,18 +1,21 @@
 from __future__ import annotations
 
+import math
 import sys
 import unittest
 from pathlib import Path
-import math
 
 import numpy as np
-
 
 package_root = Path(__file__).resolve().parents[1]
 if str(package_root) not in sys.path:
     sys.path.insert(0, str(package_root))
 
-from robot.path_planner import APFPlanner, LeashedAPFPlanner, PurePursuitPlanner
+from robot.algorithms.path_planner import (
+    APFPlanner,
+    LeashedAPFPlanner,
+    PurePursuitPlanner,
+)
 
 
 class PurePursuitPlannerTests(unittest.TestCase):

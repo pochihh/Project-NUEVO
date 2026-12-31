@@ -16,7 +16,7 @@ def generate_launch_description():
         )
     ]
     if os.getenv("NUEVO_MOCK_LIDAR") == "1":
-        from robot.profile import load_profile
+        from robot.config import load_profile
 
         lidar = load_profile().sensors.lidar
         if lidar.enabled:

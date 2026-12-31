@@ -1,6 +1,6 @@
 from math import hypot
 
-from robot.student import Robot
+from robot import Robot
 
 
 def run(robot: Robot):

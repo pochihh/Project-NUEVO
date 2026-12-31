@@ -2,7 +2,7 @@ import math
 from pathlib import Path
 
 import mujoco
-from robot.profile import Profile, load_profile
+from robot.config import Profile, load_profile
 
 output_xml = "robot.xml"
 MODELS_DIR = Path(__file__).resolve().parent / "models"

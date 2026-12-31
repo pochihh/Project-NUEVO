@@ -39,7 +39,7 @@ ros2_ws/
 └── src/
     ├── bridge_interfaces/   # Raw firmware and bridge-facing custom ROS interfaces
     ├── bridge/       # ROS2 wrapper package around nuevo_bridge
-    ├── robot/        # Main robot logic, launch files, configs, description
+    ├── robot/        # Robot API, program runner and launch files
     ├── sensors/      # Raspberry Pi connected sensors that are not on Arduino
     └── vision/       # Camera and perception pipeline
 ```
@@ -47,6 +47,8 @@ ros2_ws/
 Outside `ros2_ws`, the repository also keeps:
 
 ```text
+robots/                # YAML profiles shared by hardware and both simulators
+programs/              # Student programs, examples and diagnostics
 nuevo_ui/
 └── backend/
     └── nuevo_bridge/   # Shared Python bridge runtime and FastAPI backend
@@ -148,27 +150,7 @@ This means:
 
 ### `robot`
 
-`robot` is the main application package.
-
-It should contain:
-
-- `robot_node`
-- `launch/`
-- `config/`
-- `urdf/`
-- `rviz/`
-- helper library code used by `robot_node`
-
-It is acceptable for this package to contain multiple internal modules such as:
-
-- finite state machine
-- localization helpers
-- planner helpers
-- command helpers
-
-For this project, keeping those pieces together inside `robot` is clearer than
-splitting them into many ROS packages too early.
-
+[Student programs](../../programs/README.md) define `run(robot)`. The [robot node](../../ros2_ws/src/robot/robot/robot_node.py) loads the [selected profile](../../robots/README.md), creates one [Robot](../reference/robot-api.md) and handles ROS startup and shutdown. See the [package layout](../../ros2_ws/src/robot/README.md) for the components, algorithms and ROS connections.
 
 ### `sensors`
 
@@ -216,16 +198,7 @@ protocol.
 
 ### `robot/robot_node`
 
-Responsibilities:
-
-- main robot logic
-- finite state machine template
-- path planning and command generation
-- high-level use of all available sensor data
-- coordination between subsystems
-
-This node should be the main entry point for users building robot behavior.
-
+The node loads the program, waits for a controller status message, runs ROS callbacks in the background and handles shutdown. Students edit [programs/main.py](../../programs/main.py) and use the [component API](../reference/robot-api.md).
 
 ### `sensors/sensor_node`
 
@@ -403,23 +376,17 @@ can still be run as a normal Python app.
 
 ```text
 robot/
-├── package.xml
-├── setup.py
 ├── launch/
-├── config/
-├── urdf/
-├── rviz/
+├── test/
 └── robot/
+    ├── __init__.py
     ├── robot_node.py
-    ├── robot_api.py
-    ├── fsm.py
-    ├── planner.py
-    ├── localization.py
-    └── __init__.py
+    ├── robot.py
+    ├── config.py
+    ├── components/
+    ├── algorithms/
+    └── internal/
 ```
-
-This keeps the beginner-facing robot logic in one obvious place.
-
 
 ## Topic Naming Policy
 

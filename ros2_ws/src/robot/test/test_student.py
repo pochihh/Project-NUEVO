@@ -1,15 +1,16 @@
-from dataclasses import replace
 import os
-from pathlib import Path
 import runpy
 import tempfile
 import time
-from types import SimpleNamespace
 import unittest
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from robot_fakes import FakeNode, RobotTestCase
-from robot import profile
+
+from robot import config as profile
 
 
 class ProfileTests(unittest.TestCase):
@@ -27,9 +28,16 @@ class ProfileTests(unittest.TestCase):
 
     def test_invalid_profile(self):
         for old, new in [
-            ("name: NUEVO", "name: first\nname: second"), ("differential", "omni"), ("motor: 2", "motor: 1"), ("motor: 1", "motor: 0"),
-            ("inverted: true", "inverted: 1"), ("333", ".nan"), ("74", "-1"),
-            ("6000", "100"), ("tag_id", "unknown"), ("wheel_spacing_mm: 333", ""),
+            ("name: NUEVO", "name: first\nname: second"),
+            ("differential", "omni"),
+            ("motor: 2", "motor: 1"),
+            ("motor: 1", "motor: 0"),
+            ("inverted: true", "inverted: 1"),
+            ("333", ".nan"),
+            ("74", "-1"),
+            ("6000", "100"),
+            ("tag_id", "unknown"),
+            ("wheel_spacing_mm: 333", ""),
         ]:
             with self.subTest(new=new), self.assertRaises(ValueError):
                 self.path.write_text(self.source.replace(old, new))
@@ -57,65 +65,129 @@ class ProfileTests(unittest.TestCase):
 
 class StudentTests(RobotTestCase):
     def setUp(self):
-        from robot.student import Robot
+        from robot import Robot
+
         self.node = FakeNode()
         with mock.patch.dict(os.environ, NUEVO_ROBOT_CONFIG=""):
             base = profile.load_profile("reference.yaml")
-        drive = replace(base.drive, left=profile.Wheel(4, True), right=profile.Wheel(3, False),
-                        wheel_diameter_mm=82, wheel_spacing_mm=290)
+        drive = replace(
+            base.drive,
+            left=profile.Wheel(4, True),
+            right=profile.Wheel(3, False),
+            wheel_diameter_mm=82,
+            wheel_spacing_mm=290,
+        )
         self.robot = Robot(self.node, replace(base, drive=drive))
-        self.c = self.robot._controller
-        self.c.set_state = mock.Mock(side_effect=self.state)
+        self.robot.system._set_state = mock.Mock(side_effect=self.state)
 
     def state(self, state, error_flags=0):
-        self.c._on_sys_state(SimpleNamespace(state=state, error_flags=error_flags,
-                                             warning_flags=0, uptime_ms=12345))
+        self.robot.system._on_sys_state(
+            SimpleNamespace(state=state, error_flags=error_flags, warning_flags=0, uptime_ms=12345)
+        )
         return True
 
     def assert_passive(self):
         self.assertFalse([p.topic for p in self.node.publishers.values() if p.published])
-        self.c.set_state.assert_not_called()
+        self.robot.system._set_state.assert_not_called()
 
     def test_observing_running_robot_is_passive_even_on_interrupt_and_signal_loss(self):
         self.state(2)
-        self.c._on_kinematics(SimpleNamespace(x=0, y=0, theta=0, vx=0, vy=0, v_theta=0))
-        self.c._on_lidar(SimpleNamespace(angle_min=0, angle_increment=0.1, range_min=0.15,
-                                         range_max=6, ranges=[0.5]))
+        self.robot.odometry._on_kinematics(
+            SimpleNamespace(x=0, y=0, theta=0, vx=0, vy=0, v_theta=0)
+        )
+        self.robot.lidar._on_lidar(
+            SimpleNamespace(
+                angle_min=0, angle_increment=0.1, range_min=0.15, range_max=6, ranges=[0.5]
+            )
+        )
         self.assertEqual(self.robot.lidar.points(), [(500, 0)])
         starter = runpy.run_path(str(profile.project_file("programs", "main.py", ".py")))
-        with mock.patch("rclpy.ok", return_value=True, create=True), \
-                mock.patch.object(self.robot, "sleep", side_effect=KeyboardInterrupt), \
-                mock.patch("builtins.print") as output, self.assertRaises(KeyboardInterrupt):
+        with (
+            mock.patch("rclpy.ok", return_value=True, create=True),
+            mock.patch.object(self.robot, "sleep", side_effect=KeyboardInterrupt),
+            mock.patch("builtins.print") as output,
+            self.assertRaises(KeyboardInterrupt),
+        ):
             starter["run"](self.robot)
         output.assert_called_once_with("Uptime 12345 ms", flush=True)
-        self.c._status_time -= 5
+        self.robot.system._status_time -= 5
         with self.assertRaisesRegex(RuntimeError, "sys_state"):
             self.robot.ok()
         self.robot.shutdown()
         self.assert_passive()
 
     def test_sensor_profile_applies_offsets_and_filters_tags(self):
-        from robot.student import Robot
+        from robot import Robot
+
         base = self.robot.config
-        sensors = replace(base.sensors, lidar=replace(base.sensors.lidar, x_mm=20, yaw_deg=90),
-                          imu=profile.Imu(True), gps=profile.Gps(True, 7, 40, 0))
+        sensors = replace(
+            base.sensors,
+            lidar=replace(base.sensors.lidar, x_mm=20, yaw_deg=90),
+            imu=profile.Imu(True),
+            gps=profile.Gps(True, 7, 40, 0),
+        )
         robot = Robot(FakeNode(), replace(base, sensors=sensors))
-        c = robot._controller
-        c._on_kinematics(SimpleNamespace(x=0, y=0, theta=0, vx=0, vy=0, v_theta=0))
+        robot.odometry._on_kinematics(SimpleNamespace(x=0, y=0, theta=0, vx=0, vy=0, v_theta=0))
         self.assertAlmostEqual(robot.imu.heading_deg(), 0)
-        c._on_lidar(SimpleNamespace(angle_min=0, angle_increment=0.1, range_min=0.05,
-                                    range_max=10, ranges=[0.5, 0.08, 7]))
+        robot.lidar._on_lidar(
+            SimpleNamespace(
+                angle_min=0,
+                angle_increment=0.1,
+                range_min=0.05,
+                range_max=10,
+                ranges=[0.5, 0.08, 7],
+            )
+        )
         self.assertEqual(len(robot.lidar.points()), 1)
         x, y = robot.lidar.points()[0]
         self.assertAlmostEqual(x, 20)
         self.assertAlmostEqual(y, 500)
         tag = SimpleNamespace(x=1.0, y=0.5, tag_id=8)
-        c._on_tag_detections(SimpleNamespace(detections=[tag]))
+        robot.gps._on_tag_detections(SimpleNamespace(detections=[tag]))
         self.assertFalse(robot.gps.active())
         tag.tag_id = 7
-        c._on_tag_detections(SimpleNamespace(detections=[tag]))
+        robot.gps._on_tag_detections(SimpleNamespace(detections=[tag]))
         self.assertTrue(robot.gps.active())
-        self.assertAlmostEqual(c._gps_x_mm, 960)
+        self.assertAlmostEqual(robot.gps._gps_x_mm, 960)
+
+    def test_only_configured_sensor_callbacks_are_wired(self):
+        from robot import Robot
+
+        sensors = self.robot.config.sensors
+        self.assertIn("/scan", self.node.subscriptions)
+        self.assertNotIn("/sensor_imu", self.node.subscriptions)
+        self.assertNotIn("/tag_detections", self.node.subscriptions)
+        node = FakeNode()
+        custom = replace(
+            sensors,
+            lidar=replace(sensors.lidar, enabled=False),
+            imu=profile.Imu(True),
+            gps=profile.Gps(True, 12, 0, 0),
+        )
+        robot = Robot(node, replace(self.robot.config, sensors=custom))
+        self.assertNotIn("/scan", node.subscriptions)
+        self.assertEqual(node.subscriptions["/sensor_imu"], [robot.imu._on_imu])
+        self.assertEqual(node.subscriptions["/tag_detections"], [robot.gps._on_tag_detections])
+        self.assertNotIn("/vision/detections", node.subscriptions)
+        robot.vision.enable()
+        robot.vision.enable()
+        self.assertEqual(
+            node.subscriptions["/vision/detections"], [robot.vision._on_vision_detections]
+        )
+
+    def test_profile_cannot_be_swapped_after_wiring(self):
+        with self.assertRaises(AttributeError):
+            self.robot.config = replace(self.robot.config, name="different")
+
+    def test_manual_velocity_requires_start_and_finite_values(self):
+        with self.assertRaisesRegex(RuntimeError, "start"):
+            self.robot.drive.set_velocity(100, 0)
+        self.start()
+        for linear, angular in [(float("nan"), 0), (0, float("inf"))]:
+            with self.assertRaises(ValueError):
+                self.robot.drive.set_velocity(linear, angular)
+        self.assertFalse(self.node.publishers["/dc_enable"].published)
+        self.assertFalse(self.node.publishers["/dc_set_velocity"].published)
 
     def test_rejects_fault_and_motion_before_start(self):
         for state, errors in [(0, 0), (1, 1), (2, 0), (3, 0), (4, 0)]:
@@ -124,8 +196,11 @@ class StudentTests(RobotTestCase):
                 self.robot.system.start()
         with self.assertRaisesRegex(RuntimeError, "start"):
             self.robot.drive.forward(10)
-        for action in [self.robot.motors.set_velocity, self.robot.servos.set_angle,
-                       self.robot.steppers.move]:
+        for action in [
+            self.robot.motors.set_velocity,
+            self.robot.servos.set_angle,
+            self.robot.steppers.move,
+        ]:
             with self.assertRaisesRegex(RuntimeError, "start"):
                 action(1, 10)
         self.robot.shutdown()
@@ -133,21 +208,23 @@ class StudentTests(RobotTestCase):
 
     def test_unconfirmed_profile_keeps_controller_idle(self):
         self.state(1)
-        with mock.patch.object(self.c, "set_odometry_parameters", return_value=False), \
-                self.assertRaisesRegex(RuntimeError, "confirm"):
+        with (
+            mock.patch.object(self.robot.odometry, "_configure", return_value=False),
+            self.assertRaisesRegex(RuntimeError, "confirm"),
+        ):
             self.robot.system.start()
         self.robot.shutdown()
         self.assert_passive()
 
     def start(self):
         self.state(1)
-        self.c._odom_param_pub.publish = self.c._on_odom_param_rsp
+        self.robot._ros.odom_param.publish = self.robot.odometry._on_odom_param_rsp
         self.robot.system.start()
-        self.c.set_state.assert_called_once_with(self.mod.FirmwareState.RUNNING)
+        self.robot.system._set_state.assert_called_once_with(self.mod.FirmwareState.RUNNING)
 
     def test_drive_mapping_and_stop_without_fault_reset(self):
         self.start()
-        self.c.set_velocity(100, 0)
+        self.robot.drive.set_velocity(100, 0)
         motors = self.node.publishers["/dc_set_velocity"].published
         self.assertEqual([(m.motor_number, m.target_ticks) for m in motors], [(4, -558), (3, 558)])
         self.state(4)
@@ -155,37 +232,37 @@ class StudentTests(RobotTestCase):
             self.robot.drive.forward(100)
         self.robot.shutdown()
         self.assertEqual([m.command for m in self.node.publishers["/sys_cmd"].published], [2])
-        self.c.set_state.assert_called_once()
+        self.robot.system._set_state.assert_called_once()
 
     def test_wrong_drive_echo_revokes_motion_without_resending(self):
         self.start()
-        mismatch = SimpleNamespace(**self.c.get_odometry_parameters())
+        mismatch = SimpleNamespace(**self.robot.odometry._parameters())
         mismatch.left_motor_number = 1
-        with mock.patch.object(self.c, "_publish_odom_params") as resend:
-            self.c._on_odom_param_rsp(mismatch)
+        with mock.patch.object(self.robot._ros.odom_param, "publish") as resend:
+            self.robot.odometry._on_odom_param_rsp(mismatch)
             resend.assert_not_called()
         with self.assertRaisesRegex(RuntimeError, "drive settings"):
             self.robot.motors.set_velocity(4, 50)
 
     def test_matching_heading_alone_does_not_confirm_reset(self):
         self.start()
-        self.c.reset_odometry()
+        self.robot.odometry._request_reset()
         msg = SimpleNamespace(x=200, y=100, theta=1.57, vx=0, vy=0, v_theta=0)
-        self.c._on_kinematics(msg)
-        self.assertFalse(self.c.wait_for_odometry_reset(0))
+        self.robot.odometry._on_kinematics(msg)
+        self.assertFalse(self.robot.odometry._wait_for_odometry_reset(0))
         msg.x = msg.y = 0
-        self.c._on_kinematics(msg)
-        self.assertTrue(self.c.wait_for_odometry_reset(0))
+        self.robot.odometry._on_kinematics(msg)
+        self.assertTrue(self.robot.odometry._wait_for_odometry_reset(0))
 
     def test_motion_requires_current_pose_and_lidar_and_cancels_on_timeout(self):
         self.start()
-        self.c._pose_time = time.monotonic() - 10
+        self.robot.odometry._pose_time = time.monotonic() - 10
         with self.assertRaisesRegex(RuntimeError, "kinematics"):
             self.robot.drive.forward(100)
-        self.c._pose_time = time.monotonic()
+        self.robot.odometry._pose_time = time.monotonic()
         with self.assertRaisesRegex(RuntimeError, "scan"):
             self.robot.navigation.avoid_to(0, 100)
         with self.assertRaises(TimeoutError):
             self.robot.drive.forward(100, timeout_s=0.02)
-        self.assertFalse(self.c.is_moving())
+        self.assertFalse(self.robot.navigation._is_moving())
         self.assertEqual(self.node.publishers["/dc_set_velocity"].published[-1].target_ticks, 0)

@@ -6,12 +6,11 @@ from pathlib import Path
 
 import numpy as np
 
-
 package_root = Path(__file__).resolve().parents[1]
 if str(package_root) not in sys.path:
     sys.path.insert(0, str(package_root))
 
-from robot.obstacle_tracking import ObstacleTracker
+from robot.algorithms.obstacle_tracking import ObstacleTracker
 
 
 class ObstacleTrackerTests(unittest.TestCase):

@@ -6,11 +6,11 @@ Starts the position-fusion demo node.
 Before launching, check that ros2 node list shows one /bridge.
 Docker starts it automatically. This demo can move the robot.
 
-The robot will drive in a straight line for DRIVE_DISTANCE_MM, then stop and
-save a position/trajectory plot to ~/position_fusion_test_result.png.
+The robot drives up to 3 m while searching for a GPS fix and recording data.
+Enable GPS in the selected profile and check the tracking tag before running.
 
 Tune parameters directly in
-robot/examples/legacy/position_fusion_demo.py before running.
+programs/diagnostics/position_fusion_demo.py before running.
 """
 
 from launch import LaunchDescription

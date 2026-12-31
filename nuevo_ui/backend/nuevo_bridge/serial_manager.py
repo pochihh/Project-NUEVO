@@ -466,14 +466,20 @@ _STEP_DECEL   = 3
 _STEP_HOMING  = 4
 _STEP_FAULT   = 5
 
-# Simulated wheel geometry (matches default firmware config)
-_WHEEL_DIAMETER_MM = 74.0
-_WHEEL_BASE_MM     = 333.0
+def _default_mock_drive():
+    # The standalone UI runs outside the ROS workspace in an editable checkout.
+    from pathlib import Path
+
+    package = Path(__file__).resolve().parents[3] / "ros2_ws/src/robot"
+    sys.path.insert(0, str(package))
+    try:
+        from robot.config import load_profile
+        return load_profile().drive
+    finally:
+        sys.path.pop(0)
+
+
 _INITIAL_THETA_DEG = 90.0
-_ODOM_LEFT_MOTOR   = 0
-_ODOM_RIGHT_MOTOR  = 1
-_ODOM_LEFT_DIR_INVERTED = False
-_ODOM_RIGHT_DIR_INVERTED = True
 _TICKS_PER_REV     = 1440           # encoder PPR × gear × 4 (quadrature)
 
 
@@ -623,13 +629,15 @@ class _ArduinoSim:
         self.loop_max_us = 680
         self.free_sram   = 3800
 
-        self.wheel_diameter_mm = drive.wheel_diameter_mm if drive else _WHEEL_DIAMETER_MM
-        self.wheel_base_mm     = drive.wheel_spacing_mm if drive else _WHEEL_BASE_MM
+        if drive is None:
+            drive = _default_mock_drive()
+        self.wheel_diameter_mm = drive.wheel_diameter_mm
+        self.wheel_base_mm     = drive.wheel_spacing_mm
         self.initial_theta_deg = _INITIAL_THETA_DEG
-        self.odom_left_motor_id = drive.left.motor - 1 if drive else _ODOM_LEFT_MOTOR
-        self.odom_right_motor_id = drive.right.motor - 1 if drive else _ODOM_RIGHT_MOTOR
-        self.odom_left_motor_dir_inverted = drive.left.inverted if drive else _ODOM_LEFT_DIR_INVERTED
-        self.odom_right_motor_dir_inverted = drive.right.inverted if drive else _ODOM_RIGHT_DIR_INVERTED
+        self.odom_left_motor_id = drive.left.motor - 1
+        self.odom_right_motor_id = drive.right.motor - 1
+        self.odom_left_motor_dir_inverted = drive.left.inverted
+        self.odom_right_motor_dir_inverted = drive.right.inverted
         self.motor_dir_mask    = 0
         self.neopixel_count    = 1
         self.heartbeat_timeout_ms = 500

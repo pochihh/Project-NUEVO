@@ -7,12 +7,10 @@ Before launching, check that ros2 node list shows one /bridge.
 Docker starts it automatically. This demo can move the robot.
 
 The robot will spin in place, then stop and save a trajectory/heading plot
-to ~/fusion_test_result.png.
+to ~/orientation_fusion_test_result.png. Enable the IMU in the selected profile.
 
 Launch arguments:
-    launch_robot_node  (default: true)  — set false if the robot node is
-                                          already running and you only want
-                                          to attach the test runner
+    launch_robot_node  (default: true)  — set false to skip the demo
 """
 
 from launch import LaunchDescription
@@ -29,8 +27,7 @@ def generate_launch_description():
                 "launch_robot_node",
                 default_value="true",
                 description=(
-                    "Set to false if the robot node is already running and you "
-                    "only want to attach the test runner."
+                    "Set to false to skip the demo."
                 ),
             ),
             Node(

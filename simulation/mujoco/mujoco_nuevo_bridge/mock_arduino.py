@@ -11,33 +11,20 @@ from bridge.firmware_state_service import (
     STATE_IDLE,
     STATE_RUNNING,
 )
-from robot.hardware_map import (
-    BUTTON_COUNT,
-    DCMotorMode,
-    INITIAL_THETA_DEG,
-    LEFT_WHEEL_DIR_INVERTED,
-    LEFT_WHEEL_MOTOR,
-    Motor,
-    RIGHT_WHEEL_DIR_INVERTED,
-    RIGHT_WHEEL_MOTOR,
-    WHEEL_BASE,
-    WHEEL_DIAMETER,
-)
-
-# Not defined in robot/hardware_map.py; matches Robot.ENCODER_PPR (4x mode).
-DEFAULT_ENCODER_PPR = 1440
+from robot.internal.constants import ENCODER_PPR, INITIAL_THETA_DEG
+from robot.internal.hardware import BUTTON_COUNT, DCMotorMode, Motor
 
 
 @dataclass
 class OdomParams:
-    wheel_diameter_mm: float = WHEEL_DIAMETER
-    wheel_base_mm: float = WHEEL_BASE
+    wheel_diameter_mm: float
+    wheel_base_mm: float
+    left_motor_number: int
+    left_motor_dir_inverted: bool
+    right_motor_number: int
+    right_motor_dir_inverted: bool
     initial_theta_deg: float = INITIAL_THETA_DEG
-    left_motor_number: int = int(LEFT_WHEEL_MOTOR)
-    left_motor_dir_inverted: bool = LEFT_WHEEL_DIR_INVERTED
-    right_motor_number: int = int(RIGHT_WHEEL_MOTOR)
-    right_motor_dir_inverted: bool = RIGHT_WHEEL_DIR_INVERTED
-    encoder_ppr: int = DEFAULT_ENCODER_PPR
+    encoder_ppr: int = ENCODER_PPR
 
     @property
     def ticks_per_mm(self) -> float:
@@ -108,13 +95,13 @@ class DCMotorSim:
 class MockArduino:
     """In-memory mock of Arduino firmware state, decoupled from ROS 2 and MuJoCo."""
 
+    odom_params: OdomParams
     state: int = STATE_IDLE
     warning_flags: int = 0
     error_flags: int = 0
     runtime_flags: int = 0x1F  # link, I2C, servo, battery, IMU ready
     last_rx_sim_s: float = 0.0
     last_cmd_sim_s: float = 0.0
-    odom_params: OdomParams = field(default_factory=OdomParams)
     dc_frame_index: int = 0
     dc_motors: list[DCMotorSim] = field(
         default_factory=lambda: [DCMotorSim(int(m)) for m in Motor]

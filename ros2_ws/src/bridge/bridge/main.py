@@ -68,7 +68,7 @@ def main() -> None:
     if not sim_mode and os.getenv("NUEVO_MOCK") == "1":
         from functools import partial
         from nuevo_bridge.serial_manager import MockSerialManager
-        from robot.profile import load_profile
+        from robot.config import load_profile
 
         serial_factory = partial(MockSerialManager, drive=load_profile().drive)
 

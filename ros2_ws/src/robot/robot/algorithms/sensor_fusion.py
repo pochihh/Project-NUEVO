@@ -16,10 +16,10 @@ Position strategies share this interface::
 
     fused_x_mm, fused_y_mm = strategy.update(odom_x, odom_y, gps_x, gps_y)
 
-Usage in robot.py / main.py
+Usage in a program
 ----------------------------
-    from robot.sensor_fusion import AdaptiveComplementaryFilter
-    robot.set_orientation_fusion_strategy(AdaptiveComplementaryFilter())
+    from robot.algorithms.sensor_fusion import OrientationComplementaryFilter
+    robot.odometry.set_orientation_fusion_strategy(OrientationComplementaryFilter(alpha=0.1))
 """
 
 from __future__ import annotations

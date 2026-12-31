@@ -2,7 +2,7 @@ from dataclasses import replace
 import unittest
 
 from mujoco_nuevo_bridge.make_robot import robot_spec
-from robot.profile import Wheel, load_profile
+from robot.config import Wheel, load_profile
 
 
 class ProfileModelTests(unittest.TestCase):

@@ -17,4 +17,4 @@ A scanner measures from its own centre. A rover plans from its body origin. A ca
 3. For an overhead tag, measure from the body origin to the tag centre. Set `sensors.gps.x_mm` and `y_mm`. A global positioning offset translates world coordinates and is a separate correction.
 4. Compare a known object straight ahead and then to the left with [the measured scan](../guides/lidar.md). Check signs, units and alignment before using the measurements for navigation. The ROS scan reports metres. The robot API uses millimetres for these offsets.
 
-See the [scan conversion](../../ros2_ws/src/robot/robot/lidar_scan.py) and [sensor implementation](../../ros2_ws/src/robot/robot/robot_impl/sensors.py) for the transforms applied by the robot.
+The [sensor components](../../ros2_ws/src/robot/robot/components/sensors.py) apply these transforms. The [student API](robot-api.md) reports heading in degrees. ROS kinematics and internal planners use radians.

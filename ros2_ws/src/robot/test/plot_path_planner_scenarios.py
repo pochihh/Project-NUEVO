@@ -6,13 +6,11 @@ from pathlib import Path
 
 import numpy as np
 
-
 package_root = Path(__file__).resolve().parents[1]
 if str(package_root) not in sys.path:
     sys.path.insert(0, str(package_root))
 
-from robot.path_planner import LeashedAPFPlanner
-
+from robot.algorithms.path_planner import LeashedAPFPlanner
 
 OUTPUT_PATH = Path(__file__).resolve().parent / "output" / "lapf_virtual_target_scenarios.svg"
 LEASH_LENGTH_MM = 400.0

@@ -1,6 +1,6 @@
 # Generate a student state machine
 
-Write the requested file under `programs/`. Use `programs/main.py` when replacing the starter is intended. Follow the [component API](../../README.md) and [state machine example](../../../../../programs/examples/06_state_machine.py).
+Write the requested file under `programs/`. Use `programs/main.py` when replacing the starter is intended. Follow the [component API](../../reference/robot-api.md) and [state machine example](../../../programs/examples/06_state_machine.py).
 
 - Define `run(robot)`. The ROS node owns startup, subscriptions and shutdown. Use the shared robot profile for hardware settings.
 - Follow the initial state and each labeled transition. Put one-time actions on entry, evaluate guards in the current state and run exit actions before changing state. Return at the final state.

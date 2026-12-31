@@ -87,33 +87,15 @@ Expect the test report to end with `OK`.
 
 ---
 
-## 4 — LiDAR scan math (Bash)
+## 4 — Check LiDAR and tag transforms
 
-```bash
-docker compose exec -T -w /ros2_ws/src/robot ros2_runtime python3 - <<'EOF'
-import sys, numpy as np
-sys.path.insert(0, '.')
-from robot.lidar_scan import LidarConfig, LidarScan
+From the simulation folder, run the profile test with synthetic sensor readings.
 
-class FakeScan:
-    def __init__(self, a, r):
-        self.angle_min = a[0]; self.angle_max = a[-1]; self.ranges = r
-
-cfg = LidarConfig(yaw_deg=0.0)
-sc = LidarScan(cfg)
-pts = sc.process(FakeScan([0.0, 0.1], [1.0, 13.0]))
-assert pts.shape == (1, 2) and abs(pts[0,0] - 1000) < 0.5, pts
-print("PASS: forward ray 1 m →", pts[0])
-
-pts2 = sc.to_world_frame(np.array([[500., 0.]]), (100., 0., 0.))
-assert abs(pts2[0,0] - 600) < 0.1, pts2
-print("PASS: world frame shift →", pts2[0])
-EOF
+```sh
+docker compose exec ros2_runtime python3 -m unittest discover -s src/robot/test -p test_student.py -k sensor_profile
 ```
 
-**Expected:** 2 PASS lines.
-
----
+It checks a rotated and translated scanner, rejects out-of-range returns and ignores other robots’ tag IDs. Expect `OK`.
 
 ## 5 — ROS Nodes card **[Docker + browser]**
 
@@ -168,4 +150,4 @@ In the laptop terminal, run `docker compose stop`, then `docker compose up --wai
 
 ## 8 — Physical robot checks
 
-For physical hardware use the [Pi integration guide](../docs/ros2/integration_test.md). Review [new_example.py](src/robot/robot/examples/legacy/new_example.py) before a supervised navigation test. It can move the robot. For external tracking, check the [Jetson setup](src/global_gps/README.md) and verify that the dashboard responds when a tag enters and leaves the camera view.
+For physical hardware use the [Pi integration guide](../docs/ros2/integration_test.md). Review [new_example.py](../programs/diagnostics/new_example.py) before a supervised navigation test. It can move the robot. For external tracking, check the [Jetson setup](src/global_gps/README.md) and verify that the dashboard responds when a tag enters and leaves the camera view.

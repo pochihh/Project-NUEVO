@@ -1,11 +1,10 @@
 """One differential-drive profile for the robot node and both simulators."""
-from dataclasses import dataclass, fields, is_dataclass
 import math
 import os
+from dataclasses import dataclass, fields, is_dataclass
 from pathlib import Path
 
 import yaml
-
 
 ROOT = Path(os.environ.get("NUEVO_ROOT", Path(__file__).resolve().parents[4]))
 SESSION = Path("/run/nuevo-robot.yaml")

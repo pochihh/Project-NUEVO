@@ -4,7 +4,7 @@ Use this setup to test robot motion and LiDAR navigation on a Linux desktop with
 
 ## Start
 
-Run these commands from the repository root in a desktop terminal. Stop the default laptop simulator first with `docker compose stop` if it is using port 8000. The viewer uses your session's `DISPLAY` and `XAUTHORITY` (default `~/.Xauthority`).
+Use a Git clone of Project NUEVO. The ZIP download omits the simulator submodule. Run these commands from the repository root in a desktop terminal. Stop the default laptop simulator first with `docker compose stop` if it is using port 8000. The viewer uses your session's `DISPLAY` and `XAUTHORITY` (default `~/.Xauthority`).
 
 ```sh
 git submodule update --init -- ros2_ws/src/mujoco_nuevo_bridge

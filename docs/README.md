@@ -1,6 +1,6 @@
 # Learn with NUEVO
 
-[Project overview](../README.md) · [Hardware](../hardware/README.md) · [Instructor preparation](guides/instructors.md)
+[Project overview](../README.md) · [Hardware](../hardware/README.md) · [Instructor preparation](guides/instructors.md) · [Documentation archive](../archive/README.md)
 
 ## Start with what you have
 
@@ -19,7 +19,7 @@
 | 5. Move | Review [safety and faults](manual/MANUAL.md#9-safety-and-fault-handling) with an instructor before trying [motion basics](../ros2_ws/src/robot/robot/examples/motion_basics.py). | How feedback, stopping and state changes work |
 | 6. Explore | Study [sensor coordinates](reference/coordinates.md), [LiDAR](guides/lidar.md) or [vision](../ros2_ws/src/vision/README.md). | How to extend the same system to a different robot |
 
-The laptop simulator covers the first three steps with no hardware. Treat every runnable robot example as potentially capable of moving hardware.
+The laptop simulator covers the first three steps with no hardware. For navigation tests on a Linux desktop, use the [MuJoCo simulator](../simulation/mujoco/README.md). Treat every runnable robot example as potentially capable of moving hardware.
 
 ## Set up and troubleshoot
 

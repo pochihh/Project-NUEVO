@@ -19,7 +19,7 @@ A browser refresh reconnects a viewer. A Mega reset restarts the counter. In the
 
 | You want to… | Start with |
 | --- | --- |
-| Change how an encoder is read | [Mega firmware](../../firmware/docs/README.md) |
+| Change how an encoder is read | [Encoder interrupts](../../firmware/docs/motion_control.md#encoder-interrupts) |
 | Add a field to a message | [Protocol update workflow](DESIGN_GUIDELINES.md#7-protocol-change-workflow) |
 | Display another reading | [Web UI](../../nuevo_ui/README.md) |
 | Make decisions using readings | [Robot API](../../ros2_ws/src/robot/README.md) |

@@ -1,5 +1,7 @@
 # Sensors and I²C
 
+[Firmware guide](README.md) · [Bench tests](../tests/README.md#on-the-mega)
+
 [SensorManager](../arduino/src/modules/SensorManager.cpp) starts the shared Wire bus and samples the battery, 5 V and servo rails every tenth sensor tick. Check the divider ratios and battery type in [config.h](../arduino/src/config.h) against the board and pack before relying on the readings.
 
 The optional [IMU](../arduino/src/drivers/IMUDriver.cpp) alternates acquisition and fusion on successive sensor ticks. [PersistentStorage](../arduino/src/modules/PersistentStorage.cpp) keeps magnetometer calibration in EEPROM. A missing or incompatible storage header initializes a fresh layout. Runtime PID and geometry changes are lost on reboot.

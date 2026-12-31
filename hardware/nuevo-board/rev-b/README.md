@@ -1,6 +1,6 @@
 # The NUEVO Board - User Guide
 
-> **Rev. B only.** For the current design and verification status see [Rev. C](../rev-c/README.md).
+> **Rev. B only.** See the [archived Rev. B pin table](../../../archive/hardware/nuevo-board/pin_table_rev_B.md) for this board and [Rev. C](../rev-c/README.md) for the current design and verification status.
 
 **Navigation Unit for Education and Versatile Operations**
 

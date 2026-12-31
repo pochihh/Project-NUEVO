@@ -135,7 +135,7 @@ Upper screw terminal power outputs (for external connections):
 
 - Installed at the bottom-left corner of the board
 - Powered from 5V_SYS (battery or USB-C)
-- Communicates with the Arduino through UART Serial2 via a 5V ↔ 3.3V level shifter
+- Communicates with the Arduino through USART2 via a 5V ↔ 3.3V level shifter
   - Arduino TX2 (pin 16) → RPi GPIO15 (RXD)
   - Arduino RX2 (pin 17) ← RPi GPIO14 (TXD)
   - Default baud rate: **200,000 bps**
@@ -150,7 +150,7 @@ The Arduino is the low-level real-time controller. It handles:
 - Servo motor commands via PCA9685 over I2C
 - IMU and voltage monitoring
 - User buttons, limit switches, and LED outputs
-- TLV communication with the Raspberry Pi over Serial2
+- TLV communication with the Raspberry Pi over USART2
 
 It is programmed via the USB-B port on the board. See [Section 5](#5-firmware) for firmware installation.
 
@@ -165,9 +165,7 @@ The board supports up to four DC motors with quadrature encoder feedback, driven
 - Encoder resolution: 1440 PPR (manufacturer spec), which gives 1440 counts/revolution in 4× mode
 - Current sensing is available on all four channels (analog pins A3–A6), disabled by default
 
-Each encoder connects to the board through a 4-pin keyed connector (VCC, GND, A, B). See [firmware/docs/encoder_ISR.md](../../firmware/docs/encoder_ISR.md) for full details on the interrupt and counting implementation.
-
-Motor control in the firmware uses a cascaded PID loop. See [firmware/docs/motion_control.md](../../firmware/docs/motion_control.md) for details.
+Each encoder connects through a keyed four-pin connector (VCC, GND, A, B). See [motion control](../../firmware/docs/motion_control.md) for the cascaded PID loop and [encoder interrupts](../../firmware/docs/motion_control.md#encoder-interrupts) for counting and direction checks.
 
 ### 3.5 Stepper Motors
 
@@ -365,8 +363,7 @@ To inspect the current runtime odometry configuration, the bridge can send `SYS_
 - **Arduino AVR Boards core** installed in the IDE (Boards Manager → search "Arduino AVR Boards")
 - **Board target:** Arduino Mega or Mega 2560
 
-The Raspberry Pi UART link uses a firmware-local USART2 RX buffer. No Arduino
-core `platform.local.txt` serial-buffer override is required.
+The sketch bundles its device libraries and owns the Pi link's USART2 buffers. Use the default Arduino compiler settings. No Library Manager installs are required.
 
 ### 5.2 Build and Upload
 
@@ -389,68 +386,15 @@ Replace `/dev/ttyUSB0` with the correct port for your OS (e.g. `/dev/cu.usbmodem
 
 ### 5.3 Key Configuration (`config.h`)
 
-All user-facing compile-time settings are in `firmware/arduino/src/config.h`. The most commonly adjusted settings are:
+Check [config.h](../../firmware/arduino/src/config.h) against the robot before applying motor power. Match the battery profile, wheel diameter, track width and wheel assignments. Verify encoder direction by hand before enabling closed-loop control. Motor direction, encoder sign and odometry sign are independent settings.
 
-**Robot geometry** — defaults that must match your physical robot unless you override them at runtime:
-
-```c
-#define WHEEL_DIAMETER_MM   74.0f    // outer diameter of drive wheels (mm)
-#define WHEEL_BASE_MM       333.0f   // center-to-center track width (mm)
-#define ODOM_LEFT_MOTOR     0        // DC motor index for left wheel (0-based)
-#define ODOM_RIGHT_MOTOR    1        // DC motor index for right wheel (0-based)
-```
-
-**Battery type** — prevents over-discharge and sets voltage warning thresholds:
-
-```c
-#define BATTERY_TYPE    BATTERY_NIMH_10CELL  // change to match your battery
-// Options: BATTERY_NIMH_8CELL, BATTERY_NIMH_10CELL,
-//          BATTERY_LIPO_2S through BATTERY_LIPO_6S, BATTERY_CUSTOM
-```
-
-**Encoder direction** — set to 1 if positive motor PWM produces a negative encoder count:
-
-```c
-#define ENCODER_1_DIR_INVERTED  0
-#define ENCODER_2_DIR_INVERTED  0
-#define ENCODER_3_DIR_INVERTED  1
-#define ENCODER_4_DIR_INVERTED  1
-```
-
-**Motor direction** — set to 1 if the H-bridge wiring makes the motor spin backwards:
-
-```c
-#define DC_MOTOR_1_DIR_INVERTED 1
-#define DC_MOTOR_2_DIR_INVERTED 1
-```
-
-See [Appendix A](#appendix-a-configh-quick-reference) for a full table of tunable settings.
+See [Appendix A](#appendix-a-configh-quick-reference) for the defaults.
 
 ### 5.4 Firmware Architecture
 
-The firmware uses a two-tier scheduling architecture:
+Interrupts move Pi serial bytes, count encoder edges, apply prepared DC motor outputs and generate stepper pulses. The foreground loop decodes commands, calculates motor outputs and runs scheduled tasks. Long callbacks can delay this work.
 
-**Hard real-time ISRs** (interrupts — unaffected by anything in `loop()`):
-
-| ISR | Rate | Purpose |
-|-----|------|---------|
-| Encoder INT/PCINT | edge-driven | count quadrature encoder transitions |
-| TIMER1_OVF_vect | 800 Hz | DC motor latch/apply (one motor per tick, 200 Hz per motor) |
-| TIMER3_OVF_vect | 10 kHz | stepper pulse generation |
-
-**Soft tasks** (millis-based, run in `loop()`, can be preempted by ISRs):
-
-| Task | Rate | Purpose |
-|------|------|---------|
-| taskUART | 100 Hz | UART RX/TX service, heartbeat, telemetry packing |
-| taskMotorFeedback | 200 Hz | refresh encoder-derived position/velocity cache |
-| taskSafety | 100 Hz | heartbeat timeout and battery fault evaluation |
-| taskSensors | 100 Hz | IMU, voltage monitoring, button/limit sampling |
-| taskUserIO | 20 Hz | LED animations, NeoPixel rendering |
-
-This separation ensures that PID and stepper timing are never delayed by slow tasks like I2C reads or TLV parsing. No I2C, UART, or EEPROM operations are allowed inside ISR handlers.
-
-For deeper reading, see [firmware/docs/architecture.md](../../firmware/docs/architecture.md).
+See the [firmware guide](../../firmware/docs/README.md#timing) for timing and the [Pi link guide](../../firmware/docs/communication_and_state.md#buffers-and-sram) for buffer limits.
 
 ---
 
@@ -570,10 +514,7 @@ The firmware samples three voltage rails at 10 Hz via the Arduino ADC:
 | 5V rail | A1 | 1:2 | ~0–10V |
 | Servo rail (VSERVO) | A2 | 1:3 | ~0–15V |
 
-Battery thresholds (configurable via `BATTERY_TYPE` in `config.h`):
-- **Warning threshold:** NeoPixel turns yellow, fault flag set in telemetry
-- **Cutoff threshold:** all motors disabled (same effect as heartbeat loss)
-- **Minimum present threshold (2.0V):** below this voltage all actuator enable commands are silently rejected — prevents operation with no battery connected
+The battery profile determines the [voltage thresholds and fault response](#93-battery-voltage-thresholds). Check the [sensor guide](../../firmware/docs/sensors_and_i2c.md) before interpreting the readings.
 
 ### 7.4 Adding Qwiic Devices
 
@@ -592,10 +533,10 @@ For sensors intended for use with ROS2 only (lidar, ultrasonic), connect to the 
 
 ## 8. Communication Protocol
 
-The Arduino and Raspberry Pi communicate over UART (Serial2) using a compact TLV (Type-Length-Value) framing protocol.
+The Arduino and Raspberry Pi communicate over UART (USART2) using a compact TLV (Type-Length-Value) framing protocol.
 
 **Physical layer:**
-- UART Serial2, pins 16 (TX) and 17 (RX) on the Arduino
+- USART2, pins 16 (TX) and 17 (RX) on the Arduino
 - GPIO14/15 on the Raspberry Pi
 - 5V ↔ 3.3V level shifting on the board
 - Default baud rate: **200,000 bps**
@@ -609,12 +550,12 @@ The Arduino and Raspberry Pi communicate over UART (Serial2) using a compact TLV
 |--------|----------|-----------|
 | System | `SYS_HEARTBEAT`, `SYS_STATE`, `SYS_POWER` | bidirectional |
 | DC Motors | `DC_ENABLE`, `DC_SET_VELOCITY`, `DC_STATE_ALL` | RPi→Arduino (cmd), Arduino→RPi (telemetry) |
-| Steppers | `STEP_ENABLE`, `STEP_SET`, `STEP_STATE_ALL` | bidirectional |
+| Steppers | `STEP_ENABLE`, `STEP_MOVE`, `STEP_STATE_ALL` | bidirectional |
 | Servos | `SERVO_ENABLE`, `SERVO_SET`, `SERVO_STATE_ALL` | bidirectional |
 | Sensors | `SENSOR_IMU`, `SENSOR_KINEMATICS`, `SENSOR_MAG_CAL_CMD` | bidirectional |
 | User I/O | `IO_SET_LED`, `IO_INPUT_STATE`, `IO_OUTPUT_STATE` | bidirectional |
 
-The bridge must send a `SYS_HEARTBEAT` at least every 500 ms (`HEARTBEAT_TIMEOUT_MS`) or the firmware will disable all actuators. Motors re-enable automatically when the heartbeat resumes.
+The bridge sends `SYS_HEARTBEAT` to keep the link active between commands. See [heartbeat timeout](#92-heartbeat-timeout) for the fault response and recovery procedure.
 
 For complete message field layouts and byte sizes, see:
 - [`docs/reference/COMMUNICATION_PROTOCOL.md`](../reference/COMMUNICATION_PROTOCOL.md) — logical design, semantics, streaming policy
@@ -626,68 +567,38 @@ For complete message field layouts and byte sizes, see:
 
 ### 9.1 Firmware State Machine
 
-The firmware moves through a defined set of states. Only `SystemManager` may perform state transitions; other modules report faults and intent.
+[SystemManager](../../firmware/arduino/src/SystemManager.cpp) controls state transitions and actuator permissions.
 
-```
-           power-on
-               │
-           [INIT]
-               │  boot complete
-           [IDLE]  ◄──────────────────────────────────────────┐
-               │  START command received                      │ RESET command
-           [RUNNING]                                          │
-               │                                              │
-       ┌───────┴───────┐                                      │
-       │               │                                      │
-  fault detected   STOP command                               │
-       │               │                                      │
-     [ERROR]        [IDLE]                               [ERROR / ESTOP]
-       │                                                      ▲
-       │ RESET command                               ESTOP command (any state)
-       └─────────────────────────────────────────────► [ESTOP]
-```
-
-| State | Motors allowed | What can change it |
-|-------|----------------|-------------------|
-| INIT | No | Boot completion |
-| IDLE | No (enable commands accepted but not activated) | START command |
-| RUNNING | Yes | STOP, fault, ESTOP |
-| ERROR | No | RESET command |
-| ESTOP | No | RESET command |
+| State | What the firmware allows |
+| --- | --- |
+| `INIT` | Boot completes and the controller enters `IDLE`. |
+| `IDLE` | Configuration and servo commands are allowed. **Servos can move.** Start enters `RUNNING`. |
+| `RUNNING` | DC motors and steppers require a detected battery and an enable command. Stop disables actuators and returns to `IDLE`. |
+| `ERROR` | A safety fault disables actuators. Correct the cause before resetting to `IDLE`. |
+| `ESTOP` | An emergency stop disables actuators. Check the robot before resetting to `IDLE`. |
 
 ### 9.2 Heartbeat Timeout
 
-The firmware expects a valid TLV packet from the bridge at least once every `HEARTBEAT_TIMEOUT_MS = 500 ms`. If no packet is received within this window:
+Every TLV in a validated frame refreshes the link timer before command-specific checks. The default timeout is 500 ms. If the link times out while `RUNNING`, [SafetyManager](../../firmware/arduino/src/modules/SafetyManager.cpp) disables actuators and the firmware enters `ERROR`.
 
-- All DC motors are immediately disabled (PWM set to 0)
-- All stepper motors are disabled
-- The firmware remains in RUNNING state (it does not transition to ERROR)
-- Motors re-enable automatically when the heartbeat is restored and the firmware receives a new enable command
-
-The `SYS_HEARTBEAT` message is the dedicated keepalive, but any valid TLV packet also refreshes the timer.
+**Reconnecting does not restart motion.** Secure the robot, restore communication and resolve any other faults. Reset to `IDLE`, then issue Start and explicitly enable each drive only when ready to move.
 
 ### 9.3 Battery Voltage Thresholds
 
-Battery thresholds are set by `BATTERY_TYPE` in `config.h`. The defaults for a 10-cell NiMH:
+The default `BATTERY_TYPE` is 10-cell NiMH. Protection arms when the firmware detects the pack during a run. Once armed, battery loss, critical voltage or overvoltage disables actuators and triggers `ERROR`.
 
-| Threshold | Value | Effect |
-|-----------|-------|--------|
-| `VBAT_WARN_V` | 10.5V | Warning flag in telemetry, NeoPixel turns yellow |
-| `VBAT_CUTOFF_V` | 10.0V | All motors disabled, same as heartbeat loss |
-| `VBAT_OVERVOLTAGE_V` | 15.5V | Warning flag in telemetry (wrong charger or wrong chemistry) |
-| `VBAT_MIN_PRESENT_V` | 2.0V | Below this: all actuator enables silently rejected |
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `VBAT_WARN_V` | 10.5 V | Low-voltage threshold used in verbose USB diagnostics |
+| `VBAT_CUTOFF_V` | 10.0 V | Critical below this voltage |
+| `VBAT_OVERVOLTAGE_V` | 15.5 V | Overvoltage above this voltage |
+| `VBAT_MIN_PRESENT_V` | 2.0 V | Below this voltage the pack is considered absent and drive enables are rejected |
 
-To use a different battery, change `BATTERY_TYPE` to one of: `BATTERY_NIMH_8CELL`, `BATTERY_NIMH_10CELL`, `BATTERY_LIPO_2S` through `BATTERY_LIPO_6S`, or `BATTERY_CUSTOM`.
+Select the correct [battery profile](../../firmware/arduino/src/config.h) for the installed pack.
 
 ### 9.4 ESTOP
 
-ESTOP immediately disables all actuators and transitions the firmware to the ESTOP state from any other state. It is triggered by:
-
-- the `SYS_ESTOP` TLV command from the bridge or UI
-- the ESTOP button in the NUEVO UI
-- (optionally) a ROS service call
-
-To recover from ESTOP, send a `SYS_RESET` command. The firmware will return to IDLE state. Motors must be re-enabled and a START command issued before motion can resume.
+The `SYS_CMD` message with `SYS_CMD_ESTOP` disables actuators and enters `ESTOP` from any state. After checking the robot, send `SYS_CMD_RESET` through `SYS_CMD` to return to `IDLE`. Start and drive enable commands are separate steps.
 
 ### 9.5 NeoPixel System State Colors
 
@@ -695,11 +606,7 @@ The on-board WS2812B NeoPixel (pin 42) automatically reflects the current firmwa
 
 ### 9.6 USB Debug Output
 
-The Arduino emits human-readable status messages over the USB serial port (Serial0) at 115200 baud. This output is useful for firmware bring-up and debugging.
-
-Startup banner and fault/event lines are emitted by default. Periodic `[SYSTEM]`, `[TIMING]`, `[UART]`, and `[SENSORS]` lines are emitted only when `DEBUG_REPORT_VERBOSE = 1` in `config.h`.
-
-Open the Arduino IDE Serial Monitor at 115200 baud to view this output.
+Open Arduino IDE Serial Monitor at **115200 baud** for startup messages and fault reports. Set `DEBUG_REPORT_VERBOSE` to `1` in [config.h](../../firmware/arduino/src/config.h) for periodic system, timing, UART and sensor summaries.
 
 ---
 
@@ -761,10 +668,11 @@ Open the Arduino IDE Serial Monitor at 115200 baud to view this output.
 - Confirm UART is enabled on the Pi (see [Section 6.3](#63-raspberry-pi-setup))
 - Verify the baud rate: both sides must be at 200,000 bps
 
-**Arduino–Raspberry Pi UART errors (DOR/FE in USB debug output):**
-- DOR (data overrun) or FE (framing error) messages indicate the Arduino UART buffer is overflowing
-- Confirm the firmware was rebuilt and uploaded after changing UART settings
-- If errors persist, reduce host burst size or increase `RPI_UART_RX_BUFFER_SIZE` in `firmware/arduino/src/config.h`
+**Arduino–Raspberry Pi UART errors**
+
+- For hardware overruns (`DOR`), check interrupt latency. For framing errors (`FE`), check baud rate, wiring, common ground and level shifting.
+- For software drops, check burst size and long foreground tasks. The default 512-byte ring is already the maximum supported by [PiUart](../../firmware/arduino/src/drivers/PiUart.cpp).
+- Follow the [UART checks](../ros2/uart_tlv_test.md) to isolate the link.
 
 **I2C device not detected:**
 - Run an I2C scanner sketch to check the address
@@ -810,13 +718,11 @@ The full configuration file is at `firmware/arduino/src/config.h`. The most comm
 | `ODOM_LEFT_MOTOR_DIR_INVERTED` | 0 | Flip sign of left wheel odometry ticks |
 | `ODOM_RIGHT_MOTOR_DIR_INVERTED` | 1 | Flip sign of right wheel odometry ticks |
 | `BATTERY_TYPE` | `BATTERY_NIMH_10CELL` | Battery chemistry and voltage thresholds |
-| `ENCODER_PPR` | 1440 | Encoder pulses per revolution (spec sheet value) |
+| `ENCODER_PPR` | 1440 | Encoder counts per revolution at 4× decoding |
 | `ENCODER_N_MODE` | `ENCODER_4X` | Counting mode per motor (ENCODER_2X or ENCODER_4X) |
-| `ENCODER_N_DIR_INVERTED` | 0 or 1 | Flip encoder count direction per motor |
-
-The `ODOM_*` defaults above are also writable at runtime through `SYS_ODOM_PARAM_SET`. The lower-level `DC_MOTOR_*_DIR_INVERTED` and `ENCODER_*_DIR_INVERTED` settings remain compile-time motor/encoder configuration.
+| `ENCODER_N_DIR_INVERTED` | 0 | Flip encoder count direction per motor |
 | `DC_MOTOR_N_DIR_INVERTED` | 1 | Flip H-bridge direction polarity per motor |
-| `HEARTBEAT_TIMEOUT_MS` | 500 | ms without a packet before motors are disabled |
+| `HEARTBEAT_TIMEOUT_MS` | 500 | Link timeout in ms while running |
 | `RPI_BAUD_RATE` | 200000 | UART baud rate to Raspberry Pi |
 | `ENCODER_STALL_DETECTION` | 0 | Enable stall detection (0=off, 1=on) |
 | `IMU_AD0_VAL` | 1 | IMU I2C address select (0=0x68, 1=0x69) |
@@ -827,38 +733,10 @@ The `ODOM_*` defaults above are also writable at runtime through `SYS_ODOM_PARAM
 | `DEFAULT_POS_KP/KI/KD` | 5.0 / 0.0 / 0.5 | Default position PID gains |
 | `FUSION_GAIN` | 0.2 | Madgwick AHRS convergence gain |
 
+The `ODOM_*` defaults above are also writable at runtime through `SYS_ODOM_PARAM_SET`. The lower-level `DC_MOTOR_*_DIR_INVERTED` and `ENCODER_*_DIR_INVERTED` settings remain compile-time motor/encoder configuration.
+
 ---
 
 ## Appendix B: Pin Table (Rev. B)
 
-For the complete Rev. B GPIO table with timer/register assignments, see:
-- [`firmware/arduino/src/pins.h`](../../firmware/arduino/src/pins.h)
-- [`firmware/docs/pin_table_rev_B.md`](../../firmware/docs/pin_table_rev_B.md)
-
-Summary of major pin groups:
-
-| Group | Pins |
-|-------|------|
-| USB Serial (Serial0) | 0 (RX), 1 (TX) |
-| RPi UART (Serial2) | 16 (TX), 17 (RX) |
-| I2C | 20 (SDA), 21 (SCL) |
-| M1 encoder | 2 (A, INT0), 3 (B, INT1) |
-| M2 encoder | 18 (A, INT5), 19 (B, INT4) |
-| M3 encoder | A14 (A, PCINT22), A15 (B, PCINT23) |
-| M4 encoder | 11 (A, PCINT5), 12 (B, PCINT6) |
-| M1 PWM/dir | 6 (EN), 8 (IN1), 43 (IN2) |
-| M2 PWM/dir | 7 (EN), 4 (IN1), 30 (IN2) |
-| M3 PWM/dir | 9 (EN), 34 (IN1), 35 (IN2) |
-| M4 PWM/dir | 10 (EN), 36 (IN1), 37 (IN2) |
-| Stepper 1 | 14 (STEP), 22 (DIR), 26 (EN) |
-| Stepper 2 | 15 (STEP), 23 (DIR), 27 (EN) |
-| Stepper 3 | 32 (STEP), 24 (DIR), 28 (EN) |
-| Stepper 4 | 33 (STEP), 25 (DIR), 29 (EN) |
-| LEDs | 5 (RED), 44 (GREEN), 45 (BLUE), 46 (ORANGE), 47 (PURPLE) |
-| NeoPixel | 42 |
-| Buttons 1–2 | 38, 39 |
-| Buttons 3–10 / Limit 1–8 | 40, 41, 48, 49, 50, 51, 52, 53 |
-| Battery sense | A0 |
-| 5V sense | A1 |
-| Servo sense | A2 |
-| Motor current sense | A3 (M1), A4 (M2), A5 (M3), A6 (M4) |
+Use the [archived Rev. B pin table](../../archive/hardware/nuevo-board/pin_table_rev_B.md) for the original board assignments. Compare the [compiled pin map](../../firmware/arduino/src/pins.h) with the schematic for the [revision printed on your PCB](../../hardware/nuevo-board/README.md) before wiring.

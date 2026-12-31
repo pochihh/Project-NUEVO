@@ -138,7 +138,7 @@ The transport/framing layer stays the current compact TLV design.
 | Parameter | Value |
 |---|---|
 | Interface | UART |
-| Arduino port | `Serial2` |
+| Arduino port | [USART2](../../firmware/arduino/src/drivers/PiUart.cpp), TX2 on pin 16 and RX2 on pin 17 |
 | RPi port | board-configured serial port |
 | Default baud | `200000` |
 | Format | `8N1` |
@@ -184,7 +184,7 @@ The protocol-visible firmware states remain:
 High-level behavior:
 
 - `INIT` performs setup and enters `IDLE`
-- `IDLE` is safe and accepts configuration
+- `IDLE` accepts configuration and servo commands. DC motors and steppers remain disabled.
 - `RUNNING` streams live control/sensor state
 - `ERROR` disables actuators and exposes fault state
 - `ESTOP` is the strict emergency state

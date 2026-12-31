@@ -11,4 +11,4 @@ The Mega controls motors, reads sensors and exchanges TLV frames with the Raspbe
 
 The Pi link uses its own USART2 interrupts and buffers. Leave the Arduino serial buffer sizes at their defaults. An old `platform.local.txt` override still costs USB serial memory but has no effect on the Pi link.
 
-[Code guide](docs/architecture.md) · [Hardware references](docs/README.md) · [Bench and host tests](tests/README.md) · [Library notices](arduino/src/lib/NOTICES.md)
+[Firmware guide](docs/README.md) · [Board revisions and pin tables](../hardware/nuevo-board/README.md) · [Bench and host tests](tests/README.md) · [Library notices](arduino/src/lib/NOTICES.md)

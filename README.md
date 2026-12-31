@@ -62,6 +62,9 @@ The two-wheel robot is one example. Keep its controller and change the chassis, 
 | [Communication](docs/reference/COMMUNICATION_PROTOCOL.md) | Serial framing, [message types](tlv_protocol/TLV_TypeDefs.json) and [payload layouts](tlv_protocol/TLV_Payloads.md) |
 | [Web interface](nuevo_ui/README.md) | Browser controls, telemetry and the shared Python bridge |
 | [ROS 2 workspace](ros2_ws/README.md) | Robot API, examples, sensor and vision nodes, and Docker setup |
+| [MuJoCo simulator](simulation/mujoco/README.md) | Test navigation with a virtual robot and LiDAR on a Linux desktop |
+
+The [documentation archive](archive/README.md) contains earlier board pin tables, project plans and a snapshot of the course materials.
 
 ## Project origins
 

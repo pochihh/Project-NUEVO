@@ -1,3 +1,0 @@
-[submodule "ros2_ws/src/mujoco_nuevo_bridge"]
-	path = ros2_ws/src/mujoco_nuevo_bridge
-	url = https://github.com/jkep-chun/mujoco_nuevo_bridge.git

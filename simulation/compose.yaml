@@ -1,0 +1,3 @@
+name: nuevo-sim
+include:
+  - ../ros2_ws/docker/docker-compose.vm.yml

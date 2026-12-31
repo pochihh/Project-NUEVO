@@ -1,6 +1,6 @@
 # Laptop tests
 
-Run commands from the project root on your laptop. Choose the check that matches your goal.
+From the project root on your laptop, run `cd simulation`. Run all host commands below from that folder.
 
 | Goal | What runs |
 | --- | --- |

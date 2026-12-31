@@ -12,7 +12,7 @@
 | `ros2_mode` | `true` | `true` |
 | `serial_connected` | Can be true for the simulated port | Must be true for a connected Mega |
 
-**Host terminal** · If the browser cannot connect, run `docker compose ps -a` and `docker compose logs --tail 60` from the project root. On the Pi, insert `-f ros2_ws/docker/docker-compose.rpi.yml` after `docker compose`. Look for the first build or startup error. If you updated the software, repeat the [first build command](../../ros2_ws/docker/README.md#choose-a-runtime) for your host.
+**Host terminal** · If the browser cannot connect, run `docker compose ps -a` and `docker compose logs --tail 60` from `simulation/` on a laptop. On the Pi, run both commands from the project root and insert `-f ros2_ws/docker/docker-compose.rpi.yml` after `docker compose`. Look for the first build or startup error. If you updated the software, repeat the [first build command](../../ros2_ws/docker/README.md#choose-a-runtime) for your host.
 
 **Inside Docker** · If the first topic lookup reports an unknown type, discovery may still be starting. Run `ros2 node list` and supply the type explicitly.
 

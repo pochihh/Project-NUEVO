@@ -15,7 +15,7 @@ The [shared bridge](../nuevo_ui/backend/nuevo_bridge) decodes each reading for t
 
 ## Explore one topic
 
-**Host terminal** · From the repository root, use `docker compose exec ros2_runtime bash` on a running laptop simulator or `./ros2_ws/docker/enter_ros2.sh rpi` on a prepared Pi.
+**Host terminal** · From the repository root, use `docker compose -f simulation/compose.yaml exec ros2_runtime bash` on a running laptop simulator or `./ros2_ws/docker/enter_ros2.sh rpi` on a prepared Pi.
 
 **Inside Docker** · These commands only read data.
 

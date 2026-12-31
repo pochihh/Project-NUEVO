@@ -663,7 +663,7 @@ Open Arduino IDE Serial Monitor at **115200 baud** for startup messages and faul
 ### Communication Issues
 
 **NUEVO UI shows "Disconnected" or no data:**
-- Verify the bridge is running (`docker compose logs -f` or check the terminal)
+- Check the Pi bridge logs from the project root with `docker compose -f ros2_ws/docker/docker-compose.rpi.yml logs -f`.
 - Confirm the serial port is correct: the bridge expects `/dev/ttyAMA0` on the RPi
 - Confirm UART is enabled on the Pi (see [Section 6.3](#63-raspberry-pi-setup))
 - Verify the baud rate: both sides must be at 200,000 bps

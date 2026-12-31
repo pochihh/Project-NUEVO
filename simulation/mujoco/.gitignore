@@ -1,0 +1,11 @@
+# ROS 2 colcon build artifacts
+/build/
+/install/
+/log/
+
+# Python bytecode & packaging clutter
+__pycache__/
+*.pyc
+
+# IDE caches
+.vscode/

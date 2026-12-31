@@ -7,7 +7,7 @@
 ## 1. Prepare the laptop
 
 1. Install and start [Docker Desktop](https://docs.docker.com/get-started/get-docker/) or use Docker Engine with the Compose plugin on Linux. Docker runs NUEVO and its tools together in a **container**. Python, Node.js and ROS 2 are included in the build.
-2. Download the project and extract the ZIP, or use a copy from your instructor. Open the folder containing `compose.yaml`, `nuevo_ui` and `ros2_ws`. This is the **project root**.
+2. Download the project and extract the ZIP, or use a copy from your instructor. Open the [simulation folder](../../simulation/) inside the project. It contains `compose.yaml` and the `mujoco` folder.
 3. Open a terminal there. On Windows, right-click in the folder and choose **Open in Terminal**. On macOS or Linux you can type `cd` followed by a space, drag the folder into Terminal and press Enter. Run each command below by pasting it and pressing Enter.
 
 **Laptop terminal** · Check that Compose prints a version and Docker lists its containers. An empty list with column headings is fine.
@@ -19,7 +19,7 @@ docker ps
 
 ## 2. Start the simulator
 
-**Laptop terminal** · From the project root, run one command.
+**Laptop terminal** · Run this command from `simulation/`. If you opened a terminal at the project root, run `cd simulation` first.
 
 ```sh
 docker compose up --build --wait
@@ -62,7 +62,7 @@ Press **Ctrl+C** to stop listening. Type `exit` and press Enter to return to the
 docker compose stop
 ```
 
-Next time use `docker compose up --wait` in the project root. The simulated clock starts over and your account stays saved. After downloading project updates, repeat the build command in step 2.
+Next time use `docker compose up --wait` in `simulation/`. The simulated clock starts over and your account stays saved. After downloading project updates, repeat the build command in step 2.
 
 ## If something goes wrong
 

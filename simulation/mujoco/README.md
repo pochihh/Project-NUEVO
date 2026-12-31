@@ -4,10 +4,9 @@ Use this setup to test robot motion and LiDAR navigation on a Linux desktop with
 
 ## Start
 
-Use a Git clone of Project NUEVO. The ZIP download omits the simulator submodule. Run these commands from the repository root in a desktop terminal. Stop the default laptop simulator first with `docker compose stop` if it is using port 8000. The viewer uses your session's `DISPLAY` and `XAUTHORITY` (default `~/.Xauthority`).
+The bridge and models are included in both Git clones and ZIP downloads. Run the host commands from the project root in a desktop terminal. If the default laptop simulator is using port 8000, stop it with `docker compose -f simulation/compose.yaml stop`. The viewer uses your session's `DISPLAY` and `XAUTHORITY` (default `~/.Xauthority`).
 
 ```sh
-git submodule update --init -- ros2_ws/src/mujoco_nuevo_bridge
 ./ros2_ws/docker/enter_ros2.sh --build sim
 ```
 
@@ -17,7 +16,7 @@ Docker starts the ROS bridge and [dashboard](http://127.0.0.1:8000/). In the con
 ros2 run mujoco_nuevo_bridge mujoco_nuevo_bridge
 ```
 
-Use `--ros-args -p env:=env_obs_corridor.xml` for the obstacle corridor. The [simulator package](../../ros2_ws/src/mujoco_nuevo_bridge/) supplies the robot, scenes and simulated firmware. Its models directory is writable for generating new XML files.
+Append `--ros-args -p env:=env_obs_corridor.xml` for the obstacle corridor. Docker mounts this package at `/ros2_ws/src/mujoco_nuevo_bridge`. The [models directory](mujoco_nuevo_bridge/models/) is writable so generated scenes persist on the host.
 
 ## Check and stop
 
@@ -28,3 +27,7 @@ Close the viewer, exit the shells and stop the service from the host.
 ```sh
 docker compose -f ros2_ws/docker/docker-compose.sim.yml stop
 ```
+
+## Source
+
+This package includes Jacob Chun's [MuJoCo–NUEVO bridge at cb82cc9](https://github.com/jkep-chun/mujoco_nuevo_bridge/tree/cb82cc953f942e099fbd2d6ea0bc870ef5bb85a5). The [package manifest](package.xml) declares the [MIT license](LICENSE). Updates from upstream are imported manually.

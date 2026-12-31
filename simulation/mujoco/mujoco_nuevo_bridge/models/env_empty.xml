@@ -1,0 +1,10 @@
+<mujoco model="env_empty">
+  <compiler angle="radian"/>
+
+  <option timestep="0.01"/>
+
+  <worldbody>
+    <geom name="floor" size="3 3 0.5" type="plane" rgba="0.25 0.3 0.35 1"/>
+    <light castshadow="false" pos="0 0 3"/>
+  </worldbody>
+</mujoco>

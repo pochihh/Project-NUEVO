@@ -22,7 +22,7 @@ sudo bash ros2_ws/setup_rpi.sh
 sudo reboot
 ```
 
-Reconnect after reboot. From the project root, verify the serial device and Docker access. Use the explicit Pi file here. Plain `docker compose up` selects the laptop simulator.
+Reconnect after reboot. From the project root, verify the serial device and Docker access. Use the explicit Pi file here. The laptop simulator runs from `simulation/`.
 
 ```bash
 ls -l /dev/ttyAMA0

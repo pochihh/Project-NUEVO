@@ -289,3 +289,71 @@ def to_io_output_state(data: dict, stamp: Time) -> IOOutputState:
         rgb.extend([int(pixel["r"]), int(pixel["g"]), int(pixel["b"])])
     msg.neo_pixels_rgb = rgb
     return msg
+
+
+# ── ROS2 msg → dict conversions (used in sim mode to relay telemetry to UI) ───
+
+
+def from_system_state(msg: SystemState) -> dict:
+    return {
+        "state": int(msg.state),
+        "warningFlags": int(msg.warning_flags),
+        "errorFlags": int(msg.error_flags),
+        "runtimeFlags": int(msg.runtime_flags),
+        "uptimeMs": int(msg.uptime_ms),
+        "lastRxMs": int(msg.last_rx_ms),
+        "lastCmdMs": int(msg.last_cmd_ms),
+    }
+
+
+def from_sys_odom_param_rsp(msg: SysOdomParamRsp) -> dict:
+    return {
+        "wheelDiameterMm": float(msg.wheel_diameter_mm),
+        "wheelBaseMm": float(msg.wheel_base_mm),
+        "initialThetaDeg": float(msg.initial_theta_deg),
+        "leftMotorNumber": int(msg.left_motor_number),
+        "leftMotorDirInverted": bool(msg.left_motor_dir_inverted),
+        "rightMotorNumber": int(msg.right_motor_number),
+        "rightMotorDirInverted": bool(msg.right_motor_dir_inverted),
+    }
+
+
+def from_dc_state_all(msg: DCStateAll) -> dict:
+    return {
+        "motors": [
+            {
+                "frameIndex": int(msg.frame_index),
+                "motorNumber": int(m.motor_number),
+                "mode": int(m.mode),
+                "faultFlags": int(m.fault_flags),
+                "position": int(m.position),
+                "velocity": int(m.velocity),
+                "targetPos": int(m.target_pos),
+                "targetVel": int(m.target_vel),
+                "pwmOutput": int(m.pwm_output),
+                "currentMa": int(m.current_ma),
+                "timestamp": int(m.timestamp),
+            }
+            for m in msg.motors
+        ]
+    }
+
+
+def from_sensor_kinematics(msg: SensorKinematics) -> dict:
+    return {
+        "x": float(msg.x),
+        "y": float(msg.y),
+        "theta": float(msg.theta),
+        "vx": float(msg.vx),
+        "vy": float(msg.vy),
+        "vTheta": float(msg.v_theta),
+        "timestamp": int(msg.timestamp),
+    }
+
+
+def from_io_input_state(msg: IOInputState) -> dict:
+    return {
+        "buttonMask": int(msg.button_mask),
+        "limitMask": int(msg.limit_mask),
+        "timestamp": int(msg.timestamp),
+    }

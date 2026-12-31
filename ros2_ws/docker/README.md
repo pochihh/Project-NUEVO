@@ -257,6 +257,22 @@ docker compose -f ros2_ws/docker/docker-compose.vm.yml up -d --build --wait
 
 It does not manage real RPi hardware.
 
+## MuJoCo Simulation
+
+The simulation compose file is for navigation development:
+
+```bash
+docker compose -f ros2_ws/docker/docker-compose.sim.yml up -d --build --wait
+```
+
+To enter the container:
+
+```bash
+ros2_ws/docker/enter_ros2.sh sim
+```
+
+For more information, see [`mujoco_nuevo_bridge/README.md`](../src/mujoco_nuevo_bridge/README.md).
+
 ## Jetson Global GPS
 
 The Jetson compose file is for the RealSense global GPS stack:

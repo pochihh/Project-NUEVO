@@ -112,6 +112,16 @@ class BridgeRuntime:
         return True
 
     def handle_command(self, cmd: str, data: dict) -> bool:
+        if getattr(self._ros_controller, "handles_commands", False):
+            ok = self._ros_controller.handle_command(cmd, data)
+            if not ok:
+                self.last_command_error = getattr(
+                    self._ros_controller, "last_command_error", "Unsupported sim command"
+                )
+            else:
+                self.last_command_error = None
+            return ok
+
         ok = self._send_command(cmd, data)
         if not ok:
             return False

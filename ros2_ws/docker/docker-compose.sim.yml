@@ -1,0 +1,65 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# docker-compose.sim.yml — macOS / Windows development (mock mode)
+#
+# Usage (from Project-NUEVO/ repository root):
+#   docker compose -f ros2_ws/docker/docker-compose.sim.yml up -d --build --wait
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: nuevo-sim
+
+services:
+  ros2_runtime:
+    build:
+      context: ../..
+      dockerfile: ros2_ws/docker/Dockerfile.sim
+
+    image: nuevo-sim:latest
+
+    # Bridge networking + explicit port mapping so the web UI is reachable at
+    # http://localhost:8000 on Mac/Windows.
+    # (host networking on macOS maps to the Docker Linux VM, not the Mac — useless here.)
+    # ROS2 DDS still works locally within the container for single-node testing.
+    ports:
+      - "8000:8000"
+
+    # Volumes permit persistant data
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      # ROS workspace source — live from repo (edits take effect on restart).
+      - ../../ros2_ws/src:/ros2_ws/src:ro
+      # Allow generate_model.py to persist generated XML models back to the host.
+      - ../../ros2_ws/src/mujoco_nuevo_bridge/mujoco_nuevo_bridge/models:/ros2_ws/src/mujoco_nuevo_bridge/mujoco_nuevo_bridge/models
+      # Shared Python bridge runtime used by the ROS wrapper package.
+      - ../../nuevo_ui/backend:/workspace/nuevo_bridge_source:ro
+      # Writable runtime data for auth/users and future bridge state.
+      - ros2_runtime_data:/data
+      # colcon build cache — only slow on first run. Wipe with: docker compose down -v
+      - ros2_build:/ros2_ws/build
+      - ros2_install:/ros2_ws/install
+      # Writable runtime artifacts (debug images, plots, logs) live here.
+      - ../../ros2_ws/runtime_output:/runtime_output
+
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - NUEVO_SIM=1
+      - NUEVO_BRIDGE_SOURCE=/workspace/nuevo_bridge_source
+      - NUEVO_USERS_FILE=/data/users.json
+      - NUEVO_ROS_PACKAGES=robot bridge sensors bridge_interfaces mujoco_nuevo_bridge
+
+    restart: unless-stopped
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "bash -lc 'source /opt/ros/jazzy/setup.bash && test -f /ros2_ws/install/setup.bash && source /ros2_ws/install/setup.bash && for package in robot sensors bridge bridge_interfaces mujoco_nuevo_bridge; do ros2 pkg prefix \"$$package\" >/dev/null || exit 1; done'",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 90s   # allow time for first-run colcon build
+
+volumes:
+  ros2_runtime_data:
+  ros2_build:
+  ros2_install:

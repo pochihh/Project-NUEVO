@@ -13,6 +13,8 @@ The control board joins two computers with different jobs. An Arduino Mega 2560 
 3. **Decode.** The [message router](../../nuevo_ui/backend/nuevo_bridge/message_router.py) decodes the status once. The browser receives a WebSocket message, and the [Arduino panel](../../nuevo_ui/frontend/src/components/ArduinoSystemSection.tsx) formats the counter as elapsed time.
 4. **Publish.** In ROS 2 mode, [the converter](../../ros2_ws/src/bridge/bridge/ros_conversions.py) maps `uptimeMs` to `uptime_ms` in the [SystemState message](../../ros2_ws/src/bridge_interfaces/msg/SystemState.msg). The [bridge node](../../ros2_ws/src/bridge/bridge/bridge_node.py) publishes it on `/sys_state`.
 
+5. **Read.** The [student program](../../programs/main.py) prints `robot.system.uptime_ms` from the latest status received on `/sys_state`.
+
 A browser refresh reconnects a viewer. A Mega reset restarts the counter. In the [laptop demo](../getting-started/laptop.md), a simulated controller generates the readings instead.
 
 ## Where to make a change

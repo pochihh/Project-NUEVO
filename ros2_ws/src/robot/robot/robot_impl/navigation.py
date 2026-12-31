@@ -94,30 +94,17 @@ class NavigationMixin:
     def _on_kinematics(self, msg: SensorKinematics) -> None:
         import time as _time  # local import to avoid shadowing module-level time
         with self._lock:
+            self._pose_time = _time.monotonic()
             self._pose = (msg.x, msg.y, msg.theta)
             self._vel  = (msg.vx, msg.vy, msg.v_theta)
 
-            _initial_theta_rad = math.radians(self._initial_theta_deg)
-            if self._ahrs_heading is not None:
-                if self._odom_reset_pending:
-                    if abs(math.atan2(
-                        math.sin(msg.theta - _initial_theta_rad),
-                        math.cos(msg.theta - _initial_theta_rad),
-                    )) < math.radians(5.0):
-                        self._odom_reset_pending = False
-                        self._odom_reset_event.set()
-                    relative_ahrs = None
-                else:
-                    relative_ahrs = self._ahrs_heading
-            else:
-                if self._odom_reset_pending:
-                    if abs(math.atan2(
-                        math.sin(msg.theta - _initial_theta_rad),
-                        math.cos(msg.theta - _initial_theta_rad),
-                    )) < math.radians(5.0):
-                        self._odom_reset_pending = False
-                        self._odom_reset_event.set()
+            relative_ahrs = self._ahrs_heading
+            if self._odom_reset_pending:
                 relative_ahrs = None
+                heading_error = _wrap_angle(msg.theta - math.radians(self._initial_theta_deg))
+                if abs(heading_error) < math.radians(5) and math.hypot(msg.x, msg.y) < 5:
+                    self._odom_reset_pending = False
+                    self._odom_reset_event.set()
 
             linear_vel  = math.hypot(float(msg.vx), float(msg.vy))
             angular_vel = float(msg.v_theta)
@@ -143,6 +130,11 @@ class NavigationMixin:
             _raw_odom  = (float(msg.x), float(msg.y))
             _raw_fused = (self._fused_x_mm, self._fused_y_mm)
 
+        self._pose_event.set()
+        self._pose_event.clear()
+        if not self._publish_navigation:
+            return
+
         self._odom_traj.append(_raw_odom)
         self._fused_traj.append(_raw_fused)
 
@@ -154,11 +146,10 @@ class NavigationMixin:
         _fp.gps_active = bool(gps_fresh)
         self._pub_fused_pose.publish(_fp)
 
-        self._pose_event.set()
-        self._pose_event.clear()
-
     def _on_odom_param_rsp(self, msg: SysOdomParamRsp) -> None:
         if not self._odom_user_configured:
+            if not self._sync_odometry:
+                return
             self._apply_odom_param_snapshot(
                 float(msg.wheel_diameter_mm),
                 float(msg.wheel_base_mm),
@@ -195,6 +186,8 @@ class NavigationMixin:
 
         if in_sync:
             self._odom_confirm_event.set()
+        elif not self._sync_odometry:
+            self._odom_confirm_event.clear()
         elif snapshot is not None:
             self._publish_odom_params(snapshot)
 
@@ -356,7 +349,7 @@ class NavigationMixin:
         return self._pose_event.wait(timeout=timeout)
 
     def wait_for_odometry_reset(self, timeout: float = 2.0) -> bool:
-        """Block until the firmware confirms the odometry reset (theta ≈ initial_theta).
+        """Block until the firmware confirms the odometry reset (within 5 mm of the origin and 5° of the initial heading).
 
         Returns True if the reset was confirmed within timeout, False on timeout.
         """
@@ -451,16 +444,18 @@ class NavigationMixin:
         for motor_id in drive_motors:
             self.disable_motor(motor_id)
 
-    def shutdown(self) -> None:
-        """Stop navigation and leave the drive motors disabled."""
+    def _stop_drive(self) -> None:
         self.cancel_motion()
         self.stop()
         time.sleep(self._SHUTDOWN_SETTLE_S)
         self.disable_drive_motors()
         time.sleep(self._SHUTDOWN_SETTLE_S)
+
+    def shutdown(self) -> None:
+        """Stop navigation and leave the drive motors disabled."""
+        self._stop_drive()
         if self.get_state() == FirmwareState.RUNNING:
             self.set_state(FirmwareState.IDLE, timeout=1.0)
-        # self.save_trajectory_image()
 
     def set_left_wheel(self, motor_id: int) -> None:
         """Alias for set_odom_left_motor()."""
@@ -849,6 +844,7 @@ class NavigationMixin:
             if self._nav_thread is not None and self._nav_thread.is_alive():
                 raise RuntimeError("Another motion is still running")
             self._nav_done.clear()
+            self._nav_error = None
             self._nav_cancel.clear()
         self._set_virtual_target_world_mm(None)
 
@@ -856,6 +852,7 @@ class NavigationMixin:
             try:
                 target_fn()
             except Exception as exc:
+                self._nav_error = exc
                 self._node.get_logger().error(f"motion thread failed: {exc}")
                 try:
                     self.stop()

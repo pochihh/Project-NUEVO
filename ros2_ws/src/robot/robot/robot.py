@@ -214,6 +214,8 @@ class Robot(HardwareMixin, SensorsMixin, NavigationMixin, LegacyMixin):
         wheel_diameter_mm: float = WHEEL_DIAMETER_MM,
         wheel_base_mm: float = WHEEL_BASE_MM,
         encoder_ppr: int = ENCODER_PPR,
+        *,
+        sync_odometry: bool = True,
     ) -> None:
         self._node             = node
         self._unit             = unit
@@ -226,7 +228,12 @@ class Robot(HardwareMixin, SensorsMixin, NavigationMixin, LegacyMixin):
         self._right_wheel_motor = self.DEFAULT_RIGHT_WHEEL_MOTOR
         self._left_wheel_dir_inverted  = self.DEFAULT_LEFT_WHEEL_DIR_INVERTED
         self._right_wheel_dir_inverted = self.DEFAULT_RIGHT_WHEEL_DIR_INVERTED
+        self._sync_odometry = sync_odometry
+        self._publish_navigation = sync_odometry
         self._odom_user_configured = False
+        self._status = None
+        self._status_time = self._pose_time = self._scan_time = 0.0
+        self._status_received = threading.Event()
         self._odom_confirm_event = threading.Event()
         self._lock             = threading.Lock()
 
@@ -373,4 +380,5 @@ class Robot(HardwareMixin, SensorsMixin, NavigationMixin, LegacyMixin):
         self._set_state_client = node.create_client(SetFirmwareState, '/set_firmware_state')
 
         # Sync local odometry cache with live firmware snapshot.
-        self.request_odometry_parameters()
+        if sync_odometry:
+            self.request_odometry_parameters()

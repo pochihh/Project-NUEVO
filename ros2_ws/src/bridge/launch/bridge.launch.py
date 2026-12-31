@@ -16,5 +16,12 @@ def generate_launch_description():
         )
     ]
     if os.getenv("NUEVO_MOCK_LIDAR") == "1":
-        nodes.append(Node(package="sensors", executable="mock_lidar", output="screen"))
+        from robot.profile import load_profile
+
+        lidar = load_profile().sensors.lidar
+        if lidar.enabled:
+            nodes.append(Node(
+                package="sensors", executable="mock_lidar", output="screen",
+                parameters=[vars(lidar)],
+            ))
     return LaunchDescription(nodes)

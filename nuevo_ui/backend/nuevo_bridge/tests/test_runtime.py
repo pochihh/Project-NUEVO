@@ -137,6 +137,26 @@ class BridgeRuntimeTests(unittest.IsolatedAsyncioTestCase):
         finally:
             await runtime.stop()
 
+    async def test_mock_actuator_telemetry(self):
+        runtime = BridgeRuntime(serial_manager_factory=MockSerialManager)
+        await runtime.start()
+        try:
+            await asyncio.sleep(0)
+            serial = runtime.serial_manager
+            self.assertTrue(runtime.handle_command("servo_enable", {"channel": 1, "enable": 1}))
+            self.assertTrue(runtime.handle_command("servo_set", {"channel": 1, "pulseUs": 1450}))
+            serial._gen_servo_status_all()
+            self.assertEqual(serial.arduino.servo_pulses[0], 1450)
+            stepper = serial.arduino.steppers[0]
+            stepper.enabled = True
+            for target in (200, -10):
+                stepper.target = target
+                for _ in range(300):
+                    stepper.update(0.01)
+                self.assertEqual(stepper.position, target)
+        finally:
+            await runtime.stop()
+
     async def test_simulator_publishes_to_ros_without_a_browser(self):
         controller = _FakeRosController(None)
         runtime = BridgeRuntime(

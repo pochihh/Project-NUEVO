@@ -232,9 +232,11 @@ class SensorsMixin:
             np.concatenate([rx[:, np.newaxis], ry[:, np.newaxis]], axis=1)
         )
         with self._lock:
+            self._scan_time = _time.monotonic()
             self._obstacles_mm = robot_obstacles
 
-        self._update_obstacle_tracks(robot_obstacles)
+        if self._publish_navigation:
+            self._update_obstacle_tracks(robot_obstacles)
 
     def _obstacles_robot_to_world_mm(
         self,

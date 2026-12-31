@@ -7,10 +7,7 @@ MotionHandle to keep the FSM responsive during a long path.
 
 HOW TO RUN
 ----------
-Copy this file over main.py, then restart the robot node:
-
-    cp examples/pure_pursuit.py main.py
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 WHAT THE ROBOT DOES
 -------------------

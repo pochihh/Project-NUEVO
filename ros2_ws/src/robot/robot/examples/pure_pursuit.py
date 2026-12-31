@@ -1,10 +1,7 @@
 """
 pure_pursuit.py — FSM-based pure-pursuit path following
 =======================================================
-Copy this file over main.py, then restart the robot node:
-
-    cp examples/pure_pursuit.py main.py
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 BTN_1 starts the path. BTN_2 cancels and returns to IDLE.
 """

@@ -1,14 +1,9 @@
 """
-lapf_to_goal.py — leashed APF goal seeking with lidar
-=====================================================
-Single-goal obstacle avoidance using the new `lapf_to_goal()` API.
+obstacle_avoidance_apf.py — leashed APF goal seeking with LiDAR
+===============================================================
+Single-goal obstacle avoidance using the `lapf_to_goal()` API.
 
-HOW TO RUN
-----------
-Copy this file over main.py, then restart the robot node:
-
-    cp examples/lapf_to_goal.py main.py
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/10_obstacle_avoidance.py for the student program.
 
 Press BTN_1 to start the run. BTN_2 cancels the active motion.
 

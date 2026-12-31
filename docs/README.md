@@ -10,13 +10,15 @@
 
 ## From a reading to a program
 
+Open [your starter program](../programs/main.py), try a [worked example](../programs/examples/README.md) or [adapt the robot profile](../robots/README.md).
+
 | Milestone | Try this | What you learn |
 | --- | --- | --- |
 | 1. Observe | Find **Arduino → Uptime** in the browser. | How to tell if data is changing |
 | 2. Trace | [Follow uptime from the Mega to the Pi](reference/architecture.md). | What firmware, a bridge and a protocol do |
 | 3. Listen | Read the counter on a [laptop](getting-started/laptop.md#4-read-the-same-clock-in-ros-2) or a [prepared robot](getting-started/robot.md#read-your-first-ros-2-topic). | How one program publishes a topic and another subscribes |
-| 4. Respond | Read [the button and LED example](../ros2_ws/src/robot/robot/examples/user_io.py). Predict what changes when you press a button. | How a Python function turns inputs into actions |
-| 5. Move | Review [safety and faults](manual/MANUAL.md#9-safety-and-fault-handling) with an instructor before trying [motion basics](../ros2_ws/src/robot/robot/examples/motion_basics.py). | How feedback, stopping and state changes work |
+| 4. Respond | Read [the button and LED example](../programs/examples/02_buttons_leds.py). Predict what changes when you press a button. | How a Python function turns inputs into actions |
+| 5. Move | Review [safety and faults](manual/MANUAL.md#9-safety-and-fault-handling) with an instructor before trying [motion basics](../programs/examples/07_differential_drive.py). | How feedback, stopping and state changes work |
 | 6. Explore | Study [sensor coordinates](reference/coordinates.md), [LiDAR](guides/lidar.md) or [vision](../ros2_ws/src/vision/README.md). | How to extend the same system to a different robot |
 
 The laptop simulator covers the first three steps with no hardware. For navigation tests on a Linux desktop, use the [MuJoCo simulator](../simulation/mujoco/README.md). Treat every runnable robot example as potentially capable of moving hardware.
@@ -35,4 +37,4 @@ The laptop simulator covers the first three steps with no hardware. For navigati
 - **Electronics** — [Board revisions](../hardware/nuevo-board/README.md), [drivers](../hardware/motor-drivers/README.md), [mechanical model](../hardware/mechanical/README.md) and the [Rev. B board and firmware manual](manual/MANUAL.md).
 - **Embedded control** — [Firmware architecture and subsystem notes](../firmware/docs/README.md), [configuration](../firmware/arduino/src/config.h) and [tests](../firmware/tests/README.md).
 - **Communication** — [Protocol behavior](reference/COMMUNICATION_PROTOCOL.md), [numeric IDs](../tlv_protocol/TLV_TypeDefs.json), [payloads](../tlv_protocol/TLV_Payloads.md) and [design conventions](reference/DESIGN_GUIDELINES.md).
-- **Software** — [Web UI and bridge](../nuevo_ui/README.md), [ROS 2 internals](ros2/README.md), [robot API](../ros2_ws/src/robot/robot/API_REFERENCE.md) and [examples](../ros2_ws/src/robot/robot/examples/README.md).
+- **Software** — [Web UI and bridge](../nuevo_ui/README.md), [ROS 2 internals](ros2/README.md), [robot API](../ros2_ws/src/robot/README.md) and [examples](../programs/examples/README.md).

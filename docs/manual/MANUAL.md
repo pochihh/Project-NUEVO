@@ -338,6 +338,8 @@ The web interface provides the following panels:
 
 ### 4.4 Odometry
 
+For student programs, edit the [shared robot profile](../../robots/README.md). It uses motor channels 1–4. The bridge translates them to the zero-based IDs below when the program requests RUNNING.
+
 The firmware computes differential-drive odometry from the two designated wheel motor encoders. The defaults come from `config.h` and can be overridden at runtime with `SYS_ODOM_PARAM_SET`:
 
 ```c

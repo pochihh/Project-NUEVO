@@ -6,10 +6,7 @@ high-level motion helpers with button presses.
 
 HOW TO APPLY THIS EXAMPLE
 --------------------------
-Copy the constants and the run() function into your main.py, replacing the
-existing run() function. Then run as normal:
-
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 WHAT IT DOES
 ------------

@@ -10,8 +10,7 @@ analysis.
 
 HOW TO RUN
 ----------
-    cp examples/lidar_obstacle_test.py main.py
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 Log file: /tmp/lidar_obstacle_test.csv
     Columns: wall_time, scan_age_ms, n_raw_pts, n_fwd_pts, min_fwd_dist_mm,

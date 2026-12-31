@@ -6,10 +6,7 @@ I/O API before anything moves.
 
 HOW TO RUN
 ----------
-Copy this file over main.py, then restart the robot node:
-
-    cp examples/buttons_and_leds.py main.py
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 WHAT THE ROBOT DOES
 -------------------

@@ -132,7 +132,7 @@ ros2 service call /set_firmware_state bridge_interfaces/srv/SetFirmwareState "{t
 
 ## 7. Inspect the robot program
 
-Review [main.py](../../ros2_ws/src/robot/robot/main.py) before deciding whether to run it. The supplied program requests RUNNING and initiates navigation without waiting for a button. Skip this test unless a supervised motion test has been prepared.
+Review [programs/main.py](../../programs/main.py). With the supplied read-only version, run `ros2 run robot robot` inside the container. Compare uptime with `/sys_state` and confirm the controller remains IDLE after Ctrl+C. Check the [examples table](../../programs/examples/README.md) before selecting another program.
 
 For a stationary status check, watch `ros2 topic echo /io_input_state` in the container and compare `button_mask` with the physical buttons. Do this with the application stopped and actuators isolated.
 

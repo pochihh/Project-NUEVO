@@ -57,6 +57,7 @@ from robot.hardware_map import (
 
 
 class FirmwareState(IntEnum):
+    INIT    = 0
     IDLE    = 1
     RUNNING = 2
     ERROR   = 3
@@ -73,6 +74,9 @@ class HardwareMixin:
     def _on_sys_state(self, msg: SystemState) -> None:
         with self._lock:
             self._sys_state = msg.state
+            self._status = msg
+            self._status_time = time.monotonic()
+            self._status_received.set()
 
     def _on_sys_power(self, msg: SystemPower) -> None:
         with self._lock:

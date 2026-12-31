@@ -1,15 +1,11 @@
 """
 motion_basics.py — FSM-based motion basics
 ==========================================
-Teaches the core drive-motion Robot API calls using the same tick-loop pattern
-as the student-facing `main.py`.
+Teaches the core drive-motion Robot API calls using a tick loop.
 
 HOW TO RUN
 ----------
-Copy this file over main.py, then restart the robot node:
-
-    cp examples/motion_basics.py main.py
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 WHAT THE ROBOT DOES
 -------------------

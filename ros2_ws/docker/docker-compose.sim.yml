@@ -9,6 +9,8 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
+      - ../../robots:/workspace/robots:ro
+      - ../../programs:/workspace/programs:ro
       - ../src/bridge:/ros2_ws/src/bridge:ro
       - ../src/bridge_interfaces:/ros2_ws/src/bridge_interfaces:ro
       - ../src/robot:/ros2_ws/src/robot:ro
@@ -33,6 +35,8 @@ services:
         bind:
           create_host_path: false
     environment:
+      NUEVO_ROOT: /workspace
+      NUEVO_ROBOT_CONFIG: ${NUEVO_ROBOT_CONFIG:-my_robot.yaml}
       DISPLAY: ${DISPLAY:-:0}
       XAUTHORITY: /root/.Xauthority
       NUEVO_SIM: "1"

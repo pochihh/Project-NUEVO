@@ -37,6 +37,6 @@ The first build can take several minutes. This configuration starts **one bridge
 ## Introduce motion deliberately
 
 1. Pick one operator. Check that nobody else is issuing commands and locate the physical power disconnect. Explain the difference between stopping a terminal command, stopping the robot and removing actuator power.
-2. Review the [state machine and fault handling](../manual/MANUAL.md#9-safety-and-fault-handling). Check the actual [program loaded by the robot node](../../ros2_ws/src/robot/robot/main.py). The included program requests RUNNING and starts navigation.
-3. Start with a read-only topic. Review [buttons and LEDs](../../ros2_ws/src/robot/robot/examples/user_io.py) before trying any movement. Check stop behavior in a secured setup before a supervised motion test.
+2. Review [fault handling](../manual/MANUAL.md#9-safety-and-fault-handling), the [robot profile](../../robots/README.md) and the actual [student program](../../programs/main.py). The supplied starter only prints uptime. Any program calling `robot.system.start()` requests RUNNING.
+3. Start with a read-only topic. Review [buttons and LEDs](../../programs/examples/02_buttons_leds.py) before trying any movement. Check stop behavior in a secured setup before a supervised motion test.
 4. Introduce [LiDAR](lidar.md), [camera](../../ros2_ws/host_camera/README.md) and [positioning](../../ros2_ws/src/global_gps/README.md) individually. End with a [safe shutdown](operation.md#end-a-session).

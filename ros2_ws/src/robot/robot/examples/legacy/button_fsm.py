@@ -7,9 +7,7 @@ structure before adding motion.
 
 HOW TO APPLY THIS EXAMPLE
 --------------------------
-Copy ButtonFSM and run() into your main.py. Then run:
-
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 You can also keep your own FSM and borrow individual state actions (e.g.,
 the LED feedback pattern or the blocking button wait trick).

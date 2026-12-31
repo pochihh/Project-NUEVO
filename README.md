@@ -45,7 +45,7 @@ Watch **Uptime** on the dashboard. Every update has traveled from the Mega, acro
 
 The Mega handles timing-sensitive work such as counting encoder pulses and regulating motors. The Pi can run a camera, plan a path or serve the dashboard while the Mega keeps those control loops running. A single bridge owns the serial connection, so the dashboard and a student program can observe the same robot together.
 
-[Trace the message in source code](docs/reference/architecture.md) · [Read a button and change an LED](ros2_ws/src/robot/robot/examples/user_io.py) · [Explore path following](ros2_ws/src/robot/robot/examples/pure_pursuit.py)
+[Trace the message in source code](docs/reference/architecture.md) · [Read a button and change an LED](programs/examples/02_buttons_leds.py) · [Explore path following](programs/examples/09_path_following.py)
 
 ## Build on the platform
 
@@ -61,7 +61,9 @@ The two-wheel robot is one example. Keep its controller and change the chassis, 
 | [Firmware](firmware/README.md) | Mega sketch, control loops, safety states and hardware tests |
 | [Communication](docs/reference/COMMUNICATION_PROTOCOL.md) | Serial framing, [message types](tlv_protocol/TLV_TypeDefs.json) and [payload layouts](tlv_protocol/TLV_Payloads.md) |
 | [Web interface](nuevo_ui/README.md) | Browser controls, telemetry and the shared Python bridge |
-| [ROS 2 workspace](ros2_ws/README.md) | Robot API, examples, sensor and vision nodes, and Docker setup |
+| [Student programs](programs/README.md) | Edit [main.py](programs/main.py) and run the [examples](programs/examples/README.md) |
+| [Robot profiles](robots/README.md) | Configure the differential drive and sensors for simulation and hardware |
+| [ROS 2 workspace](ros2_ws/README.md) | Robot API, sensor and vision nodes, and Docker setup |
 | [MuJoCo simulator](simulation/mujoco/README.md) | Test navigation with a virtual robot and LiDAR on a Linux desktop |
 
 The [documentation archive](archive/README.md) contains earlier board pin tables, project plans and a snapshot of the course materials.

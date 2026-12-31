@@ -1,12 +1,7 @@
 """
 move_servos.py — button-triggered servo sequence example
 ========================================================
-This example uses the same plain state-machine style as main.py.
-
-To try it as the active robot program, copy this file over main.py:
-
-    cp ros2_ws/src/robot/robot/examples/move_servos.py \
-       ros2_ws/src/robot/robot/main.py
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 Behavior:
 - robot enters RUNNING once at startup

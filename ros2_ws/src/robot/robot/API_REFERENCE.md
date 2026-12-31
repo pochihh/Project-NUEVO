@@ -1,6 +1,6 @@
-# Robot API Reference
+# Low-level Robot API reference
 
-Deep reference for `robot.py`. Use this when you need parameter details,
+For student programs use the [component API](../README.md) and [numbered examples](../../../../programs/examples/README.md). This is the low-level interface in `robot.py`. Use this when you need parameter details,
 ROS topic context, or information about firmware behavior.
 
 For a quick start, read [Robot overview](../README.md) first.
@@ -26,7 +26,7 @@ Browser / UI  ←── WebSocket ───────────────�
                               Robot API  (robot.py)
                               └── pub/sub via rclpy node
                                        │
-                              main.py  (your FSM)
+                              student.py → programs/main.py
 ```
 
 **Key point:** The web UI and your ROS code see the same live data. The UI

@@ -8,6 +8,8 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
+      - ../../robots:/workspace/robots:ro
+      - ../../programs:/workspace/programs:ro
       - ../src:/ros2_ws/src:ro
       - ../../nuevo_ui/backend/nuevo_bridge:/workspace/nuevo_bridge_source/nuevo_bridge:ro
       - ../../nuevo_ui/backend/tlvcodec:/workspace/nuevo_bridge_source/tlvcodec:ro
@@ -16,6 +18,8 @@ services:
       - ros2_install:/ros2_ws/install
       - ../runtime_output:/runtime_output
     environment:
+      NUEVO_ROOT: /workspace
+      NUEVO_ROBOT_CONFIG: ${NUEVO_ROBOT_CONFIG:-my_robot.yaml}
       NUEVO_MOCK: "1"
       NUEVO_MOCK_ODOMETRY: "1"
       NUEVO_MOCK_LIDAR: "1"

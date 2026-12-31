@@ -18,10 +18,7 @@ class Motor(IntEnum):
     DC_M4 = 4
 
 
-# Shared robot hardware calibration.
-# Keep these values aligned with the physical robot so active examples and
-# Robot defaults can import one source of truth for the drive base, lidar
-# self-filtering, and GPS tag mounting geometry.
+# Low-level defaults for legacy programs. Student programs use robots/*.yaml.
 POSITION_UNIT = Unit.MM
 WHEEL_DIAMETER = 74.0
 WHEEL_BASE = 333.0

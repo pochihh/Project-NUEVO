@@ -52,9 +52,27 @@ ros2 topic echo /sys_state bridge_interfaces/msg/SystemState --field uptime_ms
 
 Expect one `/bridge` and one `/mock_lidar`. You can also expand **ROS Nodes** in the dashboard to find them. The bridge publishes `/sys_state`. The second command subscribes to it and prints only `uptime_ms`, the clock in milliseconds. For example, `12000` means 12 seconds. Compare two readings with the browser. They should advance at the same rate.
 
-Press **Ctrl+C** to stop listening. Type `exit` and press Enter to return to the laptop terminal. The dashboard stays available.
+Press **Ctrl+C** to stop listening.
 
-## 5. Stop and come back
+## 5. Read uptime in Python
+
+**Inside Docker** · Run the [starter program](../../programs/main.py).
+
+```sh
+ros2 run robot robot
+```
+
+It prints uptime every second and leaves the controller in IDLE. In a second container shell, run `ros2 node info /robot` and find `/sys_state` under subscriptions. Press **Ctrl+C** in the first shell to stop the program.
+
+Edit `programs/main.py` on your laptop and rerun the command. To try a separate [example](../../programs/examples/README.md) that finishes after five readings, run
+
+```sh
+ros2 run robot robot --ros-args -p program:=examples/01_hello_robot.py
+```
+
+Type `exit` in each shell to return to the laptop. The dashboard stays available.
+
+## 6. Stop and come back
 
 **Laptop terminal** · Stop the simulator when you finish.
 

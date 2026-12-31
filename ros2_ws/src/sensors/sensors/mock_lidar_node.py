@@ -6,12 +6,6 @@ a configurable list of circular obstacles in world frame. The robot's current
 pose is consumed from /sensor_kinematics so the simulated scan changes as the
 (mock) robot moves.
 
-The simulated scan matches real RPLidar hardware conventions:
-  - Full 360° scan at 10 Hz
-  - Mounting yaw = 180° (inverted mount, matching the physical robot)
-  - range_min = 0.15 m, range_max = 12.0 m
-  - Points beyond range_max are published as range_max (not inf)
-
 Obstacles are defined as (x_mm, y_mm, radius_mm) tuples in world frame at the
 top of this file. Edit OBSTACLES to match your test scenario.
 
@@ -51,15 +45,17 @@ OBSTACLES: list[tuple[float, float, float]] = [
 _ANGLE_MIN       = -math.pi   # rad  — full 360° scan
 _ANGLE_MAX       =  math.pi   # rad
 _NUM_POINTS      = 360
-_RANGE_MIN_M     = 0.15       # metres
-_RANGE_MAX_M     = 12.0       # metres
 _SCAN_RATE_HZ    = 10.0
-_MOUNT_YAW_RAD   = math.pi    # 180° — inverted mount (matches physical robot)
 
 
 class MockLidarNode(Node):
     def __init__(self) -> None:
         super().__init__('mock_lidar')
+        self._x = self.declare_parameter('x_mm', 0.0).value
+        self._y = self.declare_parameter('y_mm', 0.0).value
+        self._yaw = math.radians(self.declare_parameter('yaw_deg', 0.0).value)
+        self._min_m = self.declare_parameter('min_range_mm', 150.0).value / 1000
+        self._max_m = self.declare_parameter('max_range_mm', 6000.0).value / 1000
 
         best_effort = QoSProfile(
             reliability=ReliabilityPolicy.BEST_EFFORT,
@@ -105,8 +101,8 @@ class MockLidarNode(Node):
         msg.angle_increment = float((_ANGLE_MAX - _ANGLE_MIN) / _NUM_POINTS)
         msg.time_increment  = 0.0
         msg.scan_time       = float(1.0 / _SCAN_RATE_HZ)
-        msg.range_min       = float(_RANGE_MIN_M)
-        msg.range_max       = float(_RANGE_MAX_M)
+        msg.range_min       = float(self._min_m)
+        msg.range_max       = float(self._max_m)
         msg.ranges          = ranges.tolist()
         msg.intensities     = []
 
@@ -118,15 +114,16 @@ class MockLidarNode(Node):
         For each scan angle, find the nearest circular obstacle and return
         the ray distance in metres. Returns range_max when no obstacle is hit.
         """
-        rx_m = self._rx_mm / 1000.0
-        ry_m = self._ry_mm / 1000.0
+        c, s = math.cos(self._rtheta), math.sin(self._rtheta)
+        rx_m = (self._rx_mm + c * self._x - s * self._y) / 1000
+        ry_m = (self._ry_mm + s * self._x + c * self._y) / 1000
 
         # World-frame direction for each ray
-        world_angles = self._rtheta + self._angles + _MOUNT_YAW_RAD
+        world_angles = self._rtheta + self._angles + self._yaw
         dirs_x = np.cos(world_angles)   # (N,)
         dirs_y = np.sin(world_angles)   # (N,)
 
-        ranges = np.full(_NUM_POINTS, _RANGE_MAX_M, dtype=np.float64)
+        ranges = np.full(_NUM_POINTS, self._max_m, dtype=np.float64)
 
         for ox_mm, oy_mm, orad_mm in OBSTACLES:
             ox_m   = ox_mm   / 1000.0
@@ -145,7 +142,7 @@ class MockLidarNode(Node):
 
             hit  = disc >= 0
             t    = np.where(hit, (-b - np.sqrt(np.maximum(disc, 0.0))) * 0.5, np.inf)
-            valid = hit & (t > _RANGE_MIN_M) & (t < ranges)
+            valid = hit & (t > self._min_m) & (t < ranges)
             ranges = np.where(valid, t, ranges)
 
         return ranges.astype(np.float32)

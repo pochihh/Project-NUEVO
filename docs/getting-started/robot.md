@@ -51,7 +51,7 @@ Press Ctrl+C to stop listening. Type `exit` to leave the container. This leaves 
 | Serial port closed or uptime frozen | Check Mega power and [UART setup](../ros2/rpi_setup.md). Have the instructor check the serial console and competing bridge processes. |
 | Browser works but no `/bridge` | Check `ros2_mode` and make sure the terminal is inside the Pi container. |
 
-**Next** · [Follow the message path](../reference/architecture.md) and read [the button and LED example](../../ros2_ws/src/robot/robot/examples/user_io.py) before running a program.
+**Next** · [Follow the message path](../reference/architecture.md) and read [the button and LED example](../../programs/examples/02_buttons_leds.py) before running a program.
 
 <!-- Photo P6
 ![Rev. C user buttons and indicators with their board labels visible](../images/rev-c-controls.jpg)

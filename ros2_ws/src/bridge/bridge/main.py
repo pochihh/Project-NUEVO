@@ -64,9 +64,17 @@ def main() -> None:
     from .ros_controller import RosBridgeController
 
     sim_mode = os.getenv("NUEVO_SIM", "0") == "1"
+    serial_factory = _SimSerialManager if sim_mode else None
+    if not sim_mode and os.getenv("NUEVO_MOCK") == "1":
+        from functools import partial
+        from nuevo_bridge.serial_manager import MockSerialManager
+        from robot.profile import load_profile
+
+        serial_factory = partial(MockSerialManager, drive=load_profile().drive)
+
     runtime = BridgeRuntime(
         ros_controller_factory=lambda rt: RosBridgeController(rt, sim_mode=sim_mode),
-        serial_manager_factory=_SimSerialManager if sim_mode else None,
+        serial_manager_factory=serial_factory,
     )
     app = create_app(runtime)
 

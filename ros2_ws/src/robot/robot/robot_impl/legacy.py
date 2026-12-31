@@ -1,15 +1,7 @@
-"""
-robot_impl/legacy.py — LegacyMixin
-
-Quarantined legacy code: PurePursuitPlannerWithAvoidance-based navigation.
-This is kept functional for the obstacle_avoidance.py example but is not
-part of the general API and will be removed in a future version.
-"""
+"""Internal lane-switch navigation used by programs/legacy/lane_navigation.py."""
 from __future__ import annotations
 
 import math
-
-import numpy as np
 
 
 class LegacyMixin:
@@ -85,40 +77,3 @@ class LegacyMixin:
             return "IDLE"
 
         return "MOVING"
-
-    def _draw_lidar_obstacles(self):
-        try:
-            import matplotlib.pyplot as plt
-        except ImportError:
-            self._node.get_logger().error("matplotlib not installed; cannot draw lidar obstacles")
-            return
-
-        with self._lock:
-            obstacles_mm = self._obstacles_mm.copy()
-            pose = self._pose
-        plt.ion()
-        self.fig, self.ax = plt.subplots()
-        self.ax.clear()
-        if obstacles_mm.size != 0:
-            lidar_offset_mm = 100.0
-            obstacles = (
-                np.array([[np.cos(np.pi), -np.sin(np.pi)],
-                          [np.sin(np.pi),  np.cos(np.pi)]]) @ obstacles_mm.T
-            ).T + np.array([[lidar_offset_mm, 0]])
-            obstacles = obstacles[obstacles[:, 0] > 0, :]
-            obstacles = (
-                np.array([[np.cos(pose[2]), -np.sin(pose[2])],
-                          [np.sin(pose[2]),  np.cos(pose[2])]]) @ obstacles.T
-            ).T + np.array([[pose[0], pose[1]]])
-            self.ax.scatter(obstacles[:, 0] / 1000.0, obstacles[:, 1] / 1000.0, s=5)
-        self.ax.set_xlim(-2.5, 2.5)
-        self.ax.set_ylim(-2.5, 2.5)
-        self.ax.set_xlabel("X (m)")
-        self.ax.set_ylabel("Y (m)")
-        self.ax.set_title("LiDAR Scan")
-        self.ax.set_aspect("equal")
-        plt.grid()
-        plt.draw()
-        plt.pause(0.001)
-        plt.savefig("/data/plot.png")
-        plt.close()

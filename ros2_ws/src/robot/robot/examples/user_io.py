@@ -7,10 +7,7 @@ A NeoPixel rainbow animates throughout to show background state updates.
 
 HOW TO RUN
 ----------
-Copy this file over main.py, then restart the robot node:
-
-    cp examples/user_io.py main.py
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 THE THREE PHASES
 ----------------

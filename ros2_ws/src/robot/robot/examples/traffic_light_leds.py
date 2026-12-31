@@ -10,10 +10,7 @@ Start the vision node in another terminal:
 
     ros2 run vision vision_node
 
-Then copy this file over main.py and restart the robot node:
-
-    cp examples/traffic_light_leds.py main.py
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 WHAT THE ROBOT DOES
 -------------------

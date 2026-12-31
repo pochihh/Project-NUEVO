@@ -6,10 +6,7 @@ task: pick a disk from a fixed station and move it to a drop station.
 
 HOW TO RUN
 ----------
-Copy this file over main.py, then restart the robot node:
-
-    cp examples/manipulation.py main.py
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 ASSUMED HARDWARE
 ----------------

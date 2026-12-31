@@ -1,15 +1,12 @@
 """
 apf_obstacle_avoidance.py — APF path following with lidar
 =========================================================
-Artificial potential fields (APF) path following using the current `main.py`
+Artificial potential fields (APF) path following using the earlier mission
 style FSM loop.
 
 HOW TO RUN
 ----------
-Copy this file over main.py, then restart the robot node:
-
-    cp examples/apf_obstacle_avoidance.py main.py
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 Lidar must already be publishing `/scan`. One standard bring-up is:
 

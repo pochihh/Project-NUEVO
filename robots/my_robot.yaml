@@ -1,0 +1,27 @@
+name: NUEVO
+chassis:
+  length_mm: 288
+  width_mm: 288
+
+drive:
+  type: differential
+  wheel_diameter_mm: 74
+  wheel_spacing_mm: 333
+  left:  {motor: 1, inverted: false}
+  right: {motor: 2, inverted: true}
+
+sensors:
+  lidar:
+    enabled: true
+    x_mm: 0
+    y_mm: 0
+    yaw_deg: 0
+    min_range_mm: 150
+    max_range_mm: 6000
+  imu:
+    enabled: false
+  gps:
+    enabled: false
+    tag_id: 11
+    x_mm: 0
+    y_mm: 0

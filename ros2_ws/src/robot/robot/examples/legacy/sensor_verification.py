@@ -13,17 +13,11 @@ can simultaneously verify:
 
 HOW TO USE
 ----------
-1. Copy to main.py:
-       cp examples/sensor_verification.py main.py
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
-2. Tune the constants below (robot hardware + lidar installation).
+1. Open the UI → RPi Sensors → World Map.
 
-3. Restart the robot node:
-       ros2 run robot robot
-
-4. Open the UI → RPi Sensors → World Map.
-
-5. Press BTN_1 to start the path.  Watch:
+2. Press BTN_1 to start the path.  Watch:
      - Console: GPS/lidar diagnostics print every second.
      - World Map canvas: fused trail (blue) and odometry trail (green) diverge;
        GPS cross (yellow) appears when the tag is visible; lidar cloud updates.

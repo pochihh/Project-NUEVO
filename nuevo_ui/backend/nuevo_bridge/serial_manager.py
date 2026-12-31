@@ -596,7 +596,7 @@ class _Stepper:
             self.speed = new_speed
 
         move = self.speed * dt * direction
-        self.position = int(self.position + move)
+        self.position += move
 
         if (direction > 0 and self.position >= self.target) or \
            (direction < 0 and self.position <= self.target):
@@ -613,7 +613,7 @@ class _ArduinoSim:
 
     FIRMWARE_VERSION = (0, 9, 8)
 
-    def __init__(self):
+    def __init__(self, drive=None):
         self.state      = _SYS_INIT
         self.uptime_us  = 0
         self.last_rx_ms = 9999
@@ -623,13 +623,13 @@ class _ArduinoSim:
         self.loop_max_us = 680
         self.free_sram   = 3800
 
-        self.wheel_diameter_mm = _WHEEL_DIAMETER_MM
-        self.wheel_base_mm     = _WHEEL_BASE_MM
+        self.wheel_diameter_mm = drive.wheel_diameter_mm if drive else _WHEEL_DIAMETER_MM
+        self.wheel_base_mm     = drive.wheel_spacing_mm if drive else _WHEEL_BASE_MM
         self.initial_theta_deg = _INITIAL_THETA_DEG
-        self.odom_left_motor_id = _ODOM_LEFT_MOTOR
-        self.odom_right_motor_id = _ODOM_RIGHT_MOTOR
-        self.odom_left_motor_dir_inverted = _ODOM_LEFT_DIR_INVERTED
-        self.odom_right_motor_dir_inverted = _ODOM_RIGHT_DIR_INVERTED
+        self.odom_left_motor_id = drive.left.motor - 1 if drive else _ODOM_LEFT_MOTOR
+        self.odom_right_motor_id = drive.right.motor - 1 if drive else _ODOM_RIGHT_MOTOR
+        self.odom_left_motor_dir_inverted = drive.left.inverted if drive else _ODOM_LEFT_DIR_INVERTED
+        self.odom_right_motor_dir_inverted = drive.right.inverted if drive else _ODOM_RIGHT_DIR_INVERTED
         self.motor_dir_mask    = 0
         self.neopixel_count    = 1
         self.heartbeat_timeout_ms = 500
@@ -777,12 +777,12 @@ class MockSerialManager:
     _TICK_RUNTIME_FAST       = 2    # 50 Hz (DC, step, IO input, IMU, kin, ultra)
     _TICK_RUNTIME_SLOW       = 10   # 10 Hz (servo, IO output)
 
-    def __init__(self, message_router, ws_manager):
+    def __init__(self, message_router, ws_manager, *, drive=None):
         self.message_router = message_router
         self.ws_manager     = ws_manager
 
         self._decoded_message_sink = None
-        self.arduino = _ArduinoSim()
+        self.arduino = _ArduinoSim(drive)
 
         self.stats = {
             "connected": True,
@@ -984,7 +984,7 @@ class MockSerialManager:
         elif tlv_type == SERVO_SET:
             ch = payload.channel
             if 0 <= ch < 16:
-                a.servo_pulses[ch] = payload.pulseUs
+                a.servo_pulses[ch] = payload.pulseUs[0]
 
         elif tlv_type == IO_SET_LED:
             lid = payload.ledId

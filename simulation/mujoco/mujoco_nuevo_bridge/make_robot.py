@@ -2,7 +2,7 @@ import math
 from pathlib import Path
 
 import mujoco
-import robot.hardware_map as hm
+from robot.profile import Profile, load_profile
 
 output_xml = "robot.xml"
 MODELS_DIR = Path(__file__).resolve().parent / "models"
@@ -10,24 +10,14 @@ OUTPUT_XML = MODELS_DIR / output_xml
 
 MM_TO_M = 1e-3
 
-BODY_HALF_LENGTH = 0.288 / 2.0
-BODY_HALF_WIDTH = 0.288 / 2.0
 BODY_HALF_HEIGHT = 0.0254
 BODY_RGBA = [0.5, 0.5, 0.5, 1.0]
 
-WHEEL_DIAMETER = hm.WHEEL_DIAMETER * MM_TO_M
-WHEEL_RADIUS = 0.5 * WHEEL_DIAMETER
-WHEEL_HALF_BASE = (hm.WHEEL_BASE / 2.0) * MM_TO_M
 WHEEL_HALF_WIDTH = 0.0254 / 2.0
 WHEEL_RGBA = [0.15, 0.15, 0.15, 1.0]
 # Rotate cylinder local +Z axis by +pi/2 around X so wheel axle aligns with Y.
 WHEEL_QUAT = [math.sqrt(0.5), math.sqrt(0.5), 0.0, 0.0]
 
-LIDAR_BODY_POS = [
-    hm.LIDAR_MOUNT_X_MM * MM_TO_M,
-    hm.LIDAR_MOUNT_Y_MM * MM_TO_M,
-    WHEEL_DIAMETER + BODY_HALF_HEIGHT,
-]
 LIDAR_HALF_LENGTH = 0.0556 / 2.0
 LIDAR_BASE_HEIGHT = 0.021
 LIDAR_HALF_BASE_HEIGHT = LIDAR_BASE_HEIGHT / 2.0
@@ -38,7 +28,13 @@ LIDAR_RGBA = [0.1, 0.1, 0.1, 1.0]
 LIDAR_SITE_RGBA = [1.0, 0.0, 0.0, 0.2]
 
 
-def main() -> None:
+def robot_spec(profile: Profile) -> mujoco.MjSpec:
+    body_half_length = profile.chassis.length_mm * MM_TO_M / 2
+    body_half_width = profile.chassis.width_mm * MM_TO_M / 2
+    wheel_diameter = profile.drive.wheel_diameter_mm * MM_TO_M
+    wheel_radius = wheel_diameter / 2
+    wheel_half_base = profile.drive.wheel_spacing_mm * MM_TO_M / 2
+    lidar = profile.sensors.lidar
     spec = mujoco.MjSpec()
     spec.modelname = OUTPUT_XML.stem
     spec.compiler.degree = False
@@ -56,14 +52,14 @@ def main() -> None:
     # Robot base body at wheel axle height so wheels rest on z = 0
     base_link = spec.worldbody.add_body(
         name="base_link",
-        pos=[0.0, 0.0, WHEEL_RADIUS],
+        pos=[0.0, 0.0, wheel_radius],
     )
     base_link.add_joint(name="base_free", type=mujoco.mjtJoint.mjJNT_FREE)
     base_link.add_geom(
         name="chassis",
         type=mujoco.mjtGeom.mjGEOM_BOX,
-        pos=[BODY_HALF_LENGTH, 0.0, WHEEL_DIAMETER],
-        size=[BODY_HALF_LENGTH, BODY_HALF_WIDTH, BODY_HALF_HEIGHT],
+        pos=[body_half_length, 0.0, wheel_diameter],
+        size=[body_half_length, body_half_width, BODY_HALF_HEIGHT],
         rgba=BODY_RGBA,
     )
 
@@ -71,17 +67,17 @@ def main() -> None:
     base_link.add_geom(
         name="left_wheel_geom",
         type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-        pos=[0.0, WHEEL_HALF_BASE, 0.0],
+        pos=[0.0, wheel_half_base, 0.0],
         quat=WHEEL_QUAT,
-        size=[WHEEL_RADIUS, WHEEL_HALF_WIDTH, 0.0],
+        size=[wheel_radius, WHEEL_HALF_WIDTH, 0.0],
         rgba=WHEEL_RGBA,
     )
     base_link.add_geom(
         name="right_wheel_geom",
         type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-        pos=[0.0, -WHEEL_HALF_BASE, 0.0],
+        pos=[0.0, -wheel_half_base, 0.0],
         quat=WHEEL_QUAT,
-        size=[WHEEL_RADIUS, WHEEL_HALF_WIDTH, 0.0],
+        size=[wheel_radius, WHEEL_HALF_WIDTH, 0.0],
         rgba=WHEEL_RGBA,
     )
 
@@ -89,15 +85,15 @@ def main() -> None:
     base_link.add_geom(
         name="left_omni_geom",
         type=mujoco.mjtGeom.mjGEOM_SPHERE,
-        pos=[2.0 * BODY_HALF_LENGTH, WHEEL_HALF_BASE, 0.0],
-        size=[WHEEL_RADIUS, 0.0, 0.0],
+        pos=[2.0 * body_half_length, wheel_half_base, 0.0],
+        size=[wheel_radius, 0.0, 0.0],
         rgba=WHEEL_RGBA,
     )
     base_link.add_geom(
         name="right_omni_geom",
         type=mujoco.mjtGeom.mjGEOM_SPHERE,
-        pos=[2.0 * BODY_HALF_LENGTH, -WHEEL_HALF_BASE, 0.0],
-        size=[WHEEL_RADIUS, 0.0, 0.0],
+        pos=[2.0 * body_half_length, -wheel_half_base, 0.0],
+        size=[wheel_radius, 0.0, 0.0],
         rgba=WHEEL_RGBA,
     )
 
@@ -116,10 +112,13 @@ def main() -> None:
         objname="imu_site",
     )
 
-    # LiDAR body, housing geoms, scan sites, and rangefinder sensors
+    if not lidar.enabled:
+        return spec
+    yaw = math.radians(lidar.yaw_deg) / 2
     lidar_body = base_link.add_body(
         name="lidar_body",
-        pos=LIDAR_BODY_POS,
+        pos=[lidar.x_mm * MM_TO_M, lidar.y_mm * MM_TO_M, wheel_diameter + BODY_HALF_HEIGHT],
+        quat=[math.cos(yaw), 0.0, 0.0, math.sin(yaw)],
     )
     lidar_body.add_geom(
         name="lidar_housing_top",
@@ -159,6 +158,11 @@ def main() -> None:
         # MjSpec leaves rangefinder intprm[0] (data bitmask) at 0; 1 = scalar distance.
         rf.intprm[0] = 1
 
+    return spec
+
+
+def main() -> None:
+    spec = robot_spec(load_profile())
     spec.compile()
     OUTPUT_XML.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_XML.write_text(spec.to_xml(), encoding="utf-8")

@@ -5,10 +5,7 @@ Demonstrates move_to() and turn_by() by driving the robot in a 1-meter square.
 
 HOW TO APPLY THIS EXAMPLE
 --------------------------
-Copy the SquareFSM class and the run() function into your main.py, replacing
-the existing MyFSM class and run() function. Then run as normal:
-
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 PREREQUISITES
 -------------

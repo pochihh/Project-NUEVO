@@ -23,6 +23,8 @@ services:
       - video
 
     volumes:
+      - ../../robots:/workspace/robots:ro
+      - ../../programs:/workspace/programs:ro
       # Host device namespace — optional hardware must not block container startup.
       - /dev:/dev
       # udev state lets stable symlinks such as /dev/rplidar resolve in-container.
@@ -35,6 +37,8 @@ services:
       - ros2_install:/ros2_ws/install
       - ../runtime_output:/runtime_output
     environment:
+      NUEVO_ROOT: /workspace
+      NUEVO_ROBOT_CONFIG: ${NUEVO_ROBOT_CONFIG:-my_robot.yaml}
       NUEVO_SERIAL_PORT: /dev/ttyAMA0
       NUEVO_SERIAL_BAUD: "200000"
       PI_CAMERA_DEVICE: /dev/video10

@@ -164,12 +164,13 @@ class BridgeNode(Node):
         self.create_timer(1.0 / 1.5, self._publish_ros_nodes)
 
     def publish_decoded(self, msg_dict: dict) -> None:
+        # The state service waits on the same executor that drains the ROS queue.
+        if msg_dict["topic"] == "sys_state":
+            self._firmware_state_transitions.observe_system_state(msg_dict["data"])
         self._decoded_queue.put(msg_dict)
 
     def _publish_decoded_now(self, msg_dict: dict) -> None:
         topic = msg_dict["topic"]
-        if topic == "sys_state":
-            self._firmware_state_transitions.observe_system_state(msg_dict["data"])
         if topic == "sensor_kinematics":
             d = msg_dict["data"]
             self._ws_broadcast({

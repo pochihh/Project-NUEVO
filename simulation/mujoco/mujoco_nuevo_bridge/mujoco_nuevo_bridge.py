@@ -15,7 +15,7 @@ from rclpy.node import Node
 from rosgraph_msgs.msg import Clock
 from tf2_ros import TransformBroadcaster
 
-from bridge.firmware_state_service import STATE_ERROR, STATE_RUNNING
+from bridge.firmware_state_service import STATE_ERROR, STATE_IDLE, STATE_RUNNING
 from bridge.ros_conversions import (
     to_dc_state_all,
     to_io_input_state,
@@ -29,6 +29,7 @@ from bridge_interfaces.msg import (
     DCStateAll,
     IOInputState,
     SensorKinematics,
+    SysCommand,
     SysOdomParamReq,
     SysOdomParamRsp,
     SysOdomParamSet,
@@ -36,7 +37,9 @@ from bridge_interfaces.msg import (
     SystemState,
 )
 from bridge_interfaces.srv import SetFirmwareState
-from mujoco_nuevo_bridge.mock_arduino import MockArduino
+from mujoco_nuevo_bridge.mock_arduino import MockArduino, OdomParams
+from mujoco_nuevo_bridge.make_robot import robot_spec
+from robot.profile import load_profile
 from robot.hardware_map import (
     DC_STATE_HZ,
     IO_INPUT_HZ,
@@ -49,10 +52,6 @@ _ZERO_VEC3 = np.zeros(3, dtype=np.float64)
 _IDENTITY_MAT9 = np.eye(3, dtype=np.float64).flatten()
 _LIDAR_RAY_RGBA = np.array([1.0, 0.2, 0.2, 0.6], dtype=np.float32)
 _LIDAR_SCAN_HZ = 10.0
-# RPLidar C1 hardware defaults (matching rplidar_ros/src/rplidar_c1_node.cpp).
-# Higher-level range/FOV filtering is applied downstream by Robot._on_lidar().
-_LIDAR_RANGE_MIN_M = 0.05
-_LIDAR_RANGE_MAX_M = 12.0
 
 
 def _quat_to_yaw(qw: float, qx: float, qy: float, qz: float) -> float:
@@ -61,11 +60,10 @@ def _quat_to_yaw(qw: float, qx: float, qy: float, qz: float) -> float:
     return float(math.atan2(siny_cosp, cosy_cosp))
 
 
-def _load_model(robot_path: str, env_path: str | None) -> mujoco.MjModel:
+def _load_model(robot_spec: mujoco.MjSpec, env_path: str | None) -> mujoco.MjModel:
     if not env_path:
-        return mujoco.MjModel.from_xml_path(robot_path)
+        return robot_spec.compile()
 
-    robot_spec = mujoco.MjSpec.from_file(robot_path)
     env_spec = mujoco.MjSpec.from_file(env_path)
 
     # Let the environment override the robot's floor geom and lighting.
@@ -87,7 +85,8 @@ class MujocoNuevoBridge(Node):
     def __init__(self):
         super().__init__("mujoco_nuevo_bridge")
 
-        self.declare_parameter("robot", "robot.xml")
+        profile = load_profile(self.declare_parameter("robot_config", "").value)
+        self.declare_parameter("robot", "")
         self.declare_parameter("env", "env_empty.xml")
         self.declare_parameter("cmd_timeout", 0.4)  # TODO: (MED) match with Arduino
         self.declare_parameter("button_hold_s", 0.2)
@@ -96,14 +95,15 @@ class MujocoNuevoBridge(Node):
             get_package_share_directory("mujoco_nuevo_bridge"),
             "models",
         )
-        robot_path = os.path.join(models_dir, self.get_parameter("robot").value)
+        custom = self.get_parameter("robot").value
+        spec = mujoco.MjSpec.from_file(os.path.join(models_dir, custom)) if custom else robot_spec(profile)
         env_name = str(self.get_parameter("env").value).strip()
         env_path = os.path.join(models_dir, env_name) if env_name else None
         self.cmd_timeout = float(self.get_parameter("cmd_timeout").value)
         self.button_hold_s = float(self.get_parameter("button_hold_s").value)
 
         # Load MuJoCo model and data
-        self.model = _load_model(robot_path, env_path)
+        self.model = _load_model(spec, env_path)
         self.data = mujoco.MjData(self.model)
         self.dt = self.model.opt.timestep
 
@@ -119,8 +119,8 @@ class MujocoNuevoBridge(Node):
         self.base_body_qpos_adr = self.model.jnt_qposadr[self.base_free_id]
 
         # Rangefinder sensors (unclipped in XML; bounded to RPLidar C1 hardware range)
-        self.lidar_min_range = _LIDAR_RANGE_MIN_M
-        self.lidar_max_range = _LIDAR_RANGE_MAX_M
+        self.lidar_min_range = profile.sensors.lidar.min_range_mm / 1000
+        self.lidar_max_range = profile.sensors.lidar.max_range_mm / 1000
         self._lidar_rays = [
             (int(self.model.sensor_objid[i]), int(self.model.sensor_adr[i]))
             for i in range(self.model.nsensor)
@@ -129,7 +129,15 @@ class MujocoNuevoBridge(Node):
         ]
 
         # Mock Arduino firmware state (decoupled from ROS 2 and MuJoCo)
-        self.arduino = MockArduino()
+        drive = profile.drive
+        self.arduino = MockArduino(odom_params=OdomParams(
+            wheel_diameter_mm=drive.wheel_diameter_mm,
+            wheel_base_mm=drive.wheel_spacing_mm,
+            left_motor_number=drive.left.motor,
+            right_motor_number=drive.right.motor,
+            left_motor_dir_inverted=drive.left.inverted,
+            right_motor_dir_inverted=drive.right.inverted,
+        ))
         self._pending_buttons: queue.SimpleQueue[int] = queue.SimpleQueue()
 
         # Optional direct /cmd_vel override (for manual teleop / debug)
@@ -201,10 +209,12 @@ class MujocoNuevoBridge(Node):
         self.io_input_pub = self.create_publisher(IOInputState, "/io_input_state", 10)
 
         # LiDAR publisher
-        self.scan_pub = self.create_publisher(LaserScan, '/scan', 10)
+        self.scan_pub = self.create_publisher(LaserScan, '/scan', 10) if profile.sensors.lidar.enabled else None
 
         # Firmware state service
         self.create_service(SetFirmwareState, "/set_firmware_state", self.set_firmware_state_cb)
+
+        self.create_subscription(SysCommand, "/sys_cmd", self.stop_cb, 10)
 
         # Odometry command subscriptions
         self.create_subscription(SysOdomParamReq, "/sys_odom_param_req", self.odom_param_req_cb, 10)
@@ -246,7 +256,7 @@ class MujocoNuevoBridge(Node):
         self.odom_param_rsp_pub.publish(msg)
 
     def _publish_scan(self, stamp: Time) -> None:
-        if not self._lidar_ray_bins:
+        if self.scan_pub is None or not self._lidar_ray_bins:
             return
 
         ranges = [math.inf] * self._scan_num_bins
@@ -312,10 +322,17 @@ class MujocoNuevoBridge(Node):
         rsp.message = message
         return rsp
 
+    def stop_cb(self, msg: SysCommand) -> None:
+        if msg.command == 2 and self.arduino.state == STATE_RUNNING:
+            self.arduino.transition(STATE_IDLE)
+            self._publish_sys_state(self._sim_stamp())
+
     def odom_param_req_cb(self, _msg: SysOdomParamReq) -> None:
         self._publish_odom_param_rsp()
 
     def odom_param_set_cb(self, msg: SysOdomParamSet) -> None:
+        if self.arduino.state != STATE_IDLE:
+            return
         self.arduino.odom_params.update(
             wheel_diameter_mm=msg.wheel_diameter_mm,
             wheel_base_mm=msg.wheel_base_mm,

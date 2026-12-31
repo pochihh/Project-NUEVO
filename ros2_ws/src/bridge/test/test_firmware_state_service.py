@@ -1,3 +1,6 @@
+import importlib.util
+from queue import SimpleQueue
+from types import SimpleNamespace
 import threading
 import time
 import unittest
@@ -17,6 +20,21 @@ from bridge.firmware_state_service import (
 
 
 class FirmwareStateTransitionCoordinatorTests(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("rclpy"), "requires ROS 2")
+    def test_feedback_completes_while_ros_executor_is_waiting(self):
+        from bridge.bridge_node import BridgeNode
+
+        coordinator = FirmwareStateTransitionCoordinator()
+        node = SimpleNamespace(_firmware_state_transitions=coordinator, _decoded_queue=SimpleQueue())
+        coordinator.observe_system_state({"state": STATE_IDLE})
+
+        def send_command(command):
+            BridgeNode.publish_decoded(node, {"topic": "sys_state", "data": {"state": STATE_RUNNING}})
+            return True
+
+        self.assertTrue(coordinator.request_transition(STATE_RUNNING, 0.1, send_command).success)
+        self.assertEqual(node._decoded_queue.qsize(), 1)
+
     def test_successful_running_transition_sends_start_and_waits_for_streamed_state(self):
         coordinator = FirmwareStateTransitionCoordinator(default_timeout_sec=0.2)
         coordinator.observe_system_state({"state": STATE_IDLE, "warningFlags": 0, "errorFlags": 0})

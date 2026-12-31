@@ -5,9 +5,7 @@ Exercises the discrete LED modes without moving the robot.
 
 HOW TO APPLY THIS EXAMPLE
 -------------------------
-Copy LedDutyCycleFSM and run() into your main.py. Then run:
-
-    ros2 run robot robot
+Legacy low-level API. See programs/examples/ for runnable student programs.
 
 CONTROLS
 --------

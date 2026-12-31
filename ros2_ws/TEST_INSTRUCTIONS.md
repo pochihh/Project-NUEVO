@@ -15,7 +15,7 @@ With Docker running, this command builds the laptop image if needed, runs the te
 docker compose run --rm --no-deps --build --entrypoint python3 ros2_runtime -m unittest discover -b -s src/robot/test
 ```
 
-Expect the report to end with `OK`. These tests cover navigation, sensor fusion, obstacle tracking and motor commands using simulated inputs. They cannot confirm that a physical robot will move or stop correctly.
+Expect the report to end with `OK`. These tests cover profile validation, passive observation, motion startup, navigation, sensor fusion, obstacle tracking and motor commands using simulated inputs. They cannot confirm that a physical robot will move or stop correctly.
 
 ## 1 — Check startup and telemetry
 
@@ -63,6 +63,17 @@ float32 robot_theta
 ```
 
 ---
+
+## Try student programs in the laptop simulator
+
+In the container shell, run the [starter and examples](../programs/README.md). Check that the starter preserves IDLE and prints changing uptime. In the laptop simulator only, run
+
+```sh
+ros2 run robot robot --ros-args -p program:=examples/08_odometry.py
+ros2 topic echo /sys_state bridge_interfaces/msg/SystemState --once
+```
+
+Expect a start pose near (0, 0, 90°), a final y near 200 mm, then state 1 (IDLE). A failure to start should leave the drive stopped. Use the [robot guide](../robots/README.md) to repeat with a different motor pair.
 
 ## 3 — Run just the planner tests
 

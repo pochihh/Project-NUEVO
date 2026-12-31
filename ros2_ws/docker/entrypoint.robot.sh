@@ -13,4 +13,7 @@ fi
 colcon build --symlink-install "${options[@]}" --packages-select "${packages[@]}" \
     --cmake-args -DBUILD_TESTING=OFF
 source /ros2_ws/install/setup.bash
+if [[ -n "${NUEVO_ROBOT_CONFIG:-}" ]]; then
+    python3 -m robot.profile
+fi
 exec "$@"

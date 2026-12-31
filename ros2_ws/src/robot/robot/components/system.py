@@ -124,15 +124,10 @@ class System(Component):
             self._sys_diag = msg
 
     def _get_state(self) -> int:
-        """Return cached firmware state. Compare to FirmwareState enum."""
         with self._lock:
             return self._status.state if self._status is not None else FirmwareState.INIT
 
     def _set_state(self, state: FirmwareState, timeout: float = 5.0) -> bool:
-        """
-        Request a firmware state transition via /set_firmware_state.
-        Blocks until the transition completes or timeout expires.
-        """
         if not self._ros.set_state_client.wait_for_service(timeout_sec=timeout):
             self._ros.node.get_logger().error("set_firmware_state service not available")
             return False

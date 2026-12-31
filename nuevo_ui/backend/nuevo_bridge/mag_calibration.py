@@ -1,11 +1,4 @@
-"""
-Bridge-side magnetometer calibration.
-
-The firmware only enters/leaves calibration sampling mode and streams raw
-magnetometer samples. The bridge collects those samples, fits a hard-iron
-offset plus soft-iron 3x3 matrix, and sends the final calibration back in one
-apply command.
-"""
+"""Fit hard-iron offsets and a soft-iron correction matrix from controller samples."""
 from __future__ import annotations
 
 from dataclasses import dataclass

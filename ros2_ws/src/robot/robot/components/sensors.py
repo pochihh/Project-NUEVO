@@ -37,8 +37,7 @@ class IMU(Component):
         with self._lock:
             self._imu = msg
             if msg.mag_calibrated:
-                # Use Madgwick AHRS quaternion (9-axis: accel + gyro + mag).
-                # Convention: NWU, yaw via ZYX Euler extraction.
+                # The AHRS uses north-west-up coordinates and ZYX Euler angles.
                 qw = float(msg.quat_w)
                 qx = float(msg.quat_x)
                 qy = float(msg.quat_y)
@@ -49,8 +48,7 @@ class IMU(Component):
                 )
                 self._ahrs_heading = yaw
             else:
-                # Calibration lost — clear heading so _on_kinematics falls back
-                # to pure odometry rather than fusing against a stale reference.
+                # Discard the last heading when calibration is lost.
                 self._ahrs_heading = None
 
     def get_imu(self) -> SensorImu:
@@ -59,14 +57,6 @@ class IMU(Component):
             return self._imu
 
     def _get_fused_orientation(self) -> float:
-        """
-        Return complementary-filter orientation estimate in degrees.
-
-        Blends the absolute AHRS heading with wheel odometry. The filter weight
-        controls how quickly the AHRS heading pulls the estimate; it only
-        activates once the firmware reports mag_calibrated = True.
-        Before calibration, returns odometry theta.
-        """
         with self._lock:
             return math.degrees(self._robot.odometry._fused_theta)
 
@@ -115,8 +105,8 @@ class Lidar(Component):
 
     def __init__(self, robot):
         super().__init__(robot)
-        self._lidar_world_pub = None  # set by start_lidar_world_publisher
-        self._lidar_world_timer = None  # ROS timer, fires on spin thread
+        self._lidar_world_pub = None
+        self._lidar_world_timer = None
         self._obstacle_tracker = ObstacleTracker(
             cluster_neighbor_mm=self.OBSTACLE_TRACK_CLUSTER_NEIGHBOR_MM,
             cluster_min_points=self.OBSTACLE_TRACK_CLUSTER_MIN_POINTS,
@@ -141,7 +131,6 @@ class Lidar(Component):
         return self._get_obstacles()
 
     def _set_obstacles(self, obstacles: list[tuple[float, float]]) -> None:
-        """Cache APF obstacles in the robot frame using the current user length unit."""
         converted = np.float64(
             [
                 (
@@ -155,7 +144,6 @@ class Lidar(Component):
             self._obstacles_mm = converted
 
     def _get_obstacles(self) -> list[tuple[float, float]]:
-        """Return the current APF obstacles in the current user length unit."""
         scale = self._robot._unit.value
         return [(x_mm / scale, y_mm / scale) for x_mm, y_mm in self._get_obstacles_mm()]
 
@@ -163,14 +151,12 @@ class Lidar(Component):
         self,
         provider: Callable[[], list[tuple[float, float]]] | None,
     ) -> None:
-        """Register a live APF obstacle callback that returns robot-frame positions in mm."""
         if provider is not None and not callable(provider):
             raise TypeError("provider must be callable or None")
         with self._lock:
             self._obstacle_provider = provider
 
     def _get_obstacles_mm(self) -> list[tuple[float, float]]:
-        """Return cached and provider-supplied APF obstacles in robot-frame millimeters."""
         with self._lock:
             cached = list(self._obstacles_mm)
             provider = self._obstacle_provider
@@ -252,7 +238,6 @@ class Lidar(Component):
         obstacles_mm,
         pose_mm: tuple[float, float, float],
     ) -> np.ndarray:
-        """Project robot-frame obstacle points into world coordinates."""
         obstacles = np.asarray(obstacles_mm, dtype=float)
         if obstacles.ndim != 2 or obstacles.shape[0] == 0:
             return np.empty((0, 2), dtype=float)
@@ -265,7 +250,6 @@ class Lidar(Component):
         return np.column_stack((wx, wy))
 
     def _update_obstacle_tracks(self, robot_obstacles_mm: np.ndarray) -> None:
-        """Update tracked obstacle disks from the latest robot-frame lidar cloud."""
         robot_points = np.asarray(robot_obstacles_mm, dtype=float)
         if robot_points.ndim != 2 or robot_points.shape[0] == 0:
             world_points = np.empty((0, 2), dtype=float)
@@ -307,19 +291,7 @@ class Lidar(Component):
         topic: str = "/lidar_world_points",
         hz: float = 10.0,
     ) -> None:
-        """
-        Start publishing lidar obstacle points in the world frame on ``topic`` at ``hz`` Hz.
-
-        The publisher runs as a ROS timer on the spin thread, so it fires continuously
-        and independently of whatever the user's FSM loop is doing — including during
-        blocking navigation calls.
-
-        The transform each tick: robot-body-frame obstacles → rotate by fused heading →
-        translate by fused position.
-
-        Call stop_lidar_world_publisher() to cancel. Calling this again with different
-        arguments replaces the existing publisher/timer.
-        """
+        """Publish world-frame LiDAR points on a ROS timer. Repeated calls replace the timer."""
         hz = require_positive_float("hz", hz)
         self.stop_lidar_world_publisher()
         self._lidar_world_pub = self._ros.lidar_world_publisher(topic)
@@ -336,7 +308,6 @@ class Lidar(Component):
             self._lidar_world_pub = None
 
     def _publish_lidar_world(self) -> None:
-        """Timer callback — transforms body-frame obstacles to world frame and publishes."""
         with self._lock:
             obstacles = self._obstacles_mm.copy() if self._obstacles_mm is not None else None
             fx = self._robot.odometry._fused_x_mm

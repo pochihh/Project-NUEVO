@@ -291,9 +291,6 @@ def to_io_output_state(data: dict, stamp: Time) -> IOOutputState:
     return msg
 
 
-# ── ROS2 msg → dict conversions (used in sim mode to relay telemetry to UI) ───
-
-
 def from_system_state(msg: SystemState) -> dict:
     return {
         "state": int(msg.state),

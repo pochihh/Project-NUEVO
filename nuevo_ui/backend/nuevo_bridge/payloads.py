@@ -1,9 +1,4 @@
-"""
-TLV payload structures mirrored from firmware/arduino/src/messages/TLV_Payloads.h.
-
-These ctypes definitions are the bridge-side wire-format source for the Arduino
-TLV protocol. Keep them byte-exact with the firmware payload header.
-"""
+"""Wire layouts must match firmware/arduino/src/messages/TLV_Payloads.h."""
 
 from __future__ import annotations
 
@@ -15,11 +10,6 @@ TLV_MAX_STEPPERS = 4
 TLV_MAX_SERVO_CHANNELS = 16
 TLV_MAX_ULTRASONICS = 4
 TLV_MAX_USER_LEDS = 5
-
-
-# ============================================================================
-# SYSTEM
-# ============================================================================
 
 
 class PayloadHeartbeat(ctypes.Structure):
@@ -120,7 +110,6 @@ class PayloadSysPower(ctypes.Structure):
         ("batteryMv", ctypes.c_uint16),
         ("rail5vMv", ctypes.c_uint16),
         ("servoRailMv", ctypes.c_uint16),
-        # BATTERY_TYPE constant from firmware config.h.
         ("batteryType", ctypes.c_uint8),
         ("reserved", ctypes.c_uint8),
         ("timestamp", ctypes.c_uint32),
@@ -192,11 +181,6 @@ class PayloadSysOdomParamRsp(ctypes.Structure):
         ("rightMotorId", ctypes.c_uint8),
         ("rightMotorDirInverted", ctypes.c_uint8),
     ]
-
-
-# ============================================================================
-# DC MOTORS
-# ============================================================================
 
 
 class PayloadDCEnable(ctypes.Structure):
@@ -302,11 +286,6 @@ class PayloadDCPidRsp(ctypes.Structure):
 PayloadDCPidSet = PayloadDCPidRsp
 
 
-# ============================================================================
-# STEPPERS
-# ============================================================================
-
-
 class PayloadStepEnable(ctypes.Structure):
     _pack_ = 1
     _fields_ = [
@@ -379,11 +358,6 @@ class PayloadStepStateAll(ctypes.Structure):
     ]
 
 
-# ============================================================================
-# SERVOS
-# ============================================================================
-
-
 class PayloadServoEnable(ctypes.Structure):
     _pack_ = 1
     _fields_ = [
@@ -420,11 +394,6 @@ class PayloadServoStateAll(ctypes.Structure):
         ("pulseUs", ctypes.c_uint16 * TLV_MAX_SERVO_CHANNELS),
         ("timestamp", ctypes.c_uint32),
     ]
-
-
-# ============================================================================
-# SENSORS
-# ============================================================================
 
 
 class PayloadSensorIMU(ctypes.Structure):
@@ -516,11 +485,6 @@ class PayloadMagCalStatus(ctypes.Structure):
     ]
 
 
-# ============================================================================
-# USER IO
-# ============================================================================
-
-
 class PayloadSetLED(ctypes.Structure):
     _pack_ = 1
     _fields_ = [
@@ -560,11 +524,6 @@ class PayloadIOOutputState(ctypes.Structure):
         ("reserved", ctypes.c_uint8),
         ("timestamp", ctypes.c_uint32),
     ]
-
-
-# ============================================================================
-# SIZE VERIFICATION
-# ============================================================================
 
 
 def verify_payload_sizes() -> None:
@@ -624,13 +583,6 @@ def verify_payload_sizes() -> None:
     if errors:
         raise AssertionError("Payload size mismatches:\n  " + "\n  ".join(errors))
 
-
-# ============================================================================
-# TRANSITIONAL COMPATIBILITY ALIASES
-# ============================================================================
-#
-# These names let older bridge modules import successfully while the runtime
-# migration is completed. New code should use the v4 names above.
 
 PayloadSystemStatus = PayloadSysState
 PayloadSysConfig = PayloadSysConfigSet

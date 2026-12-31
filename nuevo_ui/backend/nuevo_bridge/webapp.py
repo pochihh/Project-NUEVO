@@ -1,6 +1,3 @@
-"""
-FastAPI app factory for the shared bridge runtime.
-"""
 from __future__ import annotations
 
 import os

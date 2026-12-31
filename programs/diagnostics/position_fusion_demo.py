@@ -10,13 +10,10 @@ import numpy as np
 from robot import Robot
 from robot.internal.constants import DEFAULT_FSM_HZ
 
-DRIVE_DISTANCE_MM = 1000.0  # mm — distance to drive once inside GPS range
-DRIVE_SPEED_MM_S = 100.0  # mm/s forward speed
-POSITION_FUSION_ALPHA = 1  # GPS weight for complementary filter (0–1); tune this
-GPS_SEARCH_EXTRA_MM = 2000.0  # mm — extra distance to drive past DRIVE_DISTANCE_MM
-#       searching for GPS if not yet acquired; set to 0
-#       to disable the extension and stop at DRIVE_DISTANCE_MM
-#       regardless of GPS status.
+DRIVE_DISTANCE_MM = 1000.0
+DRIVE_SPEED_MM_S = 100.0
+POSITION_FUSION_ALPHA = 1
+GPS_SEARCH_EXTRA_MM = 2000.0  # Set to zero to stop at the nominal distance if GPS is missing.
 
 _HOST_HOME = "/host_home"
 _PLOT_PATH = (
@@ -24,9 +21,6 @@ _PLOT_PATH = (
     if os.path.isdir(_HOST_HOME)
     else os.path.expanduser("~/position_fusion_test_result.png")
 )
-
-
-# Data collection
 
 
 class _Record:
@@ -57,26 +51,8 @@ class _Record:
         )
 
 
-# Straight-line drive
-
-
 def _drive_straight(robot: Robot, rec: _Record) -> None:
-    """Drive forward, recording every tick.
-
-    Stopping logic
-    --------------
-    * Normal case (GPS acquired before or during the drive): stop once odometry
-      reports that the robot has travelled DRIVE_DISTANCE_MM *since GPS was first
-      acquired*.  This guarantees at least DRIVE_DISTANCE_MM of fused-vs-odometry
-      comparison data in the plot.
-    * Robot starts outside GPS range: if GPS has not been acquired by the time
-      the robot has driven DRIVE_DISTANCE_MM from the start, keep driving up to
-      GPS_SEARCH_EXTRA_MM more millimetres while looking for GPS coverage.  As
-      soon as GPS is found the DRIVE_DISTANCE_MM countdown restarts from that
-      point.
-    * Safety cap: stop unconditionally at DRIVE_DISTANCE_MM + GPS_SEARCH_EXTRA_MM
-      from the start with a clear warning when GPS was never found.
-    """
+    """Measure travel from the first GPS fix, subject to total distance and time limits."""
     period = 1.0 / float(DEFAULT_FSM_HZ)
 
     robot.system.start()
@@ -90,17 +66,10 @@ def _drive_straight(robot: Robot, rec: _Record) -> None:
     odom_y = odom_y0
     gps_aligned = False
 
-    # Odometry position at the moment GPS was first acquired.
     gps_acq_odom_x = odom_x0
     gps_acq_odom_y = odom_y0
     warned_no_gps = False
     max_dist = DRIVE_DISTANCE_MM + GPS_SEARCH_EXTRA_MM
-    # X plot references — reset on the first recording tick after GPS aligns so
-    # the X panel shows drift *since GPS activation*, not the GPS-frame
-    # translation offset.  Y is already relative (robot drives in +Y from
-    # the start, so odom_y0 / fused_y0 captured at start are the correct
-    # references).  X stays near 0 throughout, so the GPS X-frame offset
-    # would otherwise dominate the lateral-drift panel.
     plot_odom_x0 = odom_x0
     plot_fused_x0 = fused_x0
     gps_x_ref_set = False
@@ -133,9 +102,7 @@ def _drive_straight(robot: Robot, rec: _Record) -> None:
 
         fused_x_mm, fused_y_mm, _ = robot.navigation.pose()
 
-        # On the first recording tick after GPS aligns, re-zero the X references
-        # so the lateral-drift panel shows drift relative to the GPS-activation
-        # point, not the GPS-frame X translation.
+        # Rebase lateral drift at the first fix to exclude the GPS frame offset.
         if gps_aligned and not gps_x_ref_set:
             plot_odom_x0 = odom_x
             plot_fused_x0 = fused_x_mm
@@ -147,9 +114,6 @@ def _drive_straight(robot: Robot, rec: _Record) -> None:
             )
 
         elapsed = time.monotonic() - t_start
-        # Record X relative to the GPS-activation reference (removes GPS-frame
-        # X translation); record Y relative to the test-start position (captures
-        # the full forward progress from rest).
         rec.append(
             elapsed,
             odom_x - plot_odom_x0,
@@ -161,16 +125,12 @@ def _drive_straight(robot: Robot, rec: _Record) -> None:
 
         dist_traveled = math.hypot(odom_x - odom_x0, odom_y - odom_y0)
 
-        # Distance driven since GPS was first acquired (reset when GPS is found
-        # mid-drive so that we always record DRIVE_DISTANCE_MM of comparison data).
         dist_since_gps = math.hypot(odom_x - gps_acq_odom_x, odom_y - gps_acq_odom_y)
 
         if gps_aligned and dist_since_gps >= DRIVE_DISTANCE_MM:
-            # Driven DRIVE_DISTANCE_MM inside GPS range — primary stop.
             break
 
         if dist_traveled >= max_dist:
-            # Safety cap: hit total distance limit before completing the run.
             if gps_aligned:
                 print(
                     f"[position_fusion_demo] WARNING — GPS coverage ended before "
@@ -185,7 +145,6 @@ def _drive_straight(robot: Robot, rec: _Record) -> None:
                 )
             break
 
-        # Warn once when the primary distance is passed without GPS.
         if (
             GPS_SEARCH_EXTRA_MM > 0
             and not gps_aligned
@@ -215,11 +174,7 @@ def _drive_straight(robot: Robot, rec: _Record) -> None:
     )
 
 
-# Plotting
-
-
 def _shade_gps_regions(ax, t: np.ndarray, gps_active: np.ndarray) -> None:
-    """Shade time periods when GPS was active green."""
     in_region = False
     t_start = 0.0
     for i, active in enumerate(gps_active):
@@ -274,7 +229,6 @@ def _plot_results(rec: _Record) -> None:
     ax_y.legend(handles=[*ax_y.get_legend_handles_labels()[0], gps_patch], fontsize=8)
     ax_y.grid(True, alpha=0.3)
 
-    # Ideal path is a straight line from the start marker to the end marker.
     x_range = max(np.abs(odom_x).max(), np.abs(fused_x).max(), 50.0)
     ax_traj.axvline(0.0, color="black", lw=1.0, linestyle=":", label="Ideal path (X=0)")
     ax_traj.plot(odom_x, odom_y, lw=1.2, color="steelblue", label="Odometry path")

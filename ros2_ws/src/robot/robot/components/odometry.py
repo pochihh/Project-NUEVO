@@ -147,7 +147,6 @@ class Odometry(Component):
         self._ros.fused_pose.publish(_fp)
 
     def _request_reset(self) -> None:
-        """Wait for a kinematics sample near the configured reset pose."""
         with self._lock:
             self._odom_reset_pending = True
             self._odom_reset_event.clear()
@@ -161,67 +160,39 @@ class Odometry(Component):
         self._ros.odom.publish(msg)
 
     def _request_parameters(self) -> None:
-        """Request the current firmware odometry parameter snapshot."""
         msg = SysOdomParamReq()
         msg.target = 0xFF
         self._ros.odom_param_req.publish(msg)
 
     def _get_odometry_pose(self) -> tuple[float, float, float]:
-        """
-        Return raw odometry as (x, y, theta_deg) in the current unit and degrees.
-
-        This is always the direct `/sensor_kinematics` pose in the local
-        odometry-reset frame, without GPS position fusion.
-        """
         x_mm, y_mm, theta_rad = self._get_odometry_pose_mm()
         s = self._robot._unit.value
         return x_mm / s, y_mm / s, math.degrees(theta_rad)
 
     def _has_fused_pose(self) -> bool:
-        """
-        Return True once GPS has been incorporated into the position filter.
-
-        The fused pose can remain available even while `robot.gps.active()` is
-        false, because the filter dead-reckons from the last fused anchor while
-        GPS is temporarily stale.
-        """
         with self._lock:
             return bool(self._fused_pose_available)
 
     def _get_pose(self) -> tuple[float, float, float]:
-        """
-        Return the current navigation pose as (x, y, theta_deg).
-
-        Before GPS has been incorporated, this is raw odometry. After the first
-        accepted GPS fix has been incorporated, this becomes the GPS/odometry
-        fused position. `theta_deg` is always the current navigation heading.
-        """
         x_mm, y_mm, theta_rad = self._get_pose_mm()
         s = self._robot._unit.value
         return x_mm / s, y_mm / s, math.degrees(theta_rad)
 
     def get_velocity(self) -> tuple[float, float, float]:
-        """Return (vx, vy, v_theta_deg_s) in user units/s and degrees/s."""
+        """Return X and Y velocity in mm/s and angular velocity in degrees/s."""
         with self._lock:
             vx, vy, vt = self._vel
         s = self._robot._unit.value
         return vx / s, vy / s, math.degrees(vt)
 
     def wait_for_pose_update(self, timeout: float = None) -> bool:
-        """Block until the next /sensor_kinematics message arrives (~25 Hz)."""
+        """Wait for the next kinematics message. Return False on timeout."""
         return self._pose_event.wait(timeout=timeout)
 
     def _wait_for_odometry_reset(self, timeout: float = 2.0) -> bool:
-        """Block until the firmware confirms the odometry reset (within 5 mm of the origin and 5° of the initial heading).
-
-        Returns True if the reset was confirmed within timeout, False on timeout.
-        """
         return self._odom_reset_event.wait(timeout=timeout)
 
     def _get_fused_pose(self) -> tuple[float, float, float] | None:
-        """
-        Return the fused navigation pose, or None if GPS has not been incorporated yet.
-        """
         if not self._has_fused_pose():
             return None
         with self._lock:
@@ -268,14 +239,13 @@ class Odometry(Component):
         self._ros.node.get_logger().info(f"Trajectory image saved to {path}")
 
     def _get_pose_mm(self) -> tuple[float, float, float]:
-        """Return the current navigation pose (raw odom or fused) without unit conversion."""
+        """Use raw odometry until the first GPS fix, then continue from the fused position."""
         with self._lock:
             if self._fused_pose_available:
                 return self._fused_x_mm, self._fused_y_mm, self._fused_theta
             return self._pose
 
     def _get_odometry_pose_mm(self) -> tuple[float, float, float]:
-        """Return raw odometry (x_mm, y_mm, theta_rad) without unit conversion."""
         with self._lock:
             return (
                 float(self._pose[0]),
@@ -284,11 +254,7 @@ class Odometry(Component):
             )
 
     def set_orientation_fusion_strategy(self, strategy: SensorFusion) -> None:
-        """
-        Replace the active heading-fusion strategy.
-        Any SensorFusion subclass is accepted.
-        The new strategy takes effect on the next kinematics update.
-        """
+        """Apply the new heading estimator on the next kinematics update."""
         if strategy.measurement_type != "orientation":
             raise ValueError(
                 f"Orientation fusion strategy must have measurement_type='orientation', "
@@ -298,13 +264,7 @@ class Odometry(Component):
             self._orientation_fusion = strategy
 
     def set_orientation_fusion_alpha(self, alpha: float) -> None:
-        """
-        Set the AHRS heading weight for the complementary filter (0.0–1.0).
-
-        Only valid when the active strategy is OrientationComplementaryFilter.
-        Raises TypeError if a different strategy is active.
-        Lower values trust odometry more; higher values correct drift faster.
-        """
+        """Set the complementary filter’s AHRS weight from 0 to 1."""
         with self._lock:
             if not isinstance(self._orientation_fusion, OrientationComplementaryFilter):
                 raise TypeError(
@@ -325,10 +285,6 @@ class Odometry(Component):
             self._pos_fusion = strategy
 
     def set_position_fusion_alpha(self, alpha: float) -> None:
-        """
-        Set the GPS weight for position fusion (0.0–1.0).
-        0.0 = trust odometry only; 1.0 = snap to GPS each tick.
-        Default is 0.10.
-        """
+        """Set the complementary filter’s GPS weight from 0 to 1."""
         with self._lock:
             self._pos_fusion.alpha = max(0.0, min(1.0, float(alpha)))

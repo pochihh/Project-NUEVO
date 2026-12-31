@@ -17,7 +17,6 @@ class PositionFusionRuntimeTests(RobotTestCase):
         spec = spec_from_file_location("position_fusion_demo", path)
         self.demo = module_from_spec(spec)
         spec.loader.exec_module(self.demo)
-        # Use the same course even if an instructor tunes the demo distances.
         settings = mock.patch.multiple(self.demo, DRIVE_DISTANCE_MM=1000, GPS_SEARCH_EXTRA_MM=2000)
         settings.start()
         self.addCleanup(settings.stop)

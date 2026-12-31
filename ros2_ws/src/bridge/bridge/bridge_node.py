@@ -77,13 +77,11 @@ class BridgeNode(Node):
         self._decoded_queue: SimpleQueue[dict] = SimpleQueue()
         qos = 10
 
-        # Capture asyncio event loop so we can broadcast from the ROS spin thread.
         try:
             self._loop = asyncio.get_event_loop()
         except RuntimeError:
             self._loop = None
 
-        # GPS staleness tracking for tag_detections → gps_status relay.
         self._last_tag_time: float = 0.0
         self._last_tag_data: dict = {"is_detected": False, "tag_id": 0, "x": 0.0, "y": 0.0}
 
@@ -148,7 +146,6 @@ class BridgeNode(Node):
             self._sim_fw_state_client = self.create_client(SetFirmwareState, "/set_firmware_state")
             self.create_timer(1.0, self._poll_sim)
 
-        # ── RPi sensor relay subscriptions ────────────────────────────────────
         best_effort = QoSProfile(
             reliability=ReliabilityPolicy.BEST_EFFORT,
             history=HistoryPolicy.KEEP_LAST,
@@ -160,7 +157,6 @@ class BridgeNode(Node):
         self.create_subscription(VirtualTarget, '/virtual_target', self._on_virtual_target, best_effort)
         self.create_subscription(TagDetectionArray, '/tag_detections',     self._on_tag_detections, 10)
 
-        # ROS node introspection at ~1.5 Hz
         self.create_timer(1.0 / 1.5, self._publish_ros_nodes)
 
     def publish_decoded(self, msg_dict: dict) -> None:
@@ -352,8 +348,6 @@ class BridgeNode(Node):
         response.message = result.message
         return response
 
-    # ── Thread-safe WebSocket broadcast ──────────────────────────────────────
-
     def _ws_broadcast(self, message: dict) -> None:
         """Broadcast a dict to all WebSocket clients from any thread."""
         if self._loop is None or not self._loop.is_running():
@@ -362,8 +356,6 @@ class BridgeNode(Node):
             self._runtime.ws_manager.broadcast(message),
             self._loop,
         )
-
-    # ── Sim mode: ROS telemetry → UI, and UI commands → ROS ───────────────────
 
     def _relay_to_ui(self, topic: str, data: dict) -> None:
         msg = self._runtime.message_router._wrap(topic, data)
@@ -403,7 +395,6 @@ class BridgeNode(Node):
         self._relay_to_ui("io_input_state", conv.from_io_input_state(msg))
 
     def send_sim_command(self, cmd: str, data: dict) -> tuple[bool, str | None]:
-        """Forward UI/WebSocket commands to MuJoCo's ROS topics/services."""
         try:
             if cmd == "sys_cmd":
                 command = int(data.get("command", 0))
@@ -466,8 +457,6 @@ class BridgeNode(Node):
 
         return False, f"Unsupported command in sim mode: {cmd}"
 
-    # ── RPi sensor relay callbacks ────────────────────────────────────────────
-
     def _on_fused_pose(self, msg: FusedPose) -> None:
         self._ws_broadcast({
             "topic": "fused_pose",
@@ -520,8 +509,6 @@ class BridgeNode(Node):
 
     def _on_tag_detections(self, msg: TagDetectionArray) -> None:
         now = time.time()
-        # Always broadcast all raw detections so the UI can show every tag.
-        # Empty array clears the map display.
         self._ws_broadcast({
             "topic": "tag_detections",
             "data": [
@@ -531,13 +518,13 @@ class BridgeNode(Node):
             "ts": now,
         })
         if not msg.detections:
-            return  # empty batch — don't advance gps_status staleness timer
+            return  # An empty batch clears the map without refreshing the last fix.
         self._last_tag_time = now
         det = msg.detections[0]
         self._last_tag_data = {
             "is_detected": True,
             "tag_id": int(det.tag_id),
-            "x": float(det.x) * 1000.0,  # metres → mm
+            "x": float(det.x) * 1000.0,
             "y": float(det.y) * 1000.0,
         }
         self._ws_broadcast({
@@ -547,9 +534,7 @@ class BridgeNode(Node):
         })
 
     def _publish_ros_nodes(self) -> None:
-        """Introspect running ROS nodes and broadcast the list at ~1.5 Hz."""
         now = time.time()
-        # Mark GPS as stale if no detection in the last 1.0 s
         if self._last_tag_data.get("is_detected") and (now - self._last_tag_time) > 1.0:
             self._last_tag_data["is_detected"] = False
             self._ws_broadcast({
@@ -565,7 +550,6 @@ class BridgeNode(Node):
 
         nodes = []
         for name, ns in node_names:
-            # Skip ROS2 internal nodes (CLI daemon, parameter services, etc.)
             if name.startswith('_'):
                 continue
             full = f"{ns}/{name}".replace("//", "/")

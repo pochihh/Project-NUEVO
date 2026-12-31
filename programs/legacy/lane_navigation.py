@@ -1,5 +1,3 @@
-"""Previous lane-switching mission, retained for the internal planner."""
-
 import math
 import time
 

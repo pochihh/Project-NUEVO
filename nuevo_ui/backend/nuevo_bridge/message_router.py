@@ -1,11 +1,3 @@
-"""
-Message Router — TLV ↔ JSON Translation
-
-The WebSocket surface now follows the same v4 protocol naming as the wire
-protocol. Frontend and ROS adapters can still derive merged views locally, but
-the transport topics themselves are no longer renamed into legacy UI aliases.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -61,8 +53,6 @@ def _clamp(value: int, lo: int, hi: int) -> int:
 
 
 class MessageRouter:
-    """Bidirectional TLV ↔ JSON router with wire/UI compatibility handling."""
-
     def __init__(self, ws_manager):
         self.ws_manager = ws_manager
         self._transport_sender: Optional[Callable[[int, ctypes.Structure], None]] = None
@@ -86,10 +76,6 @@ class MessageRouter:
         self._latest_ws_messages: Dict[str, dict] = {}
         self._last_command_error: Optional[str] = None
 
-    # ------------------------------------------------------------------
-    # Transport
-    # ------------------------------------------------------------------
-
     def attach_transport_sender(self, sender: Callable[[int, ctypes.Structure], None]) -> None:
         self._transport_sender = sender
 
@@ -107,10 +93,6 @@ class MessageRouter:
         tlv_type, payload = result
         self._transport_sender(tlv_type, payload)
         return True
-
-    # ------------------------------------------------------------------
-    # Bootstrap / reset recovery
-    # ------------------------------------------------------------------
 
     def _invalidate_bootstrap_cache(self) -> None:
         self._sys_info = None
@@ -224,10 +206,6 @@ class MessageRouter:
         if self._sys_odom_param is None:
             self.send_wire_command("sys_odom_param_req", {"target": 0xFF})
         self.send_wire_command("sys_diag_req", {"target": 0xFF})
-
-    # ------------------------------------------------------------------
-    # Decoders
-    # ------------------------------------------------------------------
 
     def _decode_sys_state(self, tlv_data: bytes) -> DecodedMessages:
         decoded = _decode_fixed(PayloadSysState, tlv_data)
@@ -448,10 +426,6 @@ class MessageRouter:
         }
         return [self._wrap("io_output_state", self._io_output)]
 
-    # ------------------------------------------------------------------
-    # Public decode entry points
-    # ------------------------------------------------------------------
-
     def decode_incoming(self, tlv_type: int, tlv_data: bytes) -> Union[None, dict, List[dict]]:
         decode_map = {
             SYS_STATE: self._decode_sys_state,
@@ -503,10 +477,6 @@ class MessageRouter:
     async def flush_to_ws(self, messages: list):
         for msg in messages:
             await self.ws_manager.broadcast(msg)
-
-    # ------------------------------------------------------------------
-    # Encoders
-    # ------------------------------------------------------------------
 
     def _encode_sys_cmd(self, data: dict) -> Optional[ctypes.Structure]:
         payload = PayloadSysCmd()
@@ -752,10 +722,6 @@ class MessageRouter:
         for idx, value in enumerate(matrix):
             payload.softIronMatrix[idx] = float(value)
         return payload
-
-    # ------------------------------------------------------------------
-    # Outgoing public entry point
-    # ------------------------------------------------------------------
 
     def handle_outgoing(self, cmd: str, data: Dict[str, Any]) -> Optional[Tuple[int, ctypes.Structure]]:
         registry: Dict[str, Tuple[int, Callable[[dict], Optional[ctypes.Structure]]]] = {

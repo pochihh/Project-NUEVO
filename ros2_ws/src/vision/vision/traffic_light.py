@@ -13,10 +13,7 @@ def _largest_blob_score(mask: np.ndarray, image_area: float) -> float:
 
 
 def classify_traffic_light_color(traffic_light_crop: np.ndarray) -> tuple[str, float]:
-    """Return (color_label, score) for a cropped traffic-light image.
-
-    The implementation is intentionally simple so students can inspect and tune it.
-    """
+    """Return the light colour and the largest matching blob's fraction of the crop."""
     if traffic_light_crop.size == 0:
         return "other", 0.0
 
@@ -24,7 +21,7 @@ def classify_traffic_light_color(traffic_light_crop: np.ndarray) -> tuple[str, f
     blurred = cv2.GaussianBlur(traffic_light_crop, (5, 5), 0)
     hsv = cv2.cvtColor(blurred, cv2.COLOR_BGR2HSV)
 
-    # TODO: tune these HSV ranges for your lighting and traffic-light model.
+    # Red spans both ends of the OpenCV hue range.
     red_mask_1 = cv2.inRange(hsv, (0, 80, 80), (12, 255, 255))
     red_mask_2 = cv2.inRange(hsv, (168, 80, 80), (180, 255, 255))
     red_mask = cv2.bitwise_or(red_mask_1, red_mask_2)

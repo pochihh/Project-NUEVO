@@ -1,17 +1,4 @@
-"""
-position_fusion_demo.launch.py
-==============================
-Starts the position-fusion demo node.
-
-Before launching, check that ros2 node list shows one /bridge.
-Docker starts it automatically. This demo can move the robot.
-
-The robot drives up to 3 m while searching for a GPS fix and recording data.
-Enable GPS in the selected profile and check the tracking tag before running.
-
-Tune parameters directly in
-programs/diagnostics/position_fusion_demo.py before running.
-"""
+"""This demo drives up to 3 m. Check clearance and the GPS tag before starting."""
 
 from launch import LaunchDescription
 from launch_ros.actions import Node

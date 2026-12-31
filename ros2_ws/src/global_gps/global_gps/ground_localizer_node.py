@@ -1,31 +1,4 @@
-"""
-Ground localizer node.
-
-Subscribes to a RealSense colour + depth stream, detects ArUco markers, and
-publishes 2-D world-frame poses for all detected rover tags.
-
-Coordinate conventions
-----------------------
-* Camera frame: standard OpenCV (X right, Y down, Z forward).
-* World frame:  right-handed, Z = ground-plane normal pointing up,
-                X/Y defined by the corner anchor layout.
-
-Topic published
----------------
-/global_gps/tag_detections  (bridge_interfaces/msg/TagDetectionArray)
-    One entry per detected rover tag.  Corner anchors are excluded.
-    The header stamp matches the colour image that triggered the detection.
-
-Parameters
-----------
-marker_size : float  (default 0.10)
-    Physical side length of the ArUco markers in metres.
-corner_ids : int[]  (default [0, 1, 2, 3])
-    Marker IDs used as fixed field-corner anchors.  All four must be
-    visible simultaneously for the initial calibration to succeed.
-rover_ids : int[]  (default [11-18])
-    Marker IDs that can appear on rovers.  Only these are published.
-"""
+"""Initial calibration requires all corner anchors to be visible together."""
 
 from __future__ import annotations
 
@@ -48,16 +21,13 @@ from bridge_interfaces.msg import TagDetection, TagDetectionArray
 from .geometry_utils import fit_plane_svd, project_point_to_plane, build_world_transform
 
 
-# QoS used for all publishers and the camera-info subscriber.
 _RELIABLE_QOS = QoSProfile(
     history=HistoryPolicy.KEEP_LAST,
     depth=10,
     reliability=ReliabilityPolicy.RELIABLE,
 )
 
-# Physical layout of a square marker's corners in marker-local frame
-# (counter-clockwise from top-left, z=0 in marker plane).
-# Overwritten at runtime with the configured marker_size.
+# Marker corners must follow the detector order, starting at the top left.
 _MARKER_OBJ_PTS_UNIT = np.array(
     [[-0.5,  0.5, 0.0],
      [ 0.5,  0.5, 0.0],
@@ -68,12 +38,11 @@ _MARKER_OBJ_PTS_UNIT = np.array(
 
 
 class GroundLocalizer(Node):
-    """Detect ArUco markers and publish 2-D world-frame rover poses."""
+    """Map OpenCV camera coordinates into a right-handed world frame with Z pointing up."""
 
     def __init__(self) -> None:
         super().__init__("ground_localizer")
 
-        # ── Parameters ────────────────────────────────────────────────────
         self.declare_parameter("marker_size", 0.10)
         self.declare_parameter("corner_ids", [0, 1, 2, 3])
         self.declare_parameter("rover_ids", [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26])
@@ -86,32 +55,23 @@ class GroundLocalizer(Node):
 
         self._obj_pts = _MARKER_OBJ_PTS_UNIT * self._marker_size
 
-        # ── OpenCV ArUco detector (supports both 4.6 and ≥ 4.7 APIs) ────────
         aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
         if hasattr(cv2.aruco, "ArucoDetector"):
-            # OpenCV ≥ 4.7
             aruco_params = cv2.aruco.DetectorParameters()
             self._detector = cv2.aruco.ArucoDetector(aruco_dict, aruco_params)
             self._use_new_aruco_api = True
         else:
-            # OpenCV 4.6 (shipped with Ubuntu 24.04 apt python3-opencv)
             self._aruco_dict = aruco_dict
             self._aruco_params = cv2.aruco.DetectorParameters_create()
             self._use_new_aruco_api = False
 
-        # ── State ──────────────────────────────────────────────────────────
         self._bridge = CvBridge()
         self._K: np.ndarray | None = None
         self._D: np.ndarray | None = None
-        self._ground_plane: dict | None = None    # {"normal": ..., "d": ...}
+        self._ground_plane: dict | None = None
         self._T_world_from_cam: np.ndarray | None = None
         self._calibrated: bool = False
 
-        # ── TCP push server (NAT-friendly: robots connect to us) ──────────
-        # Robots on WiFi cannot be reached from the wired Jetson because the
-        # WiFi AP performs NAT.  Instead, each robot's robot_gps node opens a
-        # TCP connection to this server.  We push line-delimited JSON
-        # detections over the established connection.
         self._tcp_clients: list[socket.socket] = []
         self._tcp_lock = threading.Lock()
         self._tcp_server_thread = threading.Thread(
@@ -122,14 +82,12 @@ class GroundLocalizer(Node):
             f"TCP push server listening on port {self._tcp_port}"
         )
 
-        # ── Publishers ────────────────────────────────────────────────────
         self._detections_pub = self.create_publisher(
             TagDetectionArray,
             "/global_gps/tag_detections",
             _RELIABLE_QOS,
         )
 
-        # ── Subscribers ───────────────────────────────────────────────────
         self.create_subscription(
             CameraInfo,
             "/camera/camera/color/camera_info",
@@ -153,16 +111,12 @@ class GroundLocalizer(Node):
             f"rover_ids={self._rover_ids}"
         )
 
-    # ── Camera info ───────────────────────────────────────────────────────
-
     def _on_camera_info(self, msg: CameraInfo) -> None:
         if self._K is not None:
             return
         self._K = np.array(msg.k, dtype=np.float64).reshape(3, 3)
         self._D = np.array(msg.d, dtype=np.float64)
         self.get_logger().info("Camera intrinsics received.")
-
-    # ── Main image callback ───────────────────────────────────────────────
 
     def _on_images(self, rgb_msg: Image, depth_msg: Image) -> None:  # noqa: ARG002
         if self._K is None:
@@ -197,14 +151,11 @@ class GroundLocalizer(Node):
 
         self._publish_detections(rgb_msg, marker_poses)
 
-    # ── Pose estimation ───────────────────────────────────────────────────
-
     def _estimate_poses(
         self,
         corners: list,
         ids: list[int],
     ) -> dict[int, dict]:
-        """Run solvePnP for every detected marker and return a pose dict."""
         poses: dict[int, dict] = {}
         for corner, mid in zip(corners, ids):
             success, rvec, tvec = cv2.solvePnP(
@@ -219,10 +170,7 @@ class GroundLocalizer(Node):
             poses[mid] = {"rvec": rvec, "tvec": tvec.reshape(3)}
         return poses
 
-    # ── Calibration ───────────────────────────────────────────────────────
-
     def _calibrate(self, marker_poses: dict[int, dict]) -> None:
-        """Fit the ground plane and world transform from the four corner anchors."""
         self.get_logger().info("Calibrating ground plane and world frame…")
 
         pts = np.array([marker_poses[mid]["tvec"] for mid in self._corner_ids])
@@ -236,8 +184,6 @@ class GroundLocalizer(Node):
         )
         self._calibrated = True
         self.get_logger().info("Calibration complete.")
-
-    # ── Detection publishing ──────────────────────────────────────────────
 
     def _publish_detections(
         self,
@@ -288,34 +234,25 @@ class GroundLocalizer(Node):
             f"{[d.tag_id for d in detections]}"
         )
 
-    # ── World-pose computation ────────────────────────────────────────────
-
     def _compute_world_pose(
         self,
         marker_data: dict,
     ) -> tuple[float, float, float] | None:
-        """Project a marker pose into the world frame.
-
-        Returns (x, y, theta) in world coordinates, or None if the marker
-        orientation is degenerate (parallel to the world Z axis).
-        """
+        """Project the marker centre and its X axis onto the ground plane."""
         tvec: np.ndarray = marker_data["tvec"]
         rvec: np.ndarray = marker_data["rvec"]
 
         normal = self._ground_plane["normal"]
         d = self._ground_plane["d"]
 
-        # Project marker centre onto the ground plane.
         p_ground = project_point_to_plane(tvec, normal, d)
         p_world = self._T_world_from_cam @ np.append(p_ground, 1.0)
 
-        # Project marker X axis onto the ground plane to get heading.
         R_cam_marker, _ = cv2.Rodrigues(rvec)
         marker_x_cam = R_cam_marker[:, 0]
         R_world_from_cam = self._T_world_from_cam[:3, :3]
         marker_x_world = R_world_from_cam @ marker_x_cam
 
-        # Remove the normal component so the direction is in-plane.
         marker_x_world -= np.dot(marker_x_world, normal) * normal
         norm = np.linalg.norm(marker_x_world)
         if norm < 1e-6:
@@ -326,11 +263,7 @@ class GroundLocalizer(Node):
         theta = float(np.arctan2(marker_x_world[1], marker_x_world[0]))
         return float(p_world[0]), float(p_world[1]), theta
 
-
-    # ── TCP server ────────────────────────────────────────────────────────
-
     def _tcp_server_loop(self) -> None:
-        """Accept robot connections in a background thread."""
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         srv.bind(("0.0.0.0", self._tcp_port))
@@ -350,7 +283,6 @@ class GroundLocalizer(Node):
         srv.close()
 
     def _tcp_push(self, detections: list[TagDetection], stamp_sec: float) -> None:
-        """Serialize detections to JSON and push to all connected robots."""
         payload = json.dumps({
             "stamp": stamp_sec,
             "detections": [

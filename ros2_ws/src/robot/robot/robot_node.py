@@ -48,7 +48,6 @@ def main(args=None, *, default_program="main.py") -> None:
         rclpy.shutdown()
         raise
 
-    # ROS spin runs in a background thread so main.run() can block freely.
     def _spin() -> None:
         try:
             rclpy.spin(node)

@@ -20,7 +20,6 @@ def _largest_red_blob(mask: np.ndarray) -> tuple[float, int]:
 
 
 def classify_stop_sign_visibility(stop_sign_crop: np.ndarray) -> tuple[str, float]:
-    """Return a simple visibility label for a cropped stop-sign image."""
     if stop_sign_crop.size == 0:
         return "unknown", 0.0
 

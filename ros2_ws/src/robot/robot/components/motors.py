@@ -54,7 +54,6 @@ class Motors(Component):
             self._dc_state = msg
 
     def _set_motor_pwm(self, motor_id: int, pwm: int) -> None:
-        """Raw PWM command, −255 … 255."""
         motor_id = require_id("motor_id", motor_id, 1, 4)
         msg = DCSetPwm()
         msg.motor_number = motor_id
@@ -70,10 +69,6 @@ class Motors(Component):
         tolerance_ticks: int = 20,
         timeout: float = None,
     ) -> bool:
-        """
-        Move a DC motor to an absolute encoder position.
-        Returns True when within tolerance, False on timeout.
-        """
         motor_id = require_id("motor_id", motor_id, 1, 4)
         msg = DCSetPosition()
         msg.motor_number = motor_id
@@ -89,7 +84,6 @@ class Motors(Component):
         motor_id: int,
         mode: DCMotorMode | int = DCMotorMode.VELOCITY,
     ) -> None:
-        """Enable a DC motor in the requested firmware mode."""
         motor_id = require_id("motor_id", motor_id, 1, 4)
         mode = require_enum("mode", mode, DCMotorMode)
         msg = DCEnable()
@@ -98,7 +92,6 @@ class Motors(Component):
         self._ros.dc_en.publish(msg)
 
     def _disable_motor(self, motor_id: int) -> None:
-        """Disable a DC motor (mode 0)."""
         motor_id = require_id("motor_id", motor_id, 1, 4)
         msg = DCEnable()
         msg.motor_number = motor_id
@@ -113,11 +106,6 @@ class Motors(Component):
         blocking: bool = True,
         timeout: float = None,
     ) -> bool:
-        """
-        Run a DC motor toward its limit switch for homing.
-        direction: +1 or -1
-        Returns True when homing completes, False on timeout.
-        """
         motor_id = require_id("motor_id", motor_id, 1, 4)
         msg = DCHome()
         msg.motor_number = motor_id
@@ -129,7 +117,6 @@ class Motors(Component):
         return self._wait_dc_not_homing(motor_id, timeout)
 
     def _reset_motor_position(self, motor_id: int) -> None:
-        """Zero the encoder position for a DC motor."""
         motor_id = require_id("motor_id", motor_id, 1, 4)
         msg = DCResetPosition()
         msg.motor_number = motor_id
@@ -145,7 +132,6 @@ class Motors(Component):
         max_output: float = 255.0,
         max_integral: float = 1000.0,
     ) -> None:
-        """Set PID gains for a DC motor. loop_type: 0=position, 1=velocity."""
         motor_id = require_id("motor_id", motor_id, 1, 4)
         loop_type = require_enum("loop_type", loop_type, DCPidLoop)
         msg = DCPidSet()
@@ -159,7 +145,6 @@ class Motors(Component):
         self._ros.dc_pid_set.publish(msg)
 
     def _request_pid(self, motor_id: int, loop_type: DCPidLoop | int) -> None:
-        """Request PID parameters from firmware. Response arrives on /dc_pid_rsp."""
         motor_id = require_id("motor_id", motor_id, 1, 4)
         loop_type = require_enum("loop_type", loop_type, DCPidLoop)
         msg = DCPidReq()
@@ -192,7 +177,6 @@ class Motors(Component):
             time.sleep(0.02)
 
     def _wait_dc_not_homing(self, motor_id: int, timeout: float) -> bool:
-        """Wait until a DC motor's mode is no longer 4 (homing)."""
         motor_idx = motor_id - 1
         deadline = time.monotonic() + timeout if timeout else None
         time.sleep(0.1)
@@ -212,7 +196,6 @@ class Motors(Component):
         self._ros.dc_vel.publish(msg)
 
     def _ensure_drive_motors_enabled(self) -> None:
-        """Enable the configured drive motors in velocity mode when needed."""
         drive = self._robot.config.drive
         with self._lock:
             dc_state = self._dc_state
@@ -227,6 +210,5 @@ class Motors(Component):
                 self._enable_motor(motor_id, DCMotorMode.VELOCITY)
 
     def _set_motor_velocity(self, motor_id: int, velocity: float) -> None:
-        """Command a single DC motor by velocity in user units/s."""
         motor_id = require_id("motor_id", motor_id, 1, 4)
         self._send_motor_velocity_mm(motor_id, velocity * self._robot._unit.value)

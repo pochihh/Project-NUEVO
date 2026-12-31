@@ -11,6 +11,8 @@ ros2 run robot robot --ros-args -p program:=examples/01_hello_robot.py
 
 Each file defines `run(robot)`. ROS callbacks keep receiving data as your function runs. Use `robot.sleep(seconds)` for pauses and `robot.ok()` in loops. The node waits up to five seconds for the first controller status and reports missing or stale data. Only run Python files you trust.
 
+Your program decides what to do next. For a sequence of actions, write them in order. For a mission that reacts to events, use a local `state` variable as in [example 06](examples/06_state_machine.py). The controller tracks its own operating state, such as `IDLE` or `RUNNING`, which you can read through `robot.system.state`.
+
 **Motion is explicit.** Review the [robot profile](../robots/README.md) and [hardware checks](../docs/guides/instructors.md#introduce-motion-deliberately) first. Run one controlling program at a time. Calling `robot.system.start()` requests RUNNING even in examples that only use buttons. After a start request, the node stops and disables the drive and sends STOP on return, interruption or exception. It never resets a fault. Verify the controller has stopped. Keep the physical disconnect available in case of lost communication.
 
 ## Diagnostics

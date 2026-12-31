@@ -118,7 +118,6 @@ def _install_fake_robot_dependencies() -> None:
         _Message.__name__ = name
         return _Message
 
-    # Match the message names available in a fresh checkout, without a ROS build.
     for definition in (package_root.parent / "bridge_interfaces" / "msg").glob("*.msg"):
         name = definition.stem
         setattr(bridge_interfaces_msg, name, make_message(name))
@@ -149,7 +148,6 @@ def make_kinematics(module, *, x: float = 0.0, y: float = 0.0, theta: float = 0.
 
 
 def make_tag(module, *, x_m: float, y_m: float, tag_id: int = 11):
-    """Build a fake TagDetectionArray with one detection (coordinates in metres)."""
     msg = module.TagDetectionArray()
     msg.detections = [types.SimpleNamespace(x=x_m, y=y_m, tag_id=tag_id)]
     return msg
@@ -158,7 +156,6 @@ def make_tag(module, *, x_m: float, y_m: float, tag_id: int = 11):
 class RobotTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        # Keep fake ROS modules local to this test class, including on import failure.
         modules = mock.patch.dict(sys.modules)
         modules.start()
         cls.addClassCleanup(modules.stop)

@@ -48,7 +48,6 @@ class Steppers(Component):
             self._step_state = msg
 
     def _step_enable(self, stepper_id: int) -> None:
-        """Enable a stepper motor."""
         stepper_id = require_id("stepper_id", stepper_id, 1, 4)
         msg = StepEnable()
         msg.stepper_number = stepper_id
@@ -56,7 +55,6 @@ class Steppers(Component):
         self._ros.step_en.publish(msg)
 
     def _step_disable(self, stepper_id: int) -> None:
-        """Disable a stepper motor."""
         stepper_id = require_id("stepper_id", stepper_id, 1, 4)
         msg = StepEnable()
         msg.stepper_number = stepper_id
@@ -71,11 +69,6 @@ class Steppers(Component):
         blocking: bool = True,
         timeout: float = None,
     ) -> bool:
-        """
-        Move a stepper motor.
-        move_type: 0=absolute, 1=relative.
-        Returns True when motion completes, False on timeout.
-        """
         stepper_id = require_id("stepper_id", stepper_id, 1, 4)
         move_type = require_enum("move_type", move_type, StepMoveType)
         msg = StepMove()
@@ -96,10 +89,6 @@ class Steppers(Component):
         blocking: bool = True,
         timeout: float = None,
     ) -> bool:
-        """
-        Home a stepper motor against its limit switch.
-        Returns True when complete, False on timeout.
-        """
         stepper_id = require_id("stepper_id", stepper_id, 1, 4)
         msg = StepHome()
         msg.stepper_number = stepper_id
@@ -117,7 +106,6 @@ class Steppers(Component):
         max_velocity: int,
         acceleration: int,
     ) -> None:
-        """Set speed and acceleration for a stepper motor."""
         stepper_id = require_id("stepper_id", stepper_id, 1, 4)
         msg = StepConfigSet()
         msg.stepper_number = stepper_id
@@ -126,7 +114,6 @@ class Steppers(Component):
         self._ros.step_cfg.publish(msg)
 
     def _request_step_config(self, stepper_id: int) -> None:
-        """Request current speed/acceleration config for one stepper."""
         stepper_id = require_id("stepper_id", stepper_id, 1, 4)
         msg = StepConfigReq()
         msg.stepper_number = stepper_id
@@ -144,13 +131,7 @@ class Steppers(Component):
             return self._step_state
 
     def _wait_stepper_idle(self, stepper_id: int, timeout: float) -> bool:
-        """
-        Wait for a stepper command to start, then return to idle.
-
-        This avoids the false-success case where the cached state is already
-        idle when the command is sent, but the first non-idle telemetry update
-        has not arrived yet.
-        """
+        """Wait for motion before accepting IDLE to avoid using a pre-command reading."""
         stepper_idx = stepper_id - 1
         deadline = time.monotonic() + timeout if timeout else None
         saw_active = False

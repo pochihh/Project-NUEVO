@@ -10,8 +10,6 @@ from .bridge_node import BridgeNode
 
 
 class RosBridgeController:
-    """Owns ROS startup and shutdown around the shared bridge runtime."""
-
     def __init__(self, runtime, sim_mode: bool = False):
         self._runtime = runtime
         self._sim_mode = sim_mode

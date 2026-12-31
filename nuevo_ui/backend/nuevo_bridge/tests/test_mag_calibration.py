@@ -101,7 +101,6 @@ def main() -> None:
     assert cmd == "sensor_mag_cal_cmd"
     assert data["command"] == 4
 
-    # Timeout fallback to hard-iron-only when full fit is not available
     sent = []
     controller = MagCalibrationController(sender=lambda cmd, data: sent.append((cmd, data)) or True)
     controller.observe("sensor_mag_cal_status", {"state": 1})
@@ -121,7 +120,6 @@ def main() -> None:
     assert data["command"] == 4
     assert data["softIronMatrix"] == list((1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0))
 
-    # Timeout should prefer hard-iron fallback over a poor soft-iron fit
     sent = []
     controller = MagCalibrationController(sender=lambda cmd, data: sent.append((cmd, data)) or True)
     controller.observe("sensor_mag_cal_status", {"state": 1})

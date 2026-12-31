@@ -17,8 +17,6 @@ ODOM_PARAM_REFRESH_INTERVAL_S = 5.0
 
 
 class BridgeRuntime:
-    """Owns the shared bridge state for the web UI and optional ROS wrapper."""
-
     def __init__(
         self,
         ros_controller_factory: Optional[RosControllerFactory] = None,

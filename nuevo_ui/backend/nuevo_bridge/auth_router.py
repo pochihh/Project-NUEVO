@@ -1,16 +1,3 @@
-"""
-Auth REST API Router for NUEVO Bridge.
-
-Endpoints:
-  POST   /auth/login                  — any user
-  GET    /auth/me                     — any authenticated user
-  POST   /auth/change-password        — change own password
-  POST   /auth/change-username        — change own username (returns new token)
-  GET    /auth/users                  — admin only: list all users
-  POST   /auth/users                  — admin only: create user
-  DELETE /auth/users/{username}       — admin only: delete user (not "admin")
-  PUT    /auth/users/{username}/password — admin only: reset any password
-"""
 from fastapi import APIRouter, HTTPException, Header, Depends
 from pydantic import BaseModel
 
@@ -27,8 +14,6 @@ from .auth import (
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-# ─── Dependency helpers ───────────────────────────────────────────────────────
-
 def _bearer_token(authorization: str = Header(None)) -> str:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing or malformed Authorization header")
@@ -44,8 +29,6 @@ def require_admin(current: dict = Depends(get_current_user)) -> dict:
         raise HTTPException(status_code=403, detail="Admin access required")
     return current
 
-
-# ─── Pydantic request models ──────────────────────────────────────────────────
 
 class LoginRequest(BaseModel):
     username: str
@@ -70,8 +53,6 @@ class CreateUserRequest(BaseModel):
     password: str
     role: str = "user"
 
-
-# ─── Shared endpoints ─────────────────────────────────────────────────────────
 
 @router.post("/login")
 def login(req: LoginRequest):
@@ -126,8 +107,6 @@ def change_username(req: ChangeUsernameRequest, current: dict = Depends(get_curr
     token = create_token(new, users[new]["role"])
     return {"token": token, "username": new, "role": users[new]["role"]}
 
-
-# ─── Admin-only endpoints ─────────────────────────────────────────────────────
 
 @router.get("/users")
 def list_users(current: dict = Depends(require_admin)):

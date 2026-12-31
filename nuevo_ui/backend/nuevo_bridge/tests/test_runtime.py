@@ -165,8 +165,7 @@ class BridgeRuntimeTests(unittest.IsolatedAsyncioTestCase):
         )
         await runtime.start()
         try:
-            await asyncio.sleep(0)  # Let the mock loop start before stopping it.
-            # The first state also triggers bootstrap queries and their replies.
+            await asyncio.sleep(0)  # The first state triggers bootstrap queries before shutdown.
             runtime.serial_manager._gen_sys_state()
             runtime.serial_manager._gen_io_output_state()
             topics = [msg["topic"] for msg in controller.messages]

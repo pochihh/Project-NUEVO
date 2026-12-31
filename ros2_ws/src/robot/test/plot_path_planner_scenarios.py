@@ -212,7 +212,7 @@ def render_svg(output_path: Path) -> None:
         parts.append(f'<text x="{left + 12:.1f}" y="{top + 22:.1f}" class="panel-title">{svg_escape(spec["title"])}</text>')
 
         planner: LeashedAPFPlanner = spec["planner"]
-        leash_length = planner._leash_length  # deliberate local debug use
+        leash_length = planner._leash_length
         inflation_margin = planner._inflation_margin
         bounds = scenario_bounds(
             spec["pose"],
@@ -240,7 +240,6 @@ def render_svg(output_path: Path) -> None:
             bounds=bounds,
         )
 
-        # Leash cone
         min_x, max_x, min_y, max_y = bounds
         scale = min(plot_width / max(max_x - min_x, 1.0), plot_height / max(max_y - min_y, 1.0))
         leash_r_px = leash_length * scale
@@ -251,7 +250,6 @@ def render_svg(output_path: Path) -> None:
             parts.append(f'<line x1="{origin_px:.1f}" y1="{origin_py:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="rgba(148,163,184,0.45)" stroke-width="1"/>')
         parts.append(f'<circle cx="{origin_px:.1f}" cy="{origin_py:.1f}" r="{leash_r_px:.1f}" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="1"/>')
 
-        # Obstacles
         if spec["obstacles"].size:
             for ox, oy, radius in spec["obstacles"]:
                 cx, cy = to_panel_coords(
@@ -267,7 +265,6 @@ def render_svg(output_path: Path) -> None:
                 parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{inflated_px:.1f}" fill="none" stroke="#fb923c" stroke-dasharray="6 4" stroke-width="1.5"/>')
                 parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_px:.1f}" fill="rgba(248,113,113,0.20)" stroke="#f87171" stroke-width="1.5"/>')
 
-        # Goal
         goal_px, goal_py = to_panel_coords(
             goal[0], goal[1],
             panel_left=plot_left,
@@ -279,10 +276,8 @@ def render_svg(output_path: Path) -> None:
         parts.append(f'<line x1="{goal_px - 5:.1f}" y1="{goal_py - 5:.1f}" x2="{goal_px + 5:.1f}" y2="{goal_py + 5:.1f}" stroke="#4ade80" stroke-width="2"/>')
         parts.append(f'<line x1="{goal_px - 5:.1f}" y1="{goal_py + 5:.1f}" x2="{goal_px + 5:.1f}" y2="{goal_py - 5:.1f}" stroke="#4ade80" stroke-width="2"/>')
 
-        # Origin
         parts.append(f'<circle cx="{origin_px:.1f}" cy="{origin_py:.1f}" r="4" fill="#e5e7eb"/>')
 
-        # Path
         if spec["points"]:
             path_d = []
             for i, (x_mm, y_mm) in enumerate(spec["points"]):

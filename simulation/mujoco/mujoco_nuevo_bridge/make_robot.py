@@ -40,7 +40,6 @@ def robot_spec(profile: Profile) -> mujoco.MjSpec:
     spec.compiler.degree = False
     spec.option.timestep = 0.01
 
-    # Default floor and lighting (overridden when paired with an environment XML)
     spec.worldbody.add_geom(
         name="floor",
         type=mujoco.mjtGeom.mjGEOM_PLANE,
@@ -49,7 +48,6 @@ def robot_spec(profile: Profile) -> mujoco.MjSpec:
     )
     spec.worldbody.add_light(pos=[0.0, 0.0, 3.0], castshadow=False)
 
-    # Robot base body at wheel axle height so wheels rest on z = 0
     base_link = spec.worldbody.add_body(
         name="base_link",
         pos=[0.0, 0.0, wheel_radius],
@@ -63,7 +61,6 @@ def robot_spec(profile: Profile) -> mujoco.MjSpec:
         rgba=BODY_RGBA,
     )
 
-    # Left and right driven wheels
     base_link.add_geom(
         name="left_wheel_geom",
         type=mujoco.mjtGeom.mjGEOM_CYLINDER,
@@ -81,7 +78,6 @@ def robot_spec(profile: Profile) -> mujoco.MjSpec:
         rgba=WHEEL_RGBA,
     )
 
-    # Left and right free omni wheels
     base_link.add_geom(
         name="left_omni_geom",
         type=mujoco.mjtGeom.mjGEOM_SPHERE,
@@ -97,7 +93,6 @@ def robot_spec(profile: Profile) -> mujoco.MjSpec:
         rgba=WHEEL_RGBA,
     )
 
-    # IMU site & velocity sensors
     base_link.add_site(name="imu_site", pos=[0.0, 0.0, 0.0])
     spec.add_sensor(
         name="body_lin_vel",
@@ -155,7 +150,7 @@ def robot_spec(profile: Profile) -> mujoco.MjSpec:
             objtype=mujoco.mjtObj.mjOBJ_SITE,
             objname=site_name,
         )
-        # MjSpec leaves rangefinder intprm[0] (data bitmask) at 0; 1 = scalar distance.
+        # Set the rangefinder data mask explicitly for scalar distances.
         rf.intprm[0] = 1
 
     return spec

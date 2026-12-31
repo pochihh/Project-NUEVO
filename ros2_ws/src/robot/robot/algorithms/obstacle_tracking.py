@@ -27,14 +27,7 @@ class ObstacleTrack:
 
 
 class ObstacleTracker:
-    """Track lidar-derived obstacle disks in world frame.
-
-    Pipeline:
-      world points -> clusters -> disk measurements -> track association
-
-    Each track models a small static obstacle disk. Long objects such as walls
-    are represented by multiple small tracks rather than one oversized track.
-    """
+    """Track static obstacle disks in world coordinates. Long walls can span several disks."""
 
     def __init__(
         self,

@@ -1,27 +1,3 @@
-"""
-Serial Manager — Serial Port Owner + Mock Simulator
-
-SerialManager: manages UART to Arduino.
-  - Dedicated blocking reader thread: ser.read() returns the instant bytes arrive
-    (10 ms timeout allows clean shutdown check without busy-looping)
-  - asyncio event loop handles heartbeat / stats / WebSocket — never blocked by I/O
-  - threading.Lock on ser.write() so asyncio heartbeat and external command callbacks coexist safely
-  - Feeds received bytes to TLV decoder → message_router.decode_incoming()
-  - Flushes decoded batch to WebSocket (via asyncio.run_coroutine_threadsafe) and
-    optionally to an external decoded-message sink
-
-MockSerialManager: physics-based Arduino simulator for development.
-  - Full Arduino state machine: INIT → IDLE → RUNNING / ERROR / ESTOP
-  - DC motor PID with first-order velocity response (tau = 150 ms)
-  - Stepper trapezoidal motion profile (accel / cruise / decel)
-  - Differential-drive kinematics and 2D odometry
-  - IMU: quaternion derived from integrated yaw, gravity + noise
-  - Battery discharge, 5 V rail with noise
-  - IO: button state simulation, NeoPixel tracking
-
-All mock telemetry is fed through message_router.handle_incoming() (i.e. through
-the real decode path) so 1-based conversion and field naming are exercised.
-"""
 import math
 import time
 import random
@@ -73,19 +49,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from tlvcodec import Encoder, Decoder, DecodeErrorCode
 
 
-# ============================================================================
-# REAL SERIAL MANAGER
-# ============================================================================
-
 class SerialManager:
-    """
-    UART serial manager for Arduino communication.
-
-    Threading model:
-      - _reader_loop()  runs in a dedicated daemon thread (blocking serial reads)
-      - run()           is an asyncio coroutine (heartbeat + stats + WS)
-      - send()          is thread-safe via _write_lock (called from both)
-    """
+    """Read serial frames on a dedicated thread and forward batches to the asyncio loop."""
 
     def __init__(self, message_router, ws_manager):
         self.message_router = message_router
@@ -97,14 +62,11 @@ class SerialManager:
         self.encoder = Encoder(deviceId=DEVICE_ID, bufferSize=4096, crc=ENABLE_CRC)
         self.decoder = Decoder(callback=self._decode_callback, crc=ENABLE_CRC)
 
-        # Protects ser.write() — called from asyncio tasks and optional
-        # external command callbacks simultaneously.
+        # ROS callbacks and asyncio tasks can write to the port concurrently.
         self._write_lock = threading.Lock()
 
-        # Optional external sink with a publish_decoded(msg_dict) method.
         self._decoded_message_sink = None
 
-        # Captured in run() so the reader thread can schedule coroutines on it.
         self._asyncio_loop: Optional[asyncio.AbstractEventLoop] = None
 
         self.last_heartbeat_time = 0.0
@@ -121,32 +83,20 @@ class SerialManager:
         }
 
         self._running = False
-        self._pending_messages: list = []  # accumulated within one decoder.decode() call
+        self._pending_messages: list = []
         self._heartbeat_thread: Optional[threading.Thread] = None
 
-        # Data-level liveness tracking.
-        # `connected` reflects the physical serial port state.
-        # `_arduino_data_ok` reflects whether valid TLV frames have been received
-        # within the last ARDUINO_DATA_TIMEOUT seconds.  The UI's serialConnected
-        # field is True only when both are True.
-        self._last_valid_rx_time: float = 0.0   # monotonic; 0 = never received
+        # An open port can outlive the last valid frame, so track data freshness separately.
+        self._last_valid_rx_time: float = 0.0
         self._arduino_data_ok: bool = False
-        self._data_silent_since: float = 0.0    # monotonic; when silence began
-
-    # ------------------------------------------------------------------
-    # ROS2 integration hook
-    # ------------------------------------------------------------------
+        self._data_silent_since: float = 0.0
 
     def set_decoded_message_sink(self, sink) -> None:
         """Register an optional decoded-message consumer for the reader thread."""
         self._decoded_message_sink = sink
 
-    # ------------------------------------------------------------------
-    # Serial connection
-    # ------------------------------------------------------------------
-
     def _try_connect(self) -> bool:
-        """Open the serial port. Returns True on success. Blocking — run in reader thread."""
+        """Open the serial port on the reader thread because this call can block."""
         try:
             import serial
             self.ser = serial.Serial(
@@ -155,15 +105,13 @@ class SerialManager:
                 bytesize=serial.EIGHTBITS,
                 parity=serial.PARITY_NONE,
                 stopbits=serial.STOPBITS_ONE,
-                # 10 ms read timeout: ser.read() returns when bytes arrive OR after 10 ms.
-                # This lets _reader_loop check _running without busy-looping.
                 timeout=0.01,
             )
             self.connected = True
             self.stats["connected"] = True
             self._last_valid_rx_time = 0.0
             self._arduino_data_ok = False
-            self._data_silent_since = time.monotonic()  # start silence clock at connect
+            self._data_silent_since = time.monotonic()
             self.message_router.handle_transport_connection_change(True)
             print(f"[Serial] Connected to {SERIAL_PORT} @ {SERIAL_BAUD} baud")
             return True
@@ -172,10 +120,6 @@ class SerialManager:
             self.stats["connected"] = False
             print(f"[Serial] Failed to connect: {e}")
             return False
-
-    # ------------------------------------------------------------------
-    # Decoder callback — runs inside _reader_loop thread
-    # ------------------------------------------------------------------
 
     def _decode_callback(self, error_code, frame_header, tlv_list):
         if error_code != DecodeErrorCode.NoError:
@@ -187,8 +131,6 @@ class SerialManager:
 
         self.stats["rx_count"] += 1
 
-        # Update data-liveness timestamp.  If data resumes after a timeout, trigger
-        # a re-bootstrap and an immediate stats broadcast so the UI reconnects.
         now_mono = time.monotonic()
         self._last_valid_rx_time = now_mono
         if not self._arduino_data_ok:
@@ -200,8 +142,7 @@ class SerialManager:
                     self._broadcast_stats(), self._asyncio_loop
                 )
 
-        # Accumulate decoded messages; flushed together after decoder.decode() returns,
-        # producing one asyncio schedule + one ROS2 publish loop per serial read batch.
+        # Batch the decoded messages to schedule one event-loop callback per serial read.
         for tlv_type, tlv_len, tlv_data in tlv_list:
             decoded = self.message_router.decode_incoming(tlv_type, tlv_data)
             if decoded is None:
@@ -212,41 +153,23 @@ class SerialManager:
                 self._pending_messages.append(decoded)
 
     def _flush_pending(self) -> None:
-        """
-        Distribute accumulated messages to WebSocket and ROS2.
-        Called from the reader thread after each decoder.decode() call.
-        """
         if not self._pending_messages:
             return
 
         msgs = self._pending_messages[:]
         self._pending_messages.clear()
 
-        # → WebSocket: schedule coroutine on the asyncio event loop (thread-safe)
         if self.ws_manager.connections and self._asyncio_loop:
             asyncio.run_coroutine_threadsafe(
                 self.message_router.flush_to_ws(msgs),
                 self._asyncio_loop,
             )
 
-        # → Optional external sink: the shared runtime can fan out the same
-        # decoded message batch to another consumer such as the ROS wrapper.
         if self._decoded_message_sink is not None:
             for msg in msgs:
                 self._decoded_message_sink.publish_decoded(msg)
 
-    # ------------------------------------------------------------------
-    # Blocking reader thread
-    # ------------------------------------------------------------------
-
     def _reader_loop(self) -> None:
-        """
-        Dedicated UART reader thread.
-
-        ser.read(4096) blocks until bytes arrive or 10 ms elapses — hardware-driven
-        timing with zero CPU burn while waiting. This gives <1 ms read latency
-        regardless of asyncio event loop activity.
-        """
         print("[Serial] Reader thread started.")
         while self._running:
             if not self.connected:
@@ -276,17 +199,8 @@ class SerialManager:
 
         print("[Serial] Reader thread stopped.")
 
-    # ------------------------------------------------------------------
-    # Write path — thread-safe
-    # ------------------------------------------------------------------
-
     def send(self, tlv_type: int, payload: ctypes.Structure) -> None:
-        """
-        Thread-safe TLV send. Called from:
-          - asyncio event loop (heartbeat, UI WebSocket commands)
-          - optional external callbacks in an integrated runtime
-        ser.write() to the OS TX buffer is sub-millisecond; lock hold time is negligible.
-        """
+        """Serialize writes from ROS callbacks and the asyncio loop."""
         if not self.connected or not self.ser:
             return
         with self._write_lock:
@@ -311,13 +225,6 @@ class SerialManager:
         self.send(SYS_HEARTBEAT, p)
 
     def _heartbeat_loop(self) -> None:
-        """
-        Dedicated heartbeat thread.
-
-        Heartbeats must not depend on the asyncio event loop because heavy
-        WebSocket fan-out during RUNNING telemetry can delay the loop long
-        enough to trip the Arduino's 500 ms liveness timeout.
-        """
         print("[Serial] Heartbeat thread started.")
         while self._running:
             now = time.monotonic()
@@ -327,16 +234,10 @@ class SerialManager:
             time.sleep(min(0.05, HEARTBEAT_INTERVAL * 0.25))
         print("[Serial] Heartbeat thread stopped.")
 
-    # ------------------------------------------------------------------
-    # Stats broadcast
-    # ------------------------------------------------------------------
-
     async def _broadcast_stats(self) -> None:
         await self.ws_manager.broadcast({
             "topic": "connection",
             "data": {
-                # True only when the port is open AND valid TLV arrived within
-                # the last ARDUINO_DATA_TIMEOUT seconds.
                 "serialConnected": self.stats["connected"] and self._arduino_data_ok,
                 "port":       self.stats["port"],
                 "baud":       self.stats["baud"],
@@ -347,15 +248,7 @@ class SerialManager:
             "ts": time.time(),
         })
 
-    # ------------------------------------------------------------------
-    # Asyncio entry point
-    # ------------------------------------------------------------------
-
     async def run(self) -> None:
-        """
-        Asyncio entry point. Captures the event loop reference, starts the
-        blocking reader thread, then manages heartbeat and stats broadcasts.
-        """
         self._asyncio_loop = asyncio.get_event_loop()
         self._running = True
 
@@ -375,18 +268,14 @@ class SerialManager:
 
         print("[Serial] Manager started (reader thread is hardware-driven).")
 
-        ARDUINO_DATA_TIMEOUT = 0.500  # seconds — UI shows disconnected after this
-        ARDUINO_RECONNECT_DELAY = 5.0  # seconds — port closed/reopened after this
+        ARDUINO_DATA_TIMEOUT = 0.500
+        ARDUINO_RECONNECT_DELAY = 5.0
 
         try:
             while self._running:
                 now      = time.time()
                 now_mono = time.monotonic()
 
-                # ── Data-liveness watchdog ──────────────────────────────────
-                # If the port is open but no valid TLV arrived within the
-                # timeout window, treat the Arduino as unresponsive: clear the
-                # UI state immediately via serialConnected=False.
                 if (self.connected
                         and self._arduino_data_ok
                         and self._last_valid_rx_time > 0
@@ -400,10 +289,6 @@ class SerialManager:
                     self.message_router.handle_transport_connection_change(False)
                     await self._broadcast_stats()
 
-                # ── Port-level reconnect after extended silence ──────────────
-                # Close and reopen the port so the reader thread retries the
-                # handshake. This recovers from Arduino boot-loops and from
-                # cases where the Arduino restarts after a Pi power-cycle.
                 if (self.connected
                         and not self._arduino_data_ok
                         and self._data_silent_since > 0
@@ -424,7 +309,6 @@ class SerialManager:
                     await self._broadcast_stats()
                     self.last_stats_time = now
 
-                # Sleep 50 ms — heartbeat threshold is checked 4× per 200 ms window
                 await asyncio.sleep(0.05)
         finally:
             reader_thread.join(timeout=2.0)
@@ -433,7 +317,7 @@ class SerialManager:
 
     def stop(self) -> None:
         self._running = False
-        # Send STOP before closing so Arduino disables actuators gracefully
+        # Send STOP while the port can still reach the controller.
         if self.connected:
             p = PayloadSysCmd()
             p.command = 2  # SYS_CMD_STOP
@@ -442,10 +326,6 @@ class SerialManager:
             self.ser.close()
         print("[Serial] Stopped.")
 
-
-# ============================================================================
-# ARDUINO SIMULATION CORE
-# ============================================================================
 
 _SYS_INIT    = 0
 _SYS_IDLE    = 1
@@ -466,6 +346,7 @@ _STEP_DECEL   = 3
 _STEP_HOMING  = 4
 _STEP_FAULT   = 5
 
+
 def _default_mock_drive():
     # The standalone UI runs outside the ROS workspace in an editable checkout.
     from pathlib import Path
@@ -480,11 +361,10 @@ def _default_mock_drive():
 
 
 _INITIAL_THETA_DEG = 90.0
-_TICKS_PER_REV     = 1440           # encoder PPR × gear × 4 (quadrature)
+_TICKS_PER_REV     = 1440           # Quadrature decoding counts four edges per encoder cycle.
 
 
 class _DC:
-    """State for one simulated DC motor."""
     __slots__ = (
         "mode", "position", "velocity", "target_vel", "target_pos", "pwm",
         "vel_integral", "fault_flags", "current_ma",
@@ -558,7 +438,6 @@ class _DC:
 
 
 class _Stepper:
-    """State for one simulated stepper motor."""
     __slots__ = (
         "enabled", "state", "position", "target",
         "speed", "max_speed", "accel", "limit_hit",
@@ -612,11 +491,6 @@ class _Stepper:
 
 
 class _ArduinoSim:
-    """
-    Simulated Arduino firmware.
-    Call update(dt) each tick, then read state to generate telemetry.
-    """
-
     FIRMWARE_VERSION = (0, 9, 8)
 
     def __init__(self, drive=None):
@@ -643,7 +517,7 @@ class _ArduinoSim:
         self.heartbeat_timeout_ms = 500
         self.limit_switch_mask = 0
         self.stepper_home_limit = [0xFF, 0xFF, 0xFF, 0xFF]
-        self.sensor_capability_mask = 0x03  # IMU + ultrasonic on Arduino
+        self.sensor_capability_mask = 0x03
         self.feature_mask = 0x0F
 
         self.dc = [_DC() for _ in range(4)]
@@ -743,7 +617,6 @@ class _ArduinoSim:
         v_left = self._wheel_velocity_mm_s(self.odom_left_motor_id, self.odom_left_motor_dir_inverted)
         v_right = self._wheel_velocity_mm_s(self.odom_right_motor_id, self.odom_right_motor_dir_inverted)
         v_angular = (v_right - v_left) / self.wheel_base_mm
-        # Slow continuous yaw rotation (0.35 rad/s ≈ full turn every ~18 s)
         self.imu_yaw += (0.35 + v_angular) * dt + random.gauss(0, 0.0005)
 
     def _euler_to_quat(self, yaw, pitch, roll):
@@ -762,28 +635,15 @@ def _clamp(v, lo, hi):
     return lo if v < lo else (hi if v > hi else v)
 
 
-# ============================================================================
-# MOCK SERIAL MANAGER
-# ============================================================================
-
 class MockSerialManager:
-    """
-    Mock serial manager for development without hardware.
+    """Simulate the Arduino on the asyncio event loop without a serial device."""
 
-    Runs entirely within the asyncio event loop (no threads needed) — the mock
-    generates telemetry at a fixed rate without any blocking I/O. handle_incoming()
-    is called synchronously from the async loop, so asyncio.create_task() is safe.
-
-    The real SerialManager uses a blocking reader thread and
-    asyncio.run_coroutine_threadsafe() instead — see above.
-    """
-
-    _TICK_SYS_STATE_IDLE     = 100  # 1 Hz  (base rate 100 Hz)
-    _TICK_SYS_STATE_RUNNING  = 10   # 10 Hz
-    _TICK_SYS_POWER_IDLE     = 100  # 1 Hz
-    _TICK_SYS_POWER_RUNNING  = 10   # 10 Hz
-    _TICK_RUNTIME_FAST       = 2    # 50 Hz (DC, step, IO input, IMU, kin, ultra)
-    _TICK_RUNTIME_SLOW       = 10   # 10 Hz (servo, IO output)
+    _TICK_SYS_STATE_IDLE     = 100
+    _TICK_SYS_STATE_RUNNING  = 10
+    _TICK_SYS_POWER_IDLE     = 100
+    _TICK_SYS_POWER_RUNNING  = 10
+    _TICK_RUNTIME_FAST       = 2
+    _TICK_RUNTIME_SLOW       = 10
 
     def __init__(self, message_router, ws_manager, *, drive=None):
         self.message_router = message_router
@@ -807,10 +667,6 @@ class MockSerialManager:
 
     def set_decoded_message_sink(self, sink) -> None:
         self._decoded_message_sink = sink
-
-    # ------------------------------------------------------------------
-    # Command handler
-    # ------------------------------------------------------------------
 
     def send(self, tlv_type: int, payload: ctypes.Structure):
         self.stats["tx_count"] += 1
@@ -1002,10 +858,6 @@ class MockSerialManager:
         elif tlv_type == IO_SET_NEOPIXEL:
             a.neopixel_rgb = [payload.red, payload.green, payload.blue]
 
-    # ------------------------------------------------------------------
-    # Telemetry generation
-    # ------------------------------------------------------------------
-
     def _emit(self, tlv_type: int, payload: ctypes.Structure):
         self._emit_raw(tlv_type, bytes(payload))
 
@@ -1162,11 +1014,8 @@ class MockSerialManager:
 
     def _gen_sensor_imu(self):
         a = self.arduino
-        t = a.uptime_us / 1_000_000.0  # seconds since boot
+        t = a.uptime_us / 1_000_000.0
 
-        # Animate pitch and roll as independent sinusoids
-        # Pitch: ±25° (0.44 rad), period ~16 s
-        # Roll:  ±18° (0.31 rad), period ~22 s, phase-shifted
         PITCH_AMP = 0.44;  PITCH_W = 0.40
         ROLL_AMP  = 0.31;  ROLL_W  = 0.285
         a.imu_pitch = PITCH_AMP * math.sin(PITCH_W * t)
@@ -1177,20 +1026,17 @@ class MockSerialManager:
         v_left = a._wheel_velocity_mm_s(a.odom_left_motor_id, a.odom_left_motor_dir_inverted)
         v_right = a._wheel_velocity_mm_s(a.odom_right_motor_id, a.odom_right_motor_dir_inverted)
 
-        # Angular rates (rad/s) — derivative of sinusoids
-        pitch_rate = PITCH_AMP * PITCH_W * math.cos(PITCH_W * t)          # rad/s
-        roll_rate  = ROLL_AMP  * ROLL_W  * math.cos(ROLL_W  * t + 1.2)    # rad/s
-        yaw_rate   = 0.35 + (v_right - v_left) / a.wheel_base_mm          # rad/s
+        pitch_rate = PITCH_AMP * PITCH_W * math.cos(PITCH_W * t)
+        roll_rate  = ROLL_AMP  * ROLL_W  * math.cos(ROLL_W  * t + 1.2)
+        yaw_rate   = 0.35 + (v_right - v_left) / a.wheel_base_mm
 
         p = PayloadSensorIMU()
         p.quatW = qw;  p.quatX = qx;  p.quatY = qy;  p.quatZ = qz
 
-        # Earth-frame linear acceleration — correlated with tilt (gravity projection)
         p.earthAccX = float( math.sin(a.imu_pitch) * 0.30 + random.gauss(0, 0.004))
         p.earthAccY = float(-math.sin(a.imu_roll)  * 0.22 + random.gauss(0, 0.004))
         p.earthAccZ = float(random.gauss(0, 0.003))
 
-        # Raw accel in sensor frame (mg): gravity 9810 mg on Z when level
         p.rawAccX = int(_clamp(math.sin(a.imu_pitch) * 9810 + random.gauss(0, 8), -32768, 32767))
         p.rawAccY = int(_clamp(math.sin(a.imu_roll)  * 9810 + random.gauss(0, 8), -32768, 32767))
         p.rawAccZ = int(_clamp(-9810 * math.cos(a.imu_pitch) * math.cos(a.imu_roll) + random.gauss(0, 12), -32768, 32767))
@@ -1200,7 +1046,6 @@ class MockSerialManager:
         p.rawGyroY = int(_clamp(math.degrees(roll_rate)  * 10 + random.gauss(0, 2), -32768, 32767))
         p.rawGyroZ = int(_clamp(math.degrees(yaw_rate)   * 10 + random.gauss(0, 2), -32768, 32767))
 
-        # Magnetometer: horizontal field rotates with yaw (north = yaw=0 direction)
         MAG_H = 28.0   # µT horizontal component
         MAG_Z = -42.0  # µT vertical component
         p.magX = int(_clamp(MAG_H * math.cos(a.imu_yaw) + random.gauss(0, 1), -32768, 32767))
@@ -1241,7 +1086,7 @@ class MockSerialManager:
 
     def _gen_sensor_ultrasonic_all(self):
         a = self.arduino
-        t = a.uptime_us / 1_000_000.0  # seconds since boot
+        t = a.uptime_us / 1_000_000.0
 
         p = PayloadSensorUltrasonicAll()
         p.configuredCount = 2
@@ -1271,10 +1116,6 @@ class MockSerialManager:
         neo_bytes = bytes(a.neopixel_rgb[:3])
         self._emit_raw(IO_OUTPUT_STATE, fixed_bytes + neo_bytes)
 
-    # ------------------------------------------------------------------
-    # Stats broadcast
-    # ------------------------------------------------------------------
-
     async def _broadcast_stats(self):
         await self.ws_manager.broadcast({
             "topic": "connection",
@@ -1288,10 +1129,6 @@ class MockSerialManager:
             },
             "ts": time.time(),
         })
-
-    # ------------------------------------------------------------------
-    # Main loop
-    # ------------------------------------------------------------------
 
     async def run(self):
         self._running = True

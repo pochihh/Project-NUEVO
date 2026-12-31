@@ -66,7 +66,6 @@ def _load_model(robot_spec: mujoco.MjSpec, env_path: str | None) -> mujoco.MjMod
 
     env_spec = mujoco.MjSpec.from_file(env_path)
 
-    # Let the environment override the robot's floor geom and lighting.
     if env_spec.geom("floor") is not None:
         robot_floor = robot_spec.geom("floor")
         if robot_floor is not None:
@@ -88,7 +87,7 @@ class MujocoNuevoBridge(Node):
         profile = load_profile(self.declare_parameter("robot_config", "").value)
         self.declare_parameter("robot", "")
         self.declare_parameter("env", "env_empty.xml")
-        self.declare_parameter("cmd_timeout", 0.4)  # TODO: (MED) match with Arduino
+        self.declare_parameter("cmd_timeout", 0.4)
         self.declare_parameter("button_hold_s", 0.2)
 
         models_dir = os.path.join(
@@ -102,7 +101,6 @@ class MujocoNuevoBridge(Node):
         self.cmd_timeout = float(self.get_parameter("cmd_timeout").value)
         self.button_hold_s = float(self.get_parameter("button_hold_s").value)
 
-        # Load MuJoCo model and data
         self.model = _load_model(spec, env_path)
         self.data = mujoco.MjData(self.model)
         self.dt = self.model.opt.timestep
@@ -114,11 +112,9 @@ class MujocoNuevoBridge(Node):
             self.model, mujoco.mjtObj.mjOBJ_JOINT, "base_free"
         )
 
-        # qvel / qpos addresses for the base freejoint
         self.base_body_dof_adr = self.model.jnt_dofadr[self.base_free_id]
         self.base_body_qpos_adr = self.model.jnt_qposadr[self.base_free_id]
 
-        # Rangefinder sensors (unclipped in XML; bounded to RPLidar C1 hardware range)
         self.lidar_min_range = profile.sensors.lidar.min_range_mm / 1000
         self.lidar_max_range = profile.sensors.lidar.max_range_mm / 1000
         self._lidar_rays = [
@@ -128,7 +124,6 @@ class MujocoNuevoBridge(Node):
             and self.model.sensor_objtype[i] == mujoco.mjtObj.mjOBJ_SITE
         ]
 
-        # Mock Arduino firmware state (decoupled from ROS 2 and MuJoCo)
         drive = profile.drive
         self.arduino = MockArduino(odom_params=OdomParams(
             wheel_diameter_mm=drive.wheel_diameter_mm,
@@ -140,12 +135,10 @@ class MujocoNuevoBridge(Node):
         ))
         self._pending_buttons: queue.SimpleQueue[int] = queue.SimpleQueue()
 
-        # Optional direct /cmd_vel override (for manual teleop / debug)
         self._target_v = 0.0
         self._target_w = 0.0
         self._last_cmd_vel_s = -math.inf
 
-        # Initial base pose (z taken from XML so wheels sit on floor plane)
         self.x, self.y, self.z = (
             float(v)
             for v in self.model.qpos0[
@@ -156,8 +149,7 @@ class MujocoNuevoBridge(Node):
         self._write_base_pose_to_mujoco(v=0.0, w=0.0)
         mujoco.mj_forward(self.model, self.data)
 
-        # Precompute fixed bin index for each rangefinder ray in the lidar frame
-        # (LaserScan spans [-pi, pi) matching rplidar_c1_node and mock_lidar_node)
+        # Match the real scanner’s angular bins over [−π, π).
         self._scan_num_bins = len(self._lidar_rays)
         self._scan_angle_min = -math.pi
         if self._scan_num_bins > 0:
@@ -186,50 +178,41 @@ class MujocoNuevoBridge(Node):
             )
             self._lidar_ray_bins.append((adr, idx))
 
-        # Step counter so simulated time avoids floating-point drift
+        # Derive simulated time from whole steps to prevent drift.
         self._step_count = 0
 
-        # Rate-gating schedule (in simulated seconds)
         self._next_sys_state_s = 0.0
         self._next_kinematics_s = 0.0
         self._next_dc_state_s = 0.0
         self._next_io_input_s = 0.0
         self._next_scan_s = 0.0
 
-        # Sim / ROS 2 publishers
         self.odom_pub = self.create_publisher(Odometry, "/odom", 10)
         self.clock_pub = self.create_publisher(Clock, "/clock", 10)
         self.tf_broadcaster = TransformBroadcaster(self)
 
-        # Bridge / Arduino telemetry publishers expected by robot_node
         self.sys_state_pub = self.create_publisher(SystemState, "/sys_state", 10)
         self.odom_param_rsp_pub = self.create_publisher(SysOdomParamRsp, "/sys_odom_param_rsp", 10)
         self.sensor_kinematics_pub = self.create_publisher(SensorKinematics, "/sensor_kinematics", 10)
         self.dc_state_pub = self.create_publisher(DCStateAll, "/dc_state_all", 10)
         self.io_input_pub = self.create_publisher(IOInputState, "/io_input_state", 10)
 
-        # LiDAR publisher
         self.scan_pub = self.create_publisher(LaserScan, '/scan', 10) if profile.sensors.lidar.enabled else None
 
-        # Firmware state service
         self.create_service(SetFirmwareState, "/set_firmware_state", self.set_firmware_state_cb)
 
         self.create_subscription(SysCommand, "/sys_cmd", self.stop_cb, 10)
 
-        # Odometry command subscriptions
         self.create_subscription(SysOdomParamReq, "/sys_odom_param_req", self.odom_param_req_cb, 10)
         self.create_subscription(SysOdomParamSet, "/sys_odom_param_set", self.odom_param_set_cb, 10)
         self.create_subscription(SysOdomReset, "/sys_odom_reset", self.odom_reset_cb, 10)
 
-        # DC motor command subscriptions (velocity-only kinematic sim)
         self.create_subscription(DCEnable, "/dc_enable", self.dc_enable_cb, 10)
         self.create_subscription(DCSetVelocity, "/dc_set_velocity", self.dc_set_velocity_cb, 10)
 
-        # Optional direct Twist input for manual teleop / standalone testing
         self.create_subscription(Twist, "/cmd_vel", self.cmd_vel_cb, 10)
 
     def queue_button_press(self, button_id: int) -> None:
-        """Thread-safe queue for momentary button presses (1-based ID)."""
         self._pending_buttons.put(int(button_id))
 
     def _sim_stamp(self) -> Time:
@@ -283,7 +266,6 @@ class MujocoNuevoBridge(Node):
 
         self.scan_pub.publish(msg)
 
-
     def _write_base_pose_to_mujoco(self, v: float, w: float) -> None:
         self.data.qpos[self.base_body_qpos_adr : self.base_body_qpos_adr + 7] = [
             self.x,
@@ -302,8 +284,6 @@ class MujocoNuevoBridge(Node):
             0.0,
             w,
         ]
-
-    # ── Service & command callbacks ──────────────────────────────────────────
 
     def set_firmware_state_cb(
         self, req: SetFirmwareState.Request, rsp: SetFirmwareState.Response
@@ -350,7 +330,7 @@ class MujocoNuevoBridge(Node):
         self.theta = self.arduino.odom_params.initial_theta_rad
         self._write_base_pose_to_mujoco(v=0.0, w=0.0)
         mujoco.mj_forward(self.model, self.data)
-        self._next_kinematics_s = 0.0  # confirm reset on next publish tick
+        self._next_kinematics_s = 0.0
 
     def dc_enable_cb(self, msg: DCEnable) -> None:
         self.arduino.set_dc_mode(msg.motor_number, msg.mode, float(self.data.time))
@@ -365,12 +345,9 @@ class MujocoNuevoBridge(Node):
         self._target_w = float(msg.angular.z)
         self._last_cmd_vel_s = float(self.data.time)
 
-    # ── Simulation step & telemetry publishing ───────────────────────────────
-
     def compute_kinematics(self) -> None:
         sim_time = float(self.data.time)
 
-        # Apply queued viewer button presses and release expired ones
         while not self._pending_buttons.empty():
             bid = self._pending_buttons.get_nowait()
             self.arduino.press_button(bid, sim_time, hold_s=self.button_hold_s)
@@ -381,7 +358,6 @@ class MujocoNuevoBridge(Node):
             sim_time_s=sim_time,
             cmd_timeout_s=self.cmd_timeout,
         )
-        # Override with /cmd_vel for debugging / teleop
         if (sim_time - self._last_cmd_vel_s) <= self.cmd_timeout:
             v, w = self._target_v, self._target_w
 
@@ -398,12 +374,10 @@ class MujocoNuevoBridge(Node):
         stamp = self._sim_stamp()
         ts_us = int(sim_time * 1e6) & 0xFFFFFFFF
 
-        # Publish /clock
         clock_msg = Clock()
         clock_msg.clock = stamp
         self.clock_pub.publish(clock_msg)
 
-        # Ground-truth pose & twist of base_link from MuJoCo
         pos = self.data.xpos[self.base_body_id]
         quat = self.data.xquat[self.base_body_id]  # (w, x, y, z)
         qx, qy, qz, qw = quat[1], quat[2], quat[3], quat[0]
@@ -441,14 +415,12 @@ class MujocoNuevoBridge(Node):
         odom.twist.twist.linear.z = float(cvel[5])
         self.odom_pub.publish(odom)
 
-        # Publish /scan (10 Hz)
         if sim_time + 1e-9 >= self._next_scan_s:
             self._publish_scan(stamp)
             self._next_scan_s = self._advance_deadline(
                 self._next_scan_s, sim_time, 1.0 / _LIDAR_SCAN_HZ
             )
 
-        # Publish /sys_state (10 Hz in RUNNING/ERROR, 1 Hz in IDLE/ESTOP)
         if sim_time + 1e-9 >= self._next_sys_state_s:
             self._publish_sys_state(stamp)
             period = (
@@ -460,7 +432,6 @@ class MujocoNuevoBridge(Node):
                 self._next_sys_state_s, sim_time, period
             )
 
-        # Publish /sensor_kinematics (25 Hz in RUNNING, 10 Hz in IDLE)
         if sim_time + 1e-9 >= self._next_kinematics_s:
             lin_vel = self.data.sensor("body_lin_vel").data
             ang_vel = self.data.sensor("body_ang_vel").data
@@ -485,7 +456,6 @@ class MujocoNuevoBridge(Node):
                 self._next_kinematics_s, sim_time, period
             )
 
-        # Publish /dc_state_all (50 Hz)
         if sim_time + 1e-9 >= self._next_dc_state_s:
             self.dc_state_pub.publish(
                 to_dc_state_all(self.arduino.dc_state_all_dict(ts_us), stamp=stamp)
@@ -494,7 +464,6 @@ class MujocoNuevoBridge(Node):
                 self._next_dc_state_s, sim_time, 1.0 / DC_STATE_HZ
             )
 
-        # Publish /io_input_state (50 Hz)
         if sim_time + 1e-9 >= self._next_io_input_s:
             self.io_input_pub.publish(
                 to_io_input_state(
@@ -506,7 +475,6 @@ class MujocoNuevoBridge(Node):
             )
 
     def draw_lidar_rays(self, scn: mujoco.MjvScene) -> None:
-        """Render only in-range lidar hits into viewer.user_scn."""
         ngeom = 0
         for site_id, adr in self._lidar_rays:
             if ngeom >= scn.maxgeom:
@@ -515,7 +483,7 @@ class MujocoNuevoBridge(Node):
             if not (self.lidar_min_range <= dist <= self.lidar_max_range):
                 continue
             origin = self.data.site_xpos[site_id]
-            direction = self.data.site_xmat[site_id][2::3]  # local +Z axis in world frame
+            direction = self.data.site_xmat[site_id][2::3]
             end = origin + dist * direction
             geom = scn.geoms[ngeom]
             mujoco.mjv_initGeom(
@@ -557,14 +525,13 @@ def main(args=None):
                 node.draw_lidar_rays(viewer.user_scn)
             viewer.sync()
 
-            # Pace loop to real-time wall clock without cumulative drift
             next_tick += dt
             now = time.monotonic()
             sleep_s = next_tick - now
             if sleep_s > 0.0:
                 time.sleep(sleep_s)
             elif -sleep_s > max_lag_s:
-                # Reset schedule after a long stall to avoid an unbounded catch-up burst
+                # Discard the backlog after a stall to avoid a burst of updates.
                 next_tick = now
 
     node.destroy_node()

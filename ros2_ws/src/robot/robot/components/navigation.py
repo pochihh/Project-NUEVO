@@ -25,19 +25,15 @@ class MotionHandle:
         self._cancel = cancel_event
 
     def wait(self, timeout: float = None) -> bool:
-        """Block until motion finishes. Returns True if finished before timeout."""
         return self._finished.wait(timeout=timeout)
 
     def is_finished(self) -> bool:
-        """Non-blocking poll. Returns True once the motion slot is released."""
         return self._finished.is_set()
 
     def is_done(self) -> bool:
-        """Backward-compatible alias for is_finished()."""
         return self.is_finished()
 
     def cancel(self) -> None:
-        """Abort this motion command. The robot will stop."""
         self._cancel.set()
 
 
@@ -46,7 +42,6 @@ def _dist2d(x1: float, y1: float, x2: float, y2: float) -> float:
 
 
 def _wrap_angle(a: float) -> float:
-    """Wrap angle to [−π, π]."""
     return (a + math.pi) % (2.0 * math.pi) - math.pi
 
 
@@ -133,7 +128,6 @@ class Navigation(Component):
             raise
 
     def get_virtual_target(self) -> tuple[float, float] | None:
-        """Return the current leashed APF virtual target in the active user unit."""
         with self._lock:
             target = self._virtual_target_mm
         if target is None:
@@ -150,12 +144,6 @@ class Navigation(Component):
         blocking: bool = True,
         timeout: float = None,
     ) -> MotionHandle:
-        """
-        Navigate to (x, y) at the given speed using pure-pursuit steering.
-
-        Always returns a MotionHandle.
-        blocking=True waits before returning the handle.
-        """
         x_mm = x * self._robot._unit.value
         y_mm = y * self._robot._unit.value
         vel_mm = velocity * self._robot._unit.value
@@ -178,7 +166,6 @@ class Navigation(Component):
         blocking: bool = True,
         timeout: float = None,
     ) -> MotionHandle:
-        """Navigate by (dx, dy) relative to current pose."""
         cur_x, cur_y, _ = self._robot.odometry._get_pose()
         return self._move_to(
             cur_x + dx,
@@ -201,19 +188,6 @@ class Navigation(Component):
         *,
         advance_radius: float | None = None,
     ) -> MotionHandle:
-        """
-        Follow an ordered waypoint path with pure pursuit.
-
-        waypoints           — [(x, y), ...] in the current user unit system
-        velocity            — maximum forward speed in user units/s
-        lookahead           — lookahead distance in user units
-        tolerance           — goal tolerance in user units
-        advance_radius      — optional intermediate waypoint acceptance radius
-                              in user units; defaults to tolerance
-        max_angular_rad_s   — angular-rate clamp in rad/s
-
-        Always returns a MotionHandle.
-        """
         if not waypoints:
             raise ValueError("waypoints must not be empty")
 
@@ -252,7 +226,6 @@ class Navigation(Component):
         *,
         advance_radius: float | None = None,
     ) -> MotionHandle:
-        """Follow waypoints using the configured chassis footprint and tracked disks."""
         if not waypoints:
             raise ValueError("waypoints must not be empty")
 
@@ -308,14 +281,6 @@ class Navigation(Component):
         leash_half_angle_deg: float | None = None,
         timeout: float = None,
     ) -> MotionHandle:
-        """
-        Navigate to one goal using a leashed APF virtual target.
-
-        The virtual target runs a point-based APF simulation in world frame,
-        constrained to remain inside a forward leash cone relative to the robot.
-        The real robot tracks that moving target with a single-point
-        pure-pursuit-derived controller.
-        """
         goal_x_mm = float(x) * self._robot._unit.value
         goal_y_mm = float(y) * self._robot._unit.value
         vel_mm = float(velocity) * self._robot._unit.value
@@ -365,13 +330,11 @@ class Navigation(Component):
         return self._start_nav(target, blocking, timeout)
 
     def _is_moving(self) -> bool:
-        """True if a navigation command is active."""
         with self._nav_lock:
             nav_thread = self._nav_thread
         return nav_thread is not None and nav_thread.is_alive()
 
     def _cancel_motion(self) -> None:
-        """Abort any active navigation command. The robot stops."""
         self._nav_cancel.set()
         with self._nav_lock:
             nav_thread = self._nav_thread
@@ -387,7 +350,6 @@ class Navigation(Component):
         self._nav_cancel.clear()
 
     def _start_nav(self, target_fn, blocking: bool, timeout: float) -> MotionHandle:
-        """Start a new navigation thread. Only one base-motion command may run at a time."""
         with self._nav_lock:
             if self._nav_thread is not None and self._nav_thread.is_alive():
                 raise RuntimeError("Another motion is still running")
@@ -432,7 +394,6 @@ class Navigation(Component):
         max_angular_rad_s: float = 1.0,
         update_hz: float = float(DEFAULT_NAV_HZ),
     ) -> None:
-        """Navigation thread body: pure-pursuit to an ordered list of waypoints (mm)."""
         from robot.algorithms.path_planner import PurePursuitPlanner
 
         planner = PurePursuitPlanner(
@@ -464,13 +425,6 @@ class Navigation(Component):
         robot_half_width_mm: float,
         update_hz: float = float(DEFAULT_NAV_HZ),
     ) -> None:
-        """Navigation thread body: APF path following via sequential single-goal APF.
-
-        ``APFPlanner`` itself is a single-goal planner. This wrapper advances
-        through the remaining waypoint list and asks APF for the velocity
-        command toward the current goal waypoint while avoiding the live lidar
-        obstacle cloud.
-        """
         from robot.algorithms.path_planner import APFPlanner
 
         planner = APFPlanner(
@@ -486,7 +440,6 @@ class Navigation(Component):
         remaining_path = list(waypoints_mm)
         dt = 1.0 / update_hz
 
-        # Fetch radius: rep_range clearance off the farthest rectangle corner.
         fetch_radius_mm = (
             repulsion_range_mm
             + robot_front_mm
@@ -605,7 +558,6 @@ class Navigation(Component):
         tolerance_mm: float,
         update_hz: float = float(DEFAULT_NAV_HZ),
     ) -> None:
-        """Shared path-following loop for pure pursuit and APF planners."""
         remaining_path = list(waypoints_mm)
         dt = 1.0 / update_hz
 
@@ -639,7 +591,7 @@ class Navigation(Component):
         y_mm: float,
         advance_radius_mm: float,
     ) -> list[tuple[float, float]]:
-        """Drop intermediate waypoints once within advance_radius; never drop the last."""
+        """Keep the final waypoint until the robot reaches the goal tolerance."""
         while len(remaining_path) > 1:
             next_x_mm, next_y_mm = remaining_path[0]
             if _dist2d(x_mm, y_mm, next_x_mm, next_y_mm) > advance_radius_mm:
@@ -648,8 +600,6 @@ class Navigation(Component):
         return remaining_path
 
     def _sleep_with_cancel(self, seconds: float) -> bool:
-        """Wait for up to seconds, waking early if motion is cancelled.
-        Returns True on full interval, False on cancel."""
         return not self._nav_cancel.wait(timeout=seconds)
 
     def _set_virtual_target_world_mm(self, target_mm: tuple[float, float] | None) -> None:

@@ -6,6 +6,7 @@ from sensor_msgs.msg import LaserScan
 import numpy as np
 import matplotlib.pyplot as plt
 
+
 class LidarSubscriber(Node):
     def __init__(self):
         super().__init__('scan_visualizer')
@@ -22,12 +23,10 @@ class LidarSubscriber(Node):
         angles = np.arange(msg.angle_min, msg.angle_max+msg.angle_increment, msg.angle_increment)
         ranges = np.array(msg.ranges)
 
-        # Filter invalid values
         valid = np.isfinite(ranges)
         angles = angles[valid]
         ranges = ranges[valid]
 
-        # Convert to Cartesian
         x = ranges * np.cos(angles)
         y = ranges * np.sin(angles)
 

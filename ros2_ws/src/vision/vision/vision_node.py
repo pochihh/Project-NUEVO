@@ -24,14 +24,10 @@ from vision.timing_utils import FixedRateScheduler
 from vision.traffic_light import classify_traffic_light_color
 
 
-# User-facing COCO class filter.
-# Add standard COCO names here, matching data/yolo26n_ncnn_imgsz_416/metadata.yaml.
 CLASSES_OF_INTEREST = [
     "traffic light",
     "stop sign",
     "person",
-    # "car",
-    # "bus",
 ]
 
 DEFAULT_CLASS_FILTER = ",".join(CLASSES_OF_INTEREST)
@@ -197,7 +193,7 @@ class VisionNode(Node):
 
             scheduler.wait_until_ready()
 
-            ok, frame = self._camera.read() # frame is a numpy array
+            ok, frame = self._camera.read()
             if not ok or frame is None:
                 self._camera.handle_read_failure()
                 scheduler.reset()
@@ -208,7 +204,7 @@ class VisionNode(Node):
             try:
                 yolo_detections = self._infer_yolo_detections(frame)
                 yellow_block_detections, yellow_block_overlays = self._detect_yellow_block(frame)
-                
+
                 for detection in yolo_detections:
                     object_crop = frame[
                         detection.y : detection.y + detection.height,
@@ -218,20 +214,19 @@ class VisionNode(Node):
                     if detection.class_name == "traffic light":
                         traffic_light_crop = object_crop
                         color_label, color_score = classify_traffic_light_color(traffic_light_crop)
-                        
-                        # Add attribute to the detection result; we add color here as an example
+
                         detection.add_attribute("color", color_label, color_score)
 
                     elif detection.class_name == "stop sign":
                         stop_sign_crop = object_crop
                         visibility_label, visibility_score = classify_stop_sign_visibility(stop_sign_crop)
                         detection.add_attribute("visibility", visibility_label, visibility_score)
-                        
+
                     elif detection.class_name == "person":
                         person_crop = object_crop
                         face_lighting_label, face_lighting_score = classify_person_face_lighting(person_crop)
                         detection.add_attribute("face_lighting", face_lighting_label, face_lighting_score)
-                
+
                 all_detections = yolo_detections + yellow_block_detections
 
                 message = self._build_detection_array_msg(

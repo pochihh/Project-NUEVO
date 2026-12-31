@@ -53,13 +53,13 @@ class Buttons(Component):
                     ev.set()
 
     def pressed(self, button: int) -> bool:
-        """Non-blocking: current state of button button (1–10)."""
+        """Read the current level of a button numbered 1–10."""
         button = require_id("button", button, 1, BUTTON_COUNT)
         with self._lock:
             return bool((self._buttons >> (button - 1)) & 1)
 
     def was_pressed(self, button: int, consume: bool = True) -> bool:
-        """Return True once per rising edge seen on button."""
+        """Read a latched press and consume it by default."""
         button = require_id("button", button, 1, BUTTON_COUNT)
         mask = 1 << (button - 1)
         with self._lock:
@@ -69,7 +69,7 @@ class Buttons(Component):
             return pressed
 
     def wait_for_button(self, button_id: int, timeout: float = None) -> bool:
-        """Blocking: wait until button_id transitions from not-pressed to pressed."""
+        """Wait for a press or return immediately if the button is held."""
         button_id = require_id("button_id", button_id, 1, BUTTON_COUNT)
         with self._lock:
             if (self._buttons >> (button_id - 1)) & 1:
@@ -83,13 +83,13 @@ class Buttons(Component):
         return pressed
 
     def get_limit(self, limit_id: int) -> bool:
-        """Non-blocking: current state of limit switch limit_id (1–8)."""
+        """Read the current level of a limit switch numbered 1–8."""
         limit_id = require_id("limit_id", limit_id, 1, LIMIT_COUNT)
         with self._lock:
             return bool((self._limits >> (limit_id - 1)) & 1)
 
     def was_limit_triggered(self, limit_id: int, consume: bool = True) -> bool:
-        """Return True once per rising edge seen on limit_id."""
+        """Read a latched switch event and consume it by default."""
         limit_id = require_id("limit_id", limit_id, 1, LIMIT_COUNT)
         mask = 1 << (limit_id - 1)
         with self._lock:
@@ -99,7 +99,7 @@ class Buttons(Component):
             return triggered
 
     def wait_for_limit(self, limit_id: int, timeout: float = None) -> bool:
-        """Blocking: wait until limit switch limit_id is triggered."""
+        """Wait for the limit switch to trigger or return immediately if already active."""
         limit_id = require_id("limit_id", limit_id, 1, LIMIT_COUNT)
         with self._lock:
             if (self._limits >> (limit_id - 1)) & 1:
@@ -135,13 +135,7 @@ class LEDs(Component):
         period_ms: int | None = None,
         duty_cycle: int = 500,
     ) -> None:
-        """
-        Control an onboard LED.
-        When mode is omitted, brightness 0 maps to OFF and non-zero maps to steady ON.
-        Explicit modes: OFF=0, ON=1, BLINK=2, BREATHE=3, PWM=4.
-        BLINK and BREATHE default to 1000 ms period when none is supplied.
-        duty_cycle is in permille (0–1000).
-        """
+        """Set LED brightness from 0 to 255. Blink and PWM duty cycles use parts per thousand."""
         led_id = require_id("led", led, 0, 4)
         clamped_brightness = max(0, min(255, int(brightness)))
         resolved_mode = (
@@ -160,7 +154,7 @@ class LEDs(Component):
         self._ros.led.publish(msg)
 
     def set_neopixel(self, index: int, red: int, green: int, blue: int) -> None:
-        """Set a NeoPixel LED color. index is 0-based."""
+        """Set a NeoPixel colour by zero-based index."""
         msg = IOSetNeopixel()
         msg.index = index
         msg.red = red

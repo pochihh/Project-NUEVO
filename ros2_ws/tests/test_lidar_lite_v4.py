@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""
-Simple Raspberry Pi I2C test for Garmin / SparkFun LIDAR-Lite v4.
-
-This uses the same basic register sequence as the Arduino library:
-  1. write 0x04 to ACQ_COMMANDS (0x00) to trigger a measurement
-  2. poll STATUS (0x01) bit0 until BUSY clears
-  3. read FULL_DELAY_LOW/HIGH (0x10/0x11) for the distance in cm
-
-Usage:
-    python3 test_lidar_lite_v4.py
-    python3 test_lidar_lite_v4.py --bus 1 --address 0x62 --rate 10 --count 20
-
-Requirements:
-    pip install smbus2
-"""
+"""Read LIDAR-Lite v4 distances in centimetres over I²C."""
 
 from __future__ import annotations
 

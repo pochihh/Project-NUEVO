@@ -49,10 +49,7 @@ class Vision(Component):
             self._vision_last_time = time.monotonic()
 
     def detections(self, class_name: str | None = None) -> list[dict[str, object]]:
-        """Return the latest cached vision detections.
-
-        Each detection is a dict with keys: class_name, confidence, bbox, attributes.
-        """
+        """Return the latest detections with class, confidence, bounding box and attributes."""
         with self._lock:
             detections = [dict(det) for det in self._vision_detections]
         if class_name is None:
@@ -75,7 +72,7 @@ class Vision(Component):
         default: str | None = None,
         min_confidence: float = 0.0,
     ) -> str | None:
-        """Return the highest-confidence attribute value for a matching detection."""
+        """Read an attribute from the most confident matching detection."""
         best_confidence = -1.0
         best_value = default
         with self._lock:

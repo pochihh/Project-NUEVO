@@ -1,26 +1,4 @@
-"""
-Robot GPS node.
-
-Receives global ArUco localizer detections from the Jetson Nano over a TCP
-connection and re-publishes them on /tag_detections in the local ROS2 domain.
-
-Why TCP instead of ROS2 DDS:
-    The lab WiFi access point performs NAT for WiFi clients (robots).  The
-    Jetson (wired Ethernet) cannot initiate connections back to a WiFi client.
-    By having the robot *connect to* the Jetson's TCP server (port 7777),
-    the NAT table is established by the outbound connection and the Jetson
-    can push data back over the same socket.  No network-admin changes needed.
-
-Parameters
-----------
-jetson_ip  : str  (default "192.168.8.120")
-    IP address of the Jetson running the global_gps stack.
-jetson_port : int  (default 7777)
-    TCP port of the Jetson's detection push server.
-
-Topic published  (visible locally on this machine):
-    /tag_detections  (bridge_interfaces/msg/TagDetectionArray)
-"""
+"""The robot opens the TCP connection because lab Wi-Fi uses NAT. Relay tag detections to ROS."""
 
 from __future__ import annotations
 
@@ -45,12 +23,10 @@ _RELIABLE_QOS = QoSProfile(
     reliability=ReliabilityPolicy.RELIABLE,
 )
 
-_RECONNECT_DELAY = 3.0  # seconds between reconnect attempts
+_RECONNECT_DELAY = 3.0
 
 
 class RobotGpsNode(Node):
-    """Receive global GPS detections from Jetson via TCP and republish locally."""
-
     def __init__(self) -> None:
         super().__init__("robot_gps")
 
@@ -80,10 +56,7 @@ class RobotGpsNode(Node):
         )
         self._recv_thread.start()
 
-    # ── TCP receive loop ──────────────────────────────────────────────────
-
     def _recv_loop(self) -> None:
-        """Connect to Jetson TCP server and receive line-delimited JSON."""
         while rclpy.ok():
             try:
                 sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -115,7 +88,6 @@ class RobotGpsNode(Node):
             time.sleep(_RECONNECT_DELAY)
 
     def _handle_line(self, line: str) -> None:
-        """Parse one JSON detection line and publish to /tag_detections."""
         line = line.strip()
         if not line:
             return

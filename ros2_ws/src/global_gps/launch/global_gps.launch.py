@@ -1,14 +1,4 @@
-"""
-Launch file for the Global GPS stack on the Jetson Nano.
-
-Starts:
-  1. realsense2_camera  — RealSense D4xx driver (colour + aligned depth)
-  2. ground_localizer   — ArUco field localizer, publishes /global_gps/tag_detections
-
-Usage (inside the Jetson Docker container):
-    ros2 launch global_gps global_gps.launch.py
-    ros2 launch global_gps global_gps.launch.py marker_size:=0.15 corner_ids:=[0,1,2,3]
-"""
+"""Launch the RealSense camera and ground localizer."""
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
@@ -19,7 +9,6 @@ from ament_index_python.packages import get_package_share_directory
 
 
 def generate_launch_description() -> LaunchDescription:
-    # ── Launch arguments ──────────────────────────────────────────────────
     marker_size_arg = DeclareLaunchArgument(
         "marker_size",
         default_value="0.10",
@@ -41,7 +30,6 @@ def generate_launch_description() -> LaunchDescription:
         description="TCP port for the robot push server (NAT-friendly delivery).",
     )
 
-    # ── RealSense camera driver ───────────────────────────────────────────
     realsense_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource([
             get_package_share_directory("realsense2_camera"),
@@ -54,13 +42,11 @@ def generate_launch_description() -> LaunchDescription:
             "enable_infra2": "false",
             # Align depth to colour frame so pixel coordinates match.
             "align_depth.enable": "true",
-            # Publish at camera native rate (typically 30 Hz).
             "rgb_camera.color_profile": "640x480x30",
             "depth_module.depth_profile": "640x480x30",
         }.items(),
     )
 
-    # ── Ground localizer node ─────────────────────────────────────────────
     localizer_node = Node(
         package="global_gps",
         executable="ground_localizer",

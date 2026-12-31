@@ -16,18 +16,11 @@ Point2D = tuple[float, float]
 WallSegment = tuple[Point2D, Point2D]
 CylinderObstacle = tuple[float, float, float]
 
-# Obstacle list specified as tuples of (x, y, radius) in mm
-OBSTACLES_MM: list[CylinderObstacle] = [
-    # (-400.0, 500.0, 100.0),
-    # (400.0, 1500.0, 100.0),
-    # (-400.0, 2500.0, 100.0),
-]
+# Each obstacle is (x, y, radius) in mm.
+OBSTACLES_MM: list[CylinderObstacle] = []
 
-# Wall list specified as tuples of (x, y) endpoint tuples in mm
-WALLS_MM: list[WallSegment] = [
-    # ((-1000.0, 0.0), (-1000.0, 3000.0)),
-    # ((1000.0, 0.0), (1000.0, 3000.0)),
-]
+# Each wall joins two (x, y) points in mm.
+WALLS_MM: list[WallSegment] = []
 
 
 def main() -> None:
@@ -36,7 +29,6 @@ def main() -> None:
     spec.compiler.degree = False
     spec.option.timestep = 0.01
 
-    # Override light and floor from robot.xml
     spec.worldbody.add_geom(
         name="floor",
         type=mujoco.mjtGeom.mjGEOM_PLANE,
@@ -45,7 +37,6 @@ def main() -> None:
     )
     spec.worldbody.add_light(pos=[0.0, 0.0, 3.0], castshadow=False)
 
-    # Generate obstacles
     for i, (x_mm, y_mm, r_mm) in enumerate(OBSTACLES_MM):
         if r_mm <= 0.0:
             raise ValueError(f"obstacle_{i} radius must be positive, got {r_mm} mm")
@@ -57,7 +48,6 @@ def main() -> None:
             rgba=OBSTACLE_RGBA,
         )
 
-    # Generate walls
     for i, ((x1_mm, y1_mm), (x2_mm, y2_mm)) in enumerate(WALLS_MM):
         x1, y1 = x1_mm * MM_TO_M, y1_mm * MM_TO_M
         x2, y2 = x2_mm * MM_TO_M, y2_mm * MM_TO_M

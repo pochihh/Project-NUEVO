@@ -3,11 +3,7 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description():
-    """Start the C1 scanner and robot program with the existing bridge.
-
-    Confirm one /bridge and review main.py with an instructor before launch.
-    This starts the current robot program and can cause motion. Review the selected robot profile first.
-    """
+    """Start one bridge first. The selected program can move the robot."""
     return LaunchDescription([
         Node(
             package="rplidar_ros",

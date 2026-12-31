@@ -1,24 +1,5 @@
 #!/usr/bin/env python3
-"""
-I2C Scanner - Detect all I2C devices on the bus
-
-This script scans all possible I2C addresses (0x03 to 0x77)
-and reports which devices respond.
-
-Usage:
-    python3 i2c_scanner.py [bus_number]
-
-    bus_number: I2C bus to scan (default: 1)
-                - Raspberry Pi 5: usually bus 1
-                - Check with: ls /dev/i2c-*
-
-Examples:
-    python3 i2c_scanner.py        # Scan bus 1
-    python3 i2c_scanner.py 0      # Scan bus 0
-
-Requirements:
-    pip install smbus2
-"""
+"""Probe non-reserved I²C addresses on the selected Raspberry Pi bus."""
 
 import sys
 import time
@@ -32,15 +13,6 @@ except ImportError:
 
 
 def scan_i2c_bus(bus_number=1):
-    """
-    Scan I2C bus for devices
-
-    Args:
-        bus_number: I2C bus number (default: 1)
-
-    Returns:
-        List of addresses where devices were found
-    """
     print(f"Scanning I2C bus {bus_number}...")
     print("     0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f")
 
@@ -54,21 +26,18 @@ def scan_i2c_bus(bus_number=1):
                 for col in range(16):
                     address = row + col
 
-                    # Skip reserved addresses
                     if address < 0x03 or address > 0x77:
                         print("   ", end="")
                         continue
 
                     try:
-                        # Try to read from the device
                         bus.read_byte(address)
                         print(f"{address:02x} ", end="")
                         found_devices.append(address)
                     except OSError:
-                        # No device at this address
                         print("-- ", end="")
 
-                print()  # New line after each row
+                print()
 
         return found_devices
 
@@ -90,15 +59,6 @@ def scan_i2c_bus(bus_number=1):
 
 
 def identify_common_devices(address):
-    """
-    Identify common I2C devices by address
-
-    Args:
-        address: I2C address (integer)
-
-    Returns:
-        String describing possible device
-    """
     common_devices = {
         0x20: "PCF8574 I/O Expander / MCP23008",
         0x21: "PCF8574 I/O Expander / MCP23008",
@@ -123,9 +83,7 @@ def identify_common_devices(address):
 
 
 def main():
-    """Main function"""
-    # Get bus number from command line argument
-    bus_number = 1  # Default to bus 1
+    bus_number = 1
 
     if len(sys.argv) > 1:
         try:
@@ -140,7 +98,6 @@ def main():
     print("=" * 60)
     print()
 
-    # Scan the bus
     found_devices = scan_i2c_bus(bus_number)
 
     print()

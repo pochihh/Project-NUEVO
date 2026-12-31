@@ -9,11 +9,10 @@ import numpy as np
 from robot import Robot
 from robot.internal.constants import DEFAULT_FSM_HZ
 
-SPIN_ANGLE_DEG = 180.0  # degrees — in-place sweep to record heading fusion
-ANGULAR_DEG_S = 20.0  # deg/s — CCW positive
-ORIENTATION_FUSION_ALPHA = 1  # complementary-filter magnetometer weight
+SPIN_ANGLE_DEG = 180.0
+ANGULAR_DEG_S = 20.0
+ORIENTATION_FUSION_ALPHA = 1
 
-# Derived motion duration for the in-place spin
 _SPIN_DURATION_S = abs(SPIN_ANGLE_DEG / ANGULAR_DEG_S)
 
 
@@ -25,12 +24,7 @@ _PLOT_PATH = (
 )
 
 
-# Data collection helpers
-
-
 class _Record:
-    """Lightweight ring-buffer replacement — just appends to lists."""
-
     def __init__(self) -> None:
         self.t: list[float] = []
         self.x: list[float] = []
@@ -45,7 +39,6 @@ class _Record:
         self.odom_deg.append(odom_deg)
         self.fused_deg.append(fused_deg)
 
-    # Convenience: arrays for numpy/matplotlib
     def arrays(self):
         return (
             np.array(self.t),
@@ -56,11 +49,7 @@ class _Record:
         )
 
 
-# In-place spin
-
-
 def _spin_in_place(robot: Robot, rec: _Record) -> None:
-    """Command the robot to spin in place and record sensor data."""
     total_duration = _SPIN_DURATION_S
     period = 1.0 / float(DEFAULT_FSM_HZ)
 
@@ -101,14 +90,10 @@ def _spin_in_place(robot: Robot, rec: _Record) -> None:
     print("[orientation_fusion_demo] In-place spin complete — stopping.")
 
 
-# Plotting
-
-
 def _plot_results(rec: _Record) -> None:
     t, x, y, odom_deg, fused_deg = rec.arrays()
 
-    # Unwrap both heading traces before differencing so the correction is
-    # continuous even when either trace crosses the ±180° boundary.
+    # Unwrap each heading first to avoid a spurious jump at ±180°.
     correction = np.degrees(np.unwrap(np.radians(fused_deg))) - np.degrees(
         np.unwrap(np.radians(odom_deg))
     )

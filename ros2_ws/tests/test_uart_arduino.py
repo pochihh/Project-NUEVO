@@ -1,31 +1,5 @@
 #!/usr/bin/env python3
-"""
-test_uart_arduino.py - UART Link-Quality Test
-
-Measures communication quality in both directions:
-  Arduino → RPi : decode_errors / total_frames  (CRC/framing failures)
-  RPi → Arduino : uartRxErrors field in SYS_STATUS (firmware counter)
-  Link quality  : EXCELLENT <0.1% | GOOD <1% | MARGINAL <5% | FAIL ≥5%
-
-Usage:
-    python3 test_uart_arduino.py [--port /dev/ttyAMA0] [--baud 1000000]
-
-Baud sweep (run once at each rate):
-    python3 test_uart_arduino.py --baud 115200
-    python3 test_uart_arduino.py --baud 230400
-    python3 test_uart_arduino.py --baud 500000
-    python3 test_uart_arduino.py --baud 1000000
-    python3 test_uart_arduino.py --baud 2000000
-
-Stats auto-print every 5 s. Commands: s=stats  q=quit
-
-Hardware:
-    Arduino Serial2 (pin 16 TX, pin 17 RX) → level shifter → RPi /dev/ttyAMA0
-    Arduino USB Serial0 shows Arduino-side debug (open in a second terminal)
-
-Requirements:
-    pip3 install pyserial
-"""
+"""Test the Pi UART link through a level shifter with the matching Arduino test sketch."""
 
 import os
 import sys
@@ -41,35 +15,29 @@ except ImportError:
     print("ERROR: pyserial not installed. Run: pip3 install pyserial")
     sys.exit(1)
 
-# Add the src directory to path so we can import the codec and type defs
 sys.path.insert(0, '../src')
 
 from tlvcodec.src.encoder import Encoder
 from tlvcodec.src.decoder import Decoder, DecodeErrorCode
 from TLV_TypeDefs import SYS_HEARTBEAT, SYS_STATUS, TLV_NAMES
 
-# ============================================================================
-# CONFIGURATION
-# ============================================================================
-
 DEFAULT_PORT       = '/dev/ttyAMA0'
-DEFAULT_BAUD       = 1000000         # Must match RPI_BAUD_RATE in config.h
+DEFAULT_BAUD       = 1000000         # Match the baud rate of the test sketch.
 DEVICE_ID          = 0x01
-HEARTBEAT_INTERVAL = 0.2             # seconds; Arduino liveness timeout = 500 ms
-STATS_INTERVAL     = 5.0             # auto-print quality report every N seconds
+HEARTBEAT_INTERVAL = 0.2
+STATS_INTERVAL     = 5.0
 ENABLE_CRC         = True
 
-# ============================================================================
-# PAYLOAD STRUCTS  (must match TLV_Payloads.h exactly — same field order/types)
-# ============================================================================
+# Field order and widths must match TLV_Payloads.h.
+
 
 class PayloadHeartbeat(ctypes.Structure):
     _pack_ = 1
     _fields_ = [
-        ("timestamp", ctypes.c_uint32),   # RPi milliseconds since boot
+        ("timestamp", ctypes.c_uint32),
         ("flags",     ctypes.c_uint8),    # Reserved — set 0
     ]
-# 5 bytes
+
 
 class PayloadSystemStatus(ctypes.Structure):
     _pack_ = 1
@@ -89,24 +57,19 @@ class PayloadSystemStatus(ctypes.Structure):
         ("loopTimeAvgUs",       ctypes.c_uint16),
         ("loopTimeMaxUs",       ctypes.c_uint16),
         ("uartRxErrors",        ctypes.c_uint16),
-        # ("wheelDiameterMm",     ctypes.c_float),
-        # ("wheelBaseMm",         ctypes.c_float),
         ("motorDirMask",        ctypes.c_uint8),
         ("neoPixelCount",       ctypes.c_uint8),
         ("heartbeatTimeoutMs",  ctypes.c_uint16),
         ("limitSwitchMask",     ctypes.c_uint16),
         ("stepperHomeLimitGpio",ctypes.c_uint8 * 4),
     ]
-# 48 bytes
+
 
 assert ctypes.sizeof(PayloadSystemStatus) == 40, \
     f"PayloadSystemStatus size wrong: {ctypes.sizeof(PayloadSystemStatus)}"
 
 SYS_STATE_NAMES = {0: "INIT", 1: "IDLE", 2: "RUNNING", 3: "ERROR", 4: "ESTOP"}
 
-# ============================================================================
-# UART TEST CLASS
-# ============================================================================
 
 class UARTTest:
     def __init__(self, port: str, baudrate: int):
@@ -129,8 +92,6 @@ class UARTTest:
             'arduino_uart_rx_errors_current':     0,
         }
 
-    # ---- Connection ----
-
     def connect(self) -> bool:
         try:
             print(f"[UART] Opening {self.port} @ {self.baudrate} baud...")
@@ -150,8 +111,6 @@ class UARTTest:
             self.ser.close()
             print("[UART] Disconnected")
 
-    # ---- TX ----
-
     def send_heartbeat(self):
         p = PayloadHeartbeat()
         p.timestamp = int(time.time() * 1000) & 0xFFFFFFFF
@@ -161,8 +120,6 @@ class UARTTest:
         length, buffer = self.encoder.wrapupBuffer()
         self.ser.write(buffer[:length])
         self.stats['heartbeats_sent'] += 1
-
-    # ---- RX ----
 
     def _process_incoming(self):
         if self.ser.in_waiting > 0:
@@ -195,8 +152,6 @@ class UARTTest:
                 print(f"  [SYS_STATUS] baseline uartRxErrors={s.uartRxErrors} "
                       f"(pre-connection noise — delta will track errors from now on)")
         self.stats['arduino_uart_rx_errors_current'] = s.uartRxErrors
-
-    # ---- Quality report ----
 
     def _quality_label(self, error_rate_pct: float) -> str:
         if error_rate_pct == 0.0:
@@ -246,8 +201,6 @@ class UARTTest:
         print("=" * 58)
         print()
 
-    # ---- Main loop ----
-
     def run(self):
         if not self.connect():
             return
@@ -285,7 +238,7 @@ class UARTTest:
                     elif cmd:
                         print(f"Unknown command: '{cmd}' (s=stats  q=quit)")
 
-                time.sleep(0.01)  # 100 Hz poll loop
+                time.sleep(0.01)
 
         except KeyboardInterrupt:
             print("\n[Test] Interrupted by user")
@@ -293,9 +246,6 @@ class UARTTest:
             self.print_stats()
             self.disconnect()
 
-# ============================================================================
-# MAIN
-# ============================================================================
 
 def main():
     parser = argparse.ArgumentParser(
@@ -307,6 +257,7 @@ def main():
     args = parser.parse_args()
 
     UARTTest(port=args.port, baudrate=args.baud).run()
+
 
 if __name__ == '__main__':
     main()

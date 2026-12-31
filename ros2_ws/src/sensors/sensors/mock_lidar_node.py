@@ -1,19 +1,4 @@
-"""
-Mock RPLidar node for VM/desktop development (no hardware required).
-
-Publishes a synthetic sensor_msgs/LaserScan on /scan by ray-casting against
-a configurable list of circular obstacles in world frame. The robot's current
-pose is consumed from /sensor_kinematics so the simulated scan changes as the
-(mock) robot moves.
-
-Obstacles are defined as (x_mm, y_mm, radius_mm) tuples in world frame at the
-top of this file. Edit OBSTACLES to match your test scenario.
-
-Enable via environment variable:
-    NUEVO_MOCK_LIDAR=1
-
-Auto-started by bridge.launch.py when that variable is set.
-"""
+"""Ray-cast circular obstacles in the world frame and publish a simulated scan."""
 
 from __future__ import annotations
 
@@ -29,21 +14,15 @@ from sensor_msgs.msg import LaserScan
 
 from bridge_interfaces.msg import SensorKinematics
 
-# ---------------------------------------------------------------------------
-# Simulated world-frame obstacles — edit to match your test scenario.
-# Each entry: (x_mm, y_mm, radius_mm)
-# ---------------------------------------------------------------------------
+# Each world-frame obstacle is (x_mm, y_mm, radius_mm).
 OBSTACLES: list[tuple[float, float, float]] = [
     (600.0,  400.0, 120.0),
     (1100.0, 700.0, 150.0),
     (300.0,  900.0,  80.0),
 ]
 
-# ---------------------------------------------------------------------------
-# Lidar hardware constants — must match real RPLidar + robot configuration
-# ---------------------------------------------------------------------------
-_ANGLE_MIN       = -math.pi   # rad  — full 360° scan
-_ANGLE_MAX       =  math.pi   # rad
+_ANGLE_MIN       = -math.pi
+_ANGLE_MAX       =  math.pi
 _NUM_POINTS      = 360
 _SCAN_RATE_HZ    = 10.0
 
@@ -71,7 +50,6 @@ class MockLidarNode(Node):
         )
         self._timer = self.create_timer(1.0 / _SCAN_RATE_HZ, self._publish_scan)
 
-        # Robot pose in world frame (mm, mm, rad) — updated from odometry
         self._rx_mm: float = 0.0
         self._ry_mm: float = 0.0
         self._rtheta: float = 0.0
@@ -83,13 +61,11 @@ class MockLidarNode(Node):
             f'{_NUM_POINTS} pts @ {_SCAN_RATE_HZ:.0f} Hz'
         )
 
-    # ------------------------------------------------------------------
     def _on_kinematics(self, msg: SensorKinematics) -> None:
         self._rx_mm  = float(msg.x)
         self._ry_mm  = float(msg.y)
         self._rtheta = float(msg.theta)
 
-    # ------------------------------------------------------------------
     def _publish_scan(self) -> None:
         ranges = self._raycast()
 
@@ -108,20 +84,14 @@ class MockLidarNode(Node):
 
         self._pub.publish(msg)
 
-    # ------------------------------------------------------------------
     def _raycast(self) -> np.ndarray:
-        """
-        For each scan angle, find the nearest circular obstacle and return
-        the ray distance in metres. Returns range_max when no obstacle is hit.
-        """
         c, s = math.cos(self._rtheta), math.sin(self._rtheta)
         rx_m = (self._rx_mm + c * self._x - s * self._y) / 1000
         ry_m = (self._ry_mm + s * self._x + c * self._y) / 1000
 
-        # World-frame direction for each ray
         world_angles = self._rtheta + self._angles + self._yaw
-        dirs_x = np.cos(world_angles)   # (N,)
-        dirs_y = np.sin(world_angles)   # (N,)
+        dirs_x = np.cos(world_angles)
+        dirs_y = np.sin(world_angles)
 
         ranges = np.full(_NUM_POINTS, self._max_m, dtype=np.float64)
 
@@ -130,15 +100,12 @@ class MockLidarNode(Node):
             oy_m   = oy_mm   / 1000.0
             orad_m = orad_mm / 1000.0
 
-            # Vector from robot to obstacle centre
             fx = rx_m - ox_m
             fy = ry_m - oy_m
 
-            # Ray–circle intersection (quadratic): |P + t*d - C|² = r²
-            # a=1 (unit dirs), b = 2*(f·d), c = |f|²-r²
             b    = 2.0 * (fx * dirs_x + fy * dirs_y)
             c    = fx*fx + fy*fy - orad_m*orad_m
-            disc = b*b - 4.0*c       # a=1
+            disc = b*b - 4.0*c
 
             hit  = disc >= 0
             t    = np.where(hit, (-b - np.sqrt(np.maximum(disc, 0.0))) * 0.5, np.inf)

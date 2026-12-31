@@ -1,11 +1,3 @@
-"""
-Entry point for running nuevo_bridge as a module.
-
-Usage (plain Python / dev):
-    python -m nuevo_bridge
-
-The ROS-integrated entrypoint lives in ros2_ws/src/bridge.
-"""
 import uvicorn
 
 

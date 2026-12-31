@@ -19,14 +19,6 @@ def generate_c_header(json_data, output_path):
 
 #include <stdint.h>
 
-// Define TLV type constants here so both server and client can use them:
-// TLV type identifiers are 8-bit values on the wire.
-// This file is auto-generated from TLV_TypeDefs.json - DO NOT EDIT MANUALLY
-
-// ============================================================================
-// TLV Type Constants
-// ============================================================================
-
 """
     
     # Sort by value for consistent output
@@ -34,8 +26,6 @@ def generate_c_header(json_data, output_path):
     
     for name, value in sorted_types:
         header_content += f"constexpr uint8_t {name} = {value}U;\n"
-    
-    header_content += "\n"
     
     # Write to file
     with open(output_path, 'w') as f:

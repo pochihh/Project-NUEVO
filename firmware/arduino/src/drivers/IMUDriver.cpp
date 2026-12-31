@@ -1,10 +1,3 @@
-/**
- * @file IMUDriver.cpp
- * @brief Implementation of ICM-20948 IMU driver (SparkFun library, no DMP)
- *
- * See IMUDriver.h for usage and design notes.
- */
-
 #include "IMUDriver.h"
 
 #if IMU_ENABLED
@@ -12,9 +5,7 @@
 #endif
 
 namespace {
-
 #if IMU_ENABLED
-
 ICM_20948_ACCEL_CONFIG_FS_SEL_e accelRangeToEnum() {
     switch (IMU_ACCEL_RANGE_G) {
         case 2:  return gpm2;
@@ -55,8 +46,6 @@ float gyroLsbPerDps() {
     }
 }
 
-#endif
-
 int16_t readBe16(const uint8_t *buf) {
     return (int16_t)((((uint16_t)buf[0]) << 8) | (uint16_t)buf[1]);
 }
@@ -64,8 +53,6 @@ int16_t readBe16(const uint8_t *buf) {
 int16_t readLe16(const uint8_t *buf) {
     return (int16_t)((((uint16_t)buf[1]) << 8) | (uint16_t)buf[0]);
 }
-
-#if IMU_ENABLED
 
 float rawAccelToMg(int16_t raw) {
     return (((float)raw) * 1000.0f) / accelLsbPerG();
@@ -82,21 +69,6 @@ float rawTempToC(int16_t raw) {
 float rawMagToUt(int16_t raw) {
     return ((float)raw) * 0.15f;
 }
-
-void remapMagToImuFrame(float &mx, float &my, float &mz) {
-    // The ICM-20948 packages the accel/gyro die and the AK09916 magnetometer
-    // die in different physical orientations. We treat accel/gyro as already
-    // aligned with the rover body frame, so the magnetometer must be remapped
-    // into that same frame before calibration offsets or Fusion AHRS use it.
-    //
-    // Fixed package relationship for ICM-20948:
-    //   mag_X_body =  mag_X_ak09916
-    //   mag_Y_body = -mag_Y_ak09916
-    //   mag_Z_body = -mag_Z_ak09916
-    my = -my;
-    mz = -mz;
-}
-
 #endif
 
 void setIdentityMatrix(float matrix[9]) {
@@ -115,7 +87,6 @@ void copyMatrix(float dst[9], const float src[9]) {
 }
 
 #if IMU_ENABLED
-
 void applyMatrix3x3(const float matrix[9], float &x, float &y, float &z) {
     const float inX = x;
     const float inY = y;
@@ -124,14 +95,8 @@ void applyMatrix3x3(const float matrix[9], float &x, float &y, float &z) {
     y = matrix[3] * inX + matrix[4] * inY + matrix[5] * inZ;
     z = matrix[6] * inX + matrix[7] * inY + matrix[8] * inZ;
 }
-
 #endif
-
-} // namespace
-
-// ============================================================================
-// CONSTRUCTOR
-// ============================================================================
+}
 
 IMUDriver::IMUDriver()
     : initialized_(false)
@@ -144,17 +109,8 @@ IMUDriver::IMUDriver()
     setIdentityMatrix(magMatrix_);
 }
 
-// ============================================================================
-// INITIALIZATION
-// ============================================================================
-
 bool IMUDriver::init(uint8_t ad0Val) {
 #if IMU_ENABLED
-    // The shared I2C bus is configured once by SensorManager::init().
-    // Do not change the global bus speed here; the same Wire bus is also used
-    // by the ultrasonic sensors and PCA9685 servo controller.
-
-    // Try to initialize the ICM-20948. The library will retry on failure.
     imu_.begin(Wire, ad0Val);
 
     if (imu_.status != ICM_20948_Stat_Ok) {
@@ -197,10 +153,6 @@ bool IMUDriver::init(uint8_t ad0Val) {
 #endif
 }
 
-// ============================================================================
-// DATA ACQUISITION
-// ============================================================================
-
 bool IMUDriver::dataReady() {
 #if IMU_ENABLED
     if (!initialized_) return false;
@@ -214,9 +166,6 @@ bool IMUDriver::update(bool includeMag) {
 #if IMU_ENABLED
     if (!initialized_) return false;
 
-    // Direct register bursts must start from bank 0. The previous dataReady()
-    // call happened to leave the device there; once that extra I2C poll was
-    // removed, we need to select the bank explicitly again.
     if (imu_.setBank(0) != ICM_20948_Stat_Ok) {
         return false;
     }
@@ -238,11 +187,6 @@ bool IMUDriver::update(bool includeMag) {
     temp_ = rawTempToC(readBe16(&raw[12]));
 
     if (includeMag) {
-        // startupDefault() configures the embedded AK09916 for continuous
-        // 100 Hz sampling and maps ST1 + XYZ + ST2 into the external sensor
-        // data registers right after TEMP_OUT. Reading the whole 23-byte block
-        // directly is much cheaper than the library's getAGMT() helper, which
-        // also re-reads scale configuration on every sample.
         const uint8_t magStatus1 = raw[14];
         const uint8_t magStatus2 = raw[22];
         const bool magReady = (magStatus1 & 0x01U) != 0U;
@@ -250,9 +194,8 @@ bool IMUDriver::update(bool includeMag) {
 
         if (magReady && !magOverflow) {
             float magX = rawMagToUt(readLe16(&raw[15]));
-            float magY = rawMagToUt(readLe16(&raw[17]));
-            float magZ = rawMagToUt(readLe16(&raw[19]));
-            remapMagToImuFrame(magX, magY, magZ);
+            float magY = -rawMagToUt(readLe16(&raw[17]));
+            float magZ = -rawMagToUt(readLe16(&raw[19]));
 
             magX -= magOffX_;
             magY -= magOffY_;
@@ -271,10 +214,6 @@ bool IMUDriver::update(bool includeMag) {
     return false;
 #endif
 }
-
-// ============================================================================
-// MAGNETOMETER CALIBRATION
-// ============================================================================
 
 void IMUDriver::setMagCalibration(float ox, float oy, float oz, const float matrix[9]) {
     magOffX_ = ox;

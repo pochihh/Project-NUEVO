@@ -1,9 +1,3 @@
-/*
-
-This file contains a useful c translation of the datasheet register map
-
-*/
-
 #ifndef _ICM_20948_REGISTERS_H_
 #define _ICM_20948_REGISTERS_H_
 
@@ -12,42 +6,40 @@ This file contains a useful c translation of the datasheet register map
 #ifdef __cplusplus
 extern "C"
 {
-#endif /* __cplusplus */
+#endif
 
   typedef enum
   {
-    // Generalized
+
     REG_BANK_SEL = 0x7F,
 
-    // Gyroscope and Accelerometer
-    // User Bank 0
     AGB0_REG_WHO_AM_I = 0x00,
     AGB0_REG_LPF,
-    // Break
+
     AGB0_REG_USER_CTRL = 0x03,
-    // Break
+
     AGB0_REG_LP_CONFIG = 0x05,
     AGB0_REG_PWR_MGMT_1,
     AGB0_REG_PWR_MGMT_2,
-    // Break
+
     AGB0_REG_INT_PIN_CONFIG = 0x0F,
     AGB0_REG_INT_ENABLE,
     AGB0_REG_INT_ENABLE_1,
     AGB0_REG_INT_ENABLE_2,
     AGB0_REG_INT_ENABLE_3,
-    // Break
+
     AGB0_REG_I2C_MST_STATUS = 0x17,
     AGB0_REG_DMP_INT_STATUS,
     AGB0_REG_INT_STATUS,
     AGB0_REG_INT_STATUS_1,
     AGB0_REG_INT_STATUS_2,
     AGB0_REG_INT_STATUS_3,
-    // Break
+
     AGB0_REG_SINGLE_FIFO_PRIORITY_SEL = 0x26,
-    // Break
+
     AGB0_REG_DELAY_TIMEH = 0x28,
     AGB0_REG_DELAY_TIMEL,
-    // Break
+
     AGB0_REG_ACCEL_XOUT_H = 0x2D,
     AGB0_REG_ACCEL_XOUT_L,
     AGB0_REG_ACCEL_YOUT_H,
@@ -86,50 +78,48 @@ extern "C"
     AGB0_REG_EXT_PERIPH_SENS_DATA_21,
     AGB0_REG_EXT_PERIPH_SENS_DATA_22,
     AGB0_REG_EXT_PERIPH_SENS_DATA_23,
-    // Break
+
     AGB0_REG_TEMP_CONFIG = 0x53,
-    // Break
+
     AGB0_REG_FIFO_EN_1 = 0x66,
     AGB0_REG_FIFO_EN_2,
     AGB0_REG_FIFO_RST,
     AGB0_REG_FIFO_MODE,
-    // Break
+
     AGB0_REG_FIFO_COUNT_H = 0x70,
     AGB0_REG_FIFO_COUNT_L,
     AGB0_REG_FIFO_R_W,
-    // Break
+
     AGB0_REG_DATA_RDY_STATUS = 0x74,
     AGB0_REG_HW_FIX_DISABLE,
     AGB0_REG_FIFO_CFG,
-    // Break
-    AGB0_REG_MEM_START_ADDR = 0x7C, // Hmm, Invensense thought they were sneaky not listing these locations on the datasheet...
-    AGB0_REG_MEM_R_W = 0x7D,        // These three locations seem to be able to access some memory within the device
-    AGB0_REG_MEM_BANK_SEL = 0x7E,   // And that location is also where the DMP image gets loaded
+
+    AGB0_REG_MEM_START_ADDR = 0x7C,
+    AGB0_REG_MEM_R_W = 0x7D,
+    AGB0_REG_MEM_BANK_SEL = 0x7E,
     AGB0_REG_REG_BANK_SEL = 0x7F,
 
-    // Bank 1
     AGB1_REG_SELF_TEST_X_GYRO = 0x02,
     AGB1_REG_SELF_TEST_Y_GYRO,
     AGB1_REG_SELF_TEST_Z_GYRO,
-    // Break
+
     AGB1_REG_SELF_TEST_X_ACCEL = 0x0E,
     AGB1_REG_SELF_TEST_Y_ACCEL,
     AGB1_REG_SELF_TEST_Z_ACCEL,
-    // Break
+
     AGB1_REG_XA_OFFS_H = 0x14,
     AGB1_REG_XA_OFFS_L,
-    // Break
+
     AGB1_REG_YA_OFFS_H = 0x17,
     AGB1_REG_YA_OFFS_L,
-    // Break
+
     AGB1_REG_ZA_OFFS_H = 0x1A,
     AGB1_REG_ZA_OFFS_L,
-    // Break
+
     AGB1_REG_TIMEBASE_CORRECTION_PLL = 0x28,
-    // Break
+
     AGB1_REG_REG_BANK_SEL = 0x7F,
 
-    // Bank 2
     AGB2_REG_GYRO_SMPLRT_DIV = 0x00,
     AGB2_REG_GYRO_CONFIG_1,
     AGB2_REG_GYRO_CONFIG_2,
@@ -140,25 +130,24 @@ extern "C"
     AGB2_REG_ZG_OFFS_USRH,
     AGB2_REG_ZG_OFFS_USRL,
     AGB2_REG_ODR_ALIGN_EN,
-    // Break
+
     AGB2_REG_ACCEL_SMPLRT_DIV_1 = 0x10,
     AGB2_REG_ACCEL_SMPLRT_DIV_2,
     AGB2_REG_ACCEL_INTEL_CTRL,
     AGB2_REG_ACCEL_WOM_THR,
     AGB2_REG_ACCEL_CONFIG,
     AGB2_REG_ACCEL_CONFIG_2,
-    // Break
+
     AGB2_REG_PRS_ODR_CONFIG = 0x20,
-    // Break
+
     AGB2_REG_PRGM_START_ADDRH = 0x50,
     AGB2_REG_PRGM_START_ADDRL,
     AGB2_REG_FSYNC_CONFIG,
     AGB2_REG_TEMP_CONFIG,
     AGB2_REG_MOD_CTRL_USR,
-    // Break
+
     AGB2_REG_REG_BANK_SEL = 0x7F,
 
-    // Bank 3
     AGB3_REG_I2C_MST_ODR_CONFIG = 0x00,
     AGB3_REG_I2C_MST_CTRL,
     AGB3_REG_I2C_MST_DELAY_CTRL,
@@ -183,12 +172,11 @@ extern "C"
     AGB3_REG_I2C_PERIPH4_CTRL,
     AGB3_REG_I2C_PERIPH4_DO,
     AGB3_REG_I2C_PERIPH4_DI,
-    // Break
+
     AGB3_REG_REG_BANK_SEL = 0x7F,
 
-    // Magnetometer
     M_REG_WIA2 = 0x01,
-    // Break
+
     M_REG_ST1 = 0x10,
     M_REG_HXL,
     M_REG_HXH,
@@ -197,14 +185,13 @@ extern "C"
     M_REG_HZL,
     M_REG_HZH,
     M_REG_ST2,
-    // Break
+
     M_REG_CNTL2 = 0x31,
     M_REG_CNTL3,
     M_REG_TS1,
     M_REG_TS2,
-  } ICM_20948_Reg_Addr_e; // These enums are not needed for the user, so they stay in this scope (simplifies naming among other things)
+  } ICM_20948_Reg_Addr_e;
 
-  // Type definitions for the registers
   typedef struct
   {
     uint8_t WHO_AM_I;
@@ -294,11 +281,6 @@ extern "C"
     } individual;
   } ICM_20948_INT_ENABLE_2_t;
 
-  // typedef struct{
-  // 	uint8_t FIFO_OVERFLOW_EN_40		: 5;
-  // 	uint8_t reserved_0				: 3;
-  // }ICM_20948_INT_ENABLE_2_t;
-
   typedef union
   {
     struct
@@ -316,11 +298,6 @@ extern "C"
       uint8_t reserved_0 : 3;
     } individual;
   } ICM_20948_INT_ENABLE_3_t;
-
-  // typedef struct{
-  // 	uint8_t FIFO_WM_EN_40			: 5;
-  // 	uint8_t reserved_0				: 3;
-  // }ICM_20948_INT_ENABLE_3_t;
 
   typedef struct
   {
@@ -341,7 +318,7 @@ extern "C"
     uint8_t reserved1 : 1;
     uint8_t DMP_INT_Tilt_Event : 1;
     uint8_t reserved2 : 4;
-  } ICM_20948_DMP_INT_STATUS_t; // Mostly guesswork from InvenSense App Note
+  } ICM_20948_DMP_INT_STATUS_t;
 
   typedef struct
   {
@@ -358,41 +335,11 @@ extern "C"
     uint8_t reserved_0 : 7;
   } ICM_20948_INT_STATUS_1_t;
 
-  // typedef union{
-  // 	struct{
-  // 		uint8_t FIFO_OVERFLOW_INT_40	: 5;
-  // 		uint8_t reserved_0				: 3;
-  // 	}grouped;
-  // 	struct{
-  // 		uint8_t FIFO_OVERFLOW_INT_0 	: 1;
-  // 		uint8_t FIFO_OVERFLOW_INT_1 	: 1;
-  // 		uint8_t FIFO_OVERFLOW_INT_2 	: 1;
-  // 		uint8_t FIFO_OVERFLOW_INT_3 	: 1;
-  // 		uint8_t FIFO_OVERFLOW_INT_4 	: 1;
-  // 		uint8_t reserved_0				: 3;
-  // 	}individual;
-  // }ICM_20948_INT_STATUS_2_t;
-
   typedef struct
   {
     uint8_t FIFO_OVERFLOW_INT_40 : 5;
     uint8_t reserved_0 : 3;
   } ICM_20948_INT_STATUS_2_t;
-
-  // typedef union{
-  // 	struct{
-  // 		uint8_t FIFO_WM_INT_40	: 5;
-  // 		uint8_t reserved_0				: 3;
-  // 	}grouped;
-  // 	struct{
-  // 		uint8_t FIFO_WM_INT_0 	: 1;
-  // 		uint8_t FIFO_WM_INT_1 	: 1;
-  // 		uint8_t FIFO_WM_INT_2 	: 1;
-  // 		uint8_t FIFO_WM_INT_3 	: 1;
-  // 		uint8_t FIFO_WM_INT_4 	: 1;
-  // 		uint8_t reserved_0				: 3;
-  // 	}individual;
-  // }ICM_20948_INT_STATUS_3_t;
 
   typedef struct
   {
@@ -482,7 +429,7 @@ extern "C"
 
   typedef struct
   {
-    uint8_t DATA; // Note: this is not worth copying 24 times, despite there being 24 registers like this one
+    uint8_t DATA;
   } ICM_20948_EXT_PERIPH_SENS_DATA_t;
 
   typedef struct
@@ -538,8 +485,6 @@ extern "C"
     uint8_t FIFO_CFG : 1;
     uint8_t reserved_0 : 7;
   } ICM_20948_FIFO_CFG_t;
-
-  // User bank 1 Types
 
   typedef struct
   {
@@ -609,7 +554,6 @@ extern "C"
     uint8_t TBC_PLL;
   } ICM_20948_TIMEBASE_CORRECTION_PLL_t;
 
-  // User Bank 2 Types
   typedef struct
   {
     uint8_t GYRO_SMPLRT_DIV;
@@ -729,8 +673,6 @@ extern "C"
     uint8_t reserved_0 : 7;
   } ICM_20948_MOD_CTRL_USR_t;
 
-  // Bank 3 Types
-
   typedef struct
   {
     uint8_t I2C_MST_ODR_CONFIG : 4;
@@ -794,8 +736,6 @@ extern "C"
     uint8_t DI;
   } ICM_20948_I2C_PERIPH4_DI_t;
 
-  // Bank select register!
-
   typedef struct
   {
     uint8_t reserved_0 : 4;
@@ -805,6 +745,6 @@ extern "C"
 
 #ifdef __cplusplus
 }
-#endif /* __cplusplus */
+#endif
 
-#endif /* _ICM_20948_REGISTERS_H_ */
+#endif

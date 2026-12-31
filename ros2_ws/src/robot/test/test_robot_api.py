@@ -1,191 +1,18 @@
 from __future__ import annotations
 
-import importlib
 import math
-import numpy as np
-import sys
 import threading
 import time
 import types
 import unittest
 from unittest import mock
-from pathlib import Path
+
 import numpy as np
 
-
-class FakePublisher:
-    def __init__(self, topic: str) -> None:
-        self.topic = topic
-        self.published: list[object] = []
-
-    def publish(self, msg: object) -> None:
-        self.published.append(msg)
+from robot_fakes import FakePublisher, RobotTestCase
 
 
-class FakeLogger:
-    def info(self, _msg: str, *args, **kwargs) -> None:
-        pass
-
-    def error(self, _msg: str, *args, **kwargs) -> None:
-        pass
-
-    def warning(self, _msg: str, *args, **kwargs) -> None:
-        pass
-
-
-class FakeFuture:
-    def __init__(self) -> None:
-        self._done = False
-        self._callbacks: list = []
-
-    def add_done_callback(self, callback) -> None:
-        self._callbacks.append(callback)
-
-    def done(self) -> bool:
-        return self._done
-
-    def result(self):
-        return None
-
-
-class FakeClient:
-    def wait_for_service(self, timeout_sec=None) -> bool:
-        return True
-
-    def call_async(self, _request) -> FakeFuture:
-        return FakeFuture()
-
-
-class FakeNode:
-    def __init__(self) -> None:
-        self.publishers: dict[str, FakePublisher] = {}
-        self.logger = FakeLogger()
-
-    def create_publisher(self, _msg_type, topic: str, _qos: int) -> FakePublisher:
-        publisher = FakePublisher(topic)
-        self.publishers[topic] = publisher
-        return publisher
-
-    def create_subscription(self, *_args, **_kwargs):
-        return None
-
-    def create_client(self, *_args, **_kwargs) -> FakeClient:
-        return FakeClient()
-
-    def get_logger(self) -> FakeLogger:
-        return self.logger
-
-    def get_clock(self):
-        return types.SimpleNamespace(
-            now=lambda: types.SimpleNamespace(
-                to_msg=lambda: types.SimpleNamespace()
-            )
-        )
-
-
-def _install_fake_robot_dependencies() -> None:
-    rclpy = types.ModuleType("rclpy")
-    rclpy_node = types.ModuleType("rclpy.node")
-    rclpy_node.Node = type("Node", (), {})
-    rclpy.node = rclpy_node
-    sys.modules["rclpy"] = rclpy
-    sys.modules["rclpy.node"] = rclpy_node
-
-    sensor_msgs = types.ModuleType("sensor_msgs")
-    sensor_msgs_msg = types.ModuleType("sensor_msgs.msg")
-    sensor_msgs_msg.LaserScan = type("LaserScan", (), {})
-    sensor_msgs.msg = sensor_msgs_msg
-    sys.modules["sensor_msgs"] = sensor_msgs
-    sys.modules["sensor_msgs.msg"] = sensor_msgs_msg
-
-    bridge_interfaces = types.ModuleType("bridge_interfaces")
-    bridge_interfaces_msg = types.ModuleType("bridge_interfaces.msg")
-    bridge_interfaces_srv = types.ModuleType("bridge_interfaces.srv")
-
-    def make_message(name: str):
-        class _Message:
-            def __init__(self) -> None:
-                self.header = types.SimpleNamespace(stamp=None)
-                if name == "TrackedObstacleArray":
-                    self.obstacles = []
-
-        _Message.__name__ = name
-        return _Message
-
-    for name in [
-        "DCEnable",
-        "DCHome",
-        "DCPid",
-        "DCPidReq",
-        "DCPidSet",
-        "DCResetPosition",
-        "DCSetPosition",
-        "DCSetPwm",
-        "DCSetVelocity",
-        "DCStateAll",
-        "IOInputState",
-        "IOOutputState",
-        "IOSetLed",
-        "IOSetNeopixel",
-        "SensorImu",
-        "SensorKinematics",
-        "FusedPose",
-        "LidarWorldPoints",
-        "TrackedObstacle",
-        "TrackedObstacleArray",
-        "VirtualTarget",
-        "ServoEnable",
-        "ServoSet",
-        "ServoStateAll",
-        "StepConfig",
-        "StepConfigReq",
-        "StepConfigSet",
-        "StepEnable",
-        "StepHome",
-        "StepMove",
-        "StepStateAll",
-        "SysOdomParamReq",
-        "SysOdomParamRsp",
-        "SysOdomParamSet",
-        "SysOdomReset",
-        "SystemConfig",
-        "SystemDiag",
-        "SystemInfo",
-        "SystemPower",
-        "SystemState",
-        "TagDetectionArray",
-        "VisionDetectionArray",
-    ]:
-        setattr(bridge_interfaces_msg, name, make_message(name))
-
-    class SetFirmwareState:
-        class Request:
-            def __init__(self) -> None:
-                self.target_state = 0
-                self.timeout_sec = 0.0
-
-    bridge_interfaces_srv.SetFirmwareState = SetFirmwareState
-    bridge_interfaces.msg = bridge_interfaces_msg
-    bridge_interfaces.srv = bridge_interfaces_srv
-    sys.modules["bridge_interfaces"] = bridge_interfaces
-    sys.modules["bridge_interfaces.msg"] = bridge_interfaces_msg
-    sys.modules["bridge_interfaces.srv"] = bridge_interfaces_srv
-
-
-class RobotApiTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        _install_fake_robot_dependencies()
-        package_root = Path(__file__).resolve().parents[1]
-        if str(package_root) not in sys.path:
-            sys.path.insert(0, str(package_root))
-        cls.robot_module = importlib.import_module("robot.robot")
-        cls.hardware_map = importlib.import_module("robot.hardware_map")
-
-    def setUp(self) -> None:
-        self.node = FakeNode()
-        self.robot = self.robot_module.Robot(self.node)
-
+class RobotApiTests(RobotTestCase):
     def test_diff_drive_uses_1_based_motor_numbers(self) -> None:
         self.robot.set_velocity(100.0, 0.0)
 
@@ -259,7 +86,7 @@ class RobotApiTests(unittest.TestCase):
         self.assertTrue(msg.right_motor_dir_inverted)
 
     def test_set_odometry_parameters_uses_current_unit_for_geometry(self) -> None:
-        self.robot.set_unit(self.robot_module.Unit.INCH)
+        self.robot.set_unit(self.mod.Unit.INCH)
 
         self.robot.set_odometry_parameters(
             wheel_diameter=3.0,
@@ -495,7 +322,7 @@ class RobotApiTests(unittest.TestCase):
     def test_motion_handle_reports_finished(self) -> None:
         finished = threading.Event()
         cancel = threading.Event()
-        handle = self.robot_module.MotionHandle(finished, cancel)
+        handle = self.mod.MotionHandle(finished, cancel)
 
         self.assertFalse(handle.is_finished())
         self.assertFalse(handle.is_done())
@@ -508,7 +335,7 @@ class RobotApiTests(unittest.TestCase):
     def test_blocking_navigation_returns_finished_handle(self) -> None:
         handle = self.robot._start_nav(lambda: None, blocking=True, timeout=0.1)
 
-        self.assertIsInstance(handle, self.robot_module.MotionHandle)
+        self.assertIsInstance(handle, self.mod.MotionHandle)
         self.assertTrue(handle.is_finished())
         self.assertFalse(self.robot.is_moving())
 
@@ -520,7 +347,7 @@ class RobotApiTests(unittest.TestCase):
         self.assertFalse(self.robot.is_moving())
 
         next_handle = self.robot._start_nav(lambda: None, blocking=False, timeout=0.1)
-        self.assertIsInstance(next_handle, self.robot_module.MotionHandle)
+        self.assertIsInstance(next_handle, self.mod.MotionHandle)
 
     def test_nav_drive_straight_reverse_uses_same_heading_correction_sign(self) -> None:
         self.robot._nav_cancel.clear()
@@ -668,6 +495,9 @@ class RobotApiTests(unittest.TestCase):
                 150.0,
                 1.2,
                 800.0,
+                robot_front_mm=310.0,
+                robot_rear_mm=90.0,
+                robot_half_width_mm=125.0,
             )
 
         planner_cls.assert_called_once_with(
@@ -676,6 +506,9 @@ class RobotApiTests(unittest.TestCase):
             repulsion_gain=800.0,
             repulsion_range=150.0,
             goal_tolerance=20.0,
+            robot_front_mm=310.0,
+            robot_rear_mm=90.0,
+            robot_half_width_mm=125.0,
         )
         planner_instance.navigate_to_goal.assert_called_once()
         args, _kwargs = planner_instance.navigate_to_goal.call_args
@@ -723,7 +556,7 @@ class RobotApiTests(unittest.TestCase):
         )
 
     def test_lapf_to_goal_keeps_mm_defaults_unscaled_when_unit_is_inch(self) -> None:
-        self.robot.set_unit(self.robot_module.Unit.INCH)
+        self.robot.set_unit(self.mod.Unit.INCH)
 
         with mock.patch.object(
             self.robot,
@@ -738,7 +571,7 @@ class RobotApiTests(unittest.TestCase):
                 blocking=False,
             )
 
-        unit_scale = self.robot_module.Unit.INCH.value
+        unit_scale = self.mod.Unit.INCH.value
         self.assertEqual(result, "handle")
         nav_lapf.assert_called_once_with(
             (10.0 * unit_scale, 20.0 * unit_scale),
@@ -840,45 +673,23 @@ class RobotApiTests(unittest.TestCase):
                 blocking=False,
             )
 
-    def test_move_forward_uses_current_heading(self) -> None:
-        # _move_along_heading reads from _get_pose_mm() (fused state), not _pose.
-        self.robot._fused_x_mm  = 10.0
-        self.robot._fused_y_mm  = 20.0
-        self.robot._fused_theta = 0.0
-
-        with mock.patch.object(self.robot, "move_to", return_value="ok") as move_to:
-            result = self.robot.move_forward(100.0, 50.0, tolerance=10.0, blocking=False)
-
-        self.assertEqual(result, "ok")
-        move_to.assert_called_once_with(
-            110.0,
-            20.0,
-            50.0,
-            tolerance=10.0,
-            blocking=False,
-            timeout=None,
-        )
-
-    def test_move_backward_uses_current_heading(self) -> None:
-        # _move_along_heading reads from _get_pose_mm() (fused state), not _pose.
-        self.robot._fused_x_mm  = 10.0
-        self.robot._fused_y_mm  = 20.0
-        self.robot._fused_theta = self.robot_module.math.pi / 2.0
-
-        with mock.patch.object(self.robot, "move_to", return_value="ok") as move_to:
-            result = self.robot.move_backward(100.0, 50.0, tolerance=10.0, blocking=True)
-
-        self.assertEqual(result, "ok")
-        move_to.assert_called_once()
-        x_arg, y_arg, velocity_arg = move_to.call_args.args[:3]
-        self.assertAlmostEqual(x_arg, 10.0, places=6)
-        self.assertAlmostEqual(y_arg, -80.0, places=6)
-        self.assertEqual(velocity_arg, 50.0)
-        self.assertEqual(move_to.call_args.kwargs["tolerance"], 10.0)
-        self.assertTrue(move_to.call_args.kwargs["blocking"])
+    def test_straight_moves_preserve_direction_and_blocking_mode(self) -> None:
+        for move, distance, blocking in (
+            (self.robot.move_forward, 100.0, False),
+            (self.robot.move_backward, -100.0, True),
+        ):
+            with self.subTest(move=move.__name__), mock.patch.object(
+                self.robot, "_start_nav"
+            ) as start, mock.patch.object(self.robot, "_nav_drive_straight") as drive:
+                handle = move(100.0, 50.0, tolerance=10.0, blocking=blocking, timeout=2.0)
+                self.assertIs(handle, start.return_value)
+                start.assert_called_once_with(mock.ANY, blocking, 2.0)
+                target = start.call_args.args[0]
+                target()
+                drive.assert_called_once_with(distance, 50.0, 10.0)
 
     def test_set_obstacles_converts_current_unit_to_mm(self) -> None:
-        self.robot.set_unit(self.robot_module.Unit.INCH)
+        self.robot.set_unit(self.mod.Unit.INCH)
 
         self.robot.set_obstacles([(1.0, 2.0)])
 
@@ -954,20 +765,20 @@ class RobotApiTests(unittest.TestCase):
         self.assertTrue(all(msg.mode == int(self.hardware_map.DCMotorMode.DISABLED) for msg in disable_msgs))
 
     def test_shutdown_requests_idle_when_firmware_was_running(self) -> None:
-        self.robot._sys_state = int(self.robot_module.FirmwareState.RUNNING)
+        self.robot._sys_state = int(self.mod.FirmwareState.RUNNING)
 
         with mock.patch.object(self.robot, "set_state", return_value=True) as set_state:
             self.robot.shutdown()
 
-        set_state.assert_called_once_with(self.robot_module.FirmwareState.IDLE, timeout=1.0)
+        set_state.assert_called_once_with(self.mod.FirmwareState.IDLE, timeout=1.0)
 
     def test_button_edges_are_latched_in_subscription_callback(self) -> None:
-        first = self.robot_module.IOInputState()
+        first = self.mod.IOInputState()
         first.button_mask = 0
         first.limit_mask = 0
         self.robot._on_io_input(first)
 
-        pressed = self.robot_module.IOInputState()
+        pressed = self.mod.IOInputState()
         pressed.button_mask = 0b1
         pressed.limit_mask = 0
         self.robot._on_io_input(pressed)
@@ -976,83 +787,25 @@ class RobotApiTests(unittest.TestCase):
         self.assertTrue(self.robot.was_button_pressed(1))
         self.assertFalse(self.robot.was_button_pressed(1))
 
-    def test_wait_helpers_translate_public_ids_to_state_array_indices(self) -> None:
-        dc_state = types.SimpleNamespace(
-            motors=[
-                types.SimpleNamespace(position=0, mode=0),
-                types.SimpleNamespace(position=0, mode=0),
-                types.SimpleNamespace(position=0, mode=0),
-                types.SimpleNamespace(position=123, mode=0),
-            ]
-        )
-        step_state = types.SimpleNamespace(
-            steppers=[
-                types.SimpleNamespace(motion_state=1),
-                types.SimpleNamespace(motion_state=1),
-                types.SimpleNamespace(motion_state=1),
-                types.SimpleNamespace(motion_state=0),
-            ]
-        )
-        self.robot._dc_state = dc_state
-        self.robot._step_state = step_state
+    def test_dc_waits_check_the_requested_motor(self) -> None:
+        modes = self.hardware_map.DCMotorMode
+        motors = [types.SimpleNamespace(position=0, mode=modes.HOMING) for _ in range(4)]
+        motors[3] = types.SimpleNamespace(position=123, mode=modes.DISABLED)
+        self.robot._dc_state = types.SimpleNamespace(motors=motors)
+        with mock.patch("robot.robot_impl.hardware.time.sleep"):
+            self.assertTrue(self.robot._wait_dc_position(4, 123, 0, 0.01))
+            self.assertTrue(self.robot._wait_dc_not_homing(4, 0.01))
 
-        self.assertTrue(self.robot._wait_dc_position(4, 123, 0, 0.01))
-        self.assertTrue(self.robot._wait_dc_not_homing(4, 0.01))
-        with mock.patch.object(self.robot_module.time, "sleep", lambda *_args, **_kwargs: None):
-            self.assertTrue(self.robot._wait_stepper_idle(4, 0.01))
-
-    def test_get_fused_orientation_uses_kinematics_before_mag_calibration(self) -> None:
-        imu = self.robot_module.SensorImu()
-        imu.mag_calibrated = False
-        imu.mag_x = 1
-        imu.mag_y = 0
-        self.robot._on_imu(imu)
-
-        kin = self.robot_module.SensorKinematics()
-        kin.x = 0.0
-        kin.y = 0.0
-        kin.theta = 0.5
-        kin.vx = 0.0
-        kin.vy = 0.0
-        kin.v_theta = 0.0
-        self.robot._on_kinematics(kin)
-
-        self.assertAlmostEqual(self.robot.get_fused_orientation(), math.degrees(0.5), places=6)
-
-    def test_get_fused_orientation_blends_mag_heading_when_calibrated(self) -> None:
-        self.robot.set_orientation_fusion_alpha(0.2)
-
-        # _on_imu now extracts heading from the AHRS quaternion, not raw mag.
-        # Build a flat-robot quaternion for yaw = π/2 (north):
-        #   qw = cos(π/4), qz = sin(π/4), qx = qy = 0
-        imu = self.robot_module.SensorImu()
-        imu.mag_calibrated = True
-        imu.mag_x = 0
-        imu.mag_y = 1
-        imu.quat_w = math.cos(math.pi / 4)
-        imu.quat_x = 0.0
-        imu.quat_y = 0.0
-        imu.quat_z = math.sin(math.pi / 4)
-        self.robot._on_imu(imu)
-
-        kin = self.robot_module.SensorKinematics()
-        kin.x = 0.0
-        kin.y = 0.0
-        kin.theta = 0.0
-        kin.vx = 0.0
-        kin.vy = 0.0
-        kin.v_theta = 0.0
-        self.robot._on_kinematics(kin)
-
-        expected_theta = 0.0 + 0.2 * (math.pi / 2)
-        self.assertAlmostEqual(self.robot.get_fused_orientation(), math.degrees(expected_theta), places=6)
-
-    def test_set_fusion_alpha_is_clamped(self) -> None:
-        # Alpha is now stored on the fusion strategy object as _fusion.alpha.
-        self.robot.set_orientation_fusion_alpha(2.0)
-        self.assertEqual(self.robot._fusion.alpha, 1.0)
-        self.robot.set_orientation_fusion_alpha(-1.0)
-        self.assertEqual(self.robot._fusion.alpha, 0.0)
+    def test_stepper_wait_requires_motion_before_idle(self) -> None:
+        states = self.hardware_map.StepperMotionState
+        # Only stepper 4 moves. Its first idle reading predates the command.
+        stepper = mock.Mock()
+        readings = mock.PropertyMock(side_effect=[states.IDLE, states.CRUISE, states.IDLE])
+        type(stepper).motion_state = readings
+        self.robot._step_state = types.SimpleNamespace(steppers=[None, None, None, stepper])
+        with mock.patch("robot.robot_impl.hardware.time.sleep"):
+            self.assertTrue(self.robot._wait_stepper_idle(4, timeout=1.0))
+        self.assertEqual(readings.call_count, 3)
 
 
 if __name__ == "__main__":

@@ -3,8 +3,8 @@ orientation_fusion_demo.launch.py
 =================================
 Starts the orientation-fusion demo node.
 
-Prerequisite — the bridge node must already be running before launching this:
-    ros2 run bridge bridge
+Before launching, check that ros2 node list shows one /bridge.
+Docker starts it automatically. This demo can move the robot.
 
 The robot will spin in place, then stop and save a trajectory/heading plot
 to ~/fusion_test_result.png.

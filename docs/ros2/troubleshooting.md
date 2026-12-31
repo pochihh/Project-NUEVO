@@ -1,8 +1,26 @@
-# Troubleshooting Guide
+# Troubleshoot Docker and ROS 2
 
-Common issues and fixes for the ROS2 + bridge stack.
+[First laptop session](../getting-started/laptop.md) · [Pi operation](../guides/operation.md) · [Docker commands](../../ros2_ws/docker/README.md)
 
----
+## Start with the source of the data
+
+**Browser** · Open `/health` at the same address as your dashboard. Check these fields before sending a command.
+
+| Field | Laptop simulator | Prepared Pi |
+| --- | --- | --- |
+| `mock_mode` | `true` | `false` |
+| `ros2_mode` | `true` | `true` |
+| `serial_connected` | Can be true for the simulated port | Must be true for a connected Mega |
+
+**Host terminal** · If the browser cannot connect, run `docker compose ps -a` and `docker compose logs --tail 60` from the project root. On the Pi, insert `-f ros2_ws/docker/docker-compose.rpi.yml` after `docker compose`. Look for the first build or startup error. If you updated the software, repeat the [first build command](../../ros2_ws/docker/README.md#choose-a-runtime) for your host.
+
+**Inside Docker** · If the first topic lookup reports an unknown type, discovery may still be starting. Run `ros2 node list` and supply the type explicitly.
+
+```sh
+ros2 topic echo /sys_state bridge_interfaces/msg/SystemState --field uptime_ms --once
+```
+
+Repeat to confirm a larger value. If it waits indefinitely, press Ctrl+C. Check that you see one `/bridge` and verify the mode above. On a Pi, inspect the serial connection with your instructor.
 
 ## Issue: Multiple `/bridge` nodes visible in `ros2 node list`
 
@@ -24,67 +42,14 @@ messages.
 
 **Root cause**
 
-Each `ros2 run bridge bridge` invocation creates its own `BridgeNode` and opens
-`/dev/ttyAMA0`. Because the container uses `network_mode: host`, all ROS2 nodes
-on the RPi — inside or outside the container — share the same DDS discovery
-domain and the same process table.
-
-`docker compose down` removes the container but does **not** kill processes that
-were started on the RPi host directly, or processes that survived a previous
-unclean shutdown. If three processes all hold the serial port open simultaneously:
-
-- Incoming bytes from the Arduino are split across all three readers, so each
-  process sees garbled, partial TLV frames (explains the console noise).
-- Outgoing commands from one process get their acknowledgement consumed by a
-  different process, so the sender never sees a response (explains read-only
-  behaviour).
+The Pi Compose service owns the UART. A manually launched bridge can compete for the same bytes. A stale ROS discovery entry can also make one bridge appear more than once.
 
 **Fix**
 
-Run the following **on the RPi host** (not inside `docker exec`):
-
-```bash
-# 1. Find every bridge / uvicorn process
-ps aux | grep bridge
-
-# 2. Check what has the serial port open
-lsof /dev/ttyAMA0
-
-# 3. Kill all of them
-pkill -f "ros2 run bridge"
-pkill -f "uvicorn"
-
-# 4. Verify the port is free
-lsof /dev/ttyAMA0          # should return nothing
-
-# 5. Clear stale DDS discovery cache
-ros2 daemon stop && ros2 daemon start
-ros2 node list             # should return nothing
-```
-
-Now start exactly one bridge instance:
-
-```bash
-docker compose -f $COMPOSE exec ros2_runtime bash
-source /opt/ros/jazzy/setup.bash
-source /ros2_ws/install/setup.bash
-ros2 run bridge bridge
-```
-
-**Why run pkill on the host, not inside the container?**
-
-With `network_mode: host` the container shares the RPi's network stack and its
-processes appear in the host process table. `pkill` on the host reaches all of
-them regardless of whether they were started inside or outside Docker.
-
-**Prevention**
-
-- Always use `Ctrl+C` to stop the bridge cleanly before closing the terminal.
-  This lets uvicorn run its shutdown lifespan, which calls `rclpy.shutdown()`
-  and releases the serial port gracefully.
-- Before starting a new bridge session, check that the port is free:
-  `lsof /dev/ttyAMA0` should return nothing.
-- Never run `ros2 run bridge bridge` in more than one terminal at the same time.
+1. Secure the robot and isolate actuator power. On the Pi host, check `lsof /dev/ttyAMA0` and `docker compose -f ros2_ws/docker/docker-compose.rpi.yml ps` from the repository root.
+2. If you started an extra bridge manually, stop that specific process with Ctrl+C in its terminal. Check with other operators before stopping a shared service.
+3. If needed, restart the Pi service with `./ros2_ws/docker/restart.sh rpi`. It starts its own bridge.
+4. [Enter the container](../guides/operation.md) and check `ros2 node list`. If stale entries persist, refresh discovery with `ros2 daemon stop` followed by `ros2 daemon start`. Verify [fresh telemetry](../getting-started/robot.md).
 
 ---
 
@@ -99,8 +64,7 @@ have no effect.
 **Root cause**
 
 The Linux serial console (`getty`) may still be attached to `/dev/ttyAMA0`.
-If `console=serial0` was not removed from `/boot/firmware/cmdline.txt` (Task 3.1
-in the lab manual), the OS and the bridge compete for the same UART.
+If `console=serial0` was not removed from `/boot/firmware/cmdline.txt`, the OS and the bridge compete for the same UART.
 
 **Fix**
 

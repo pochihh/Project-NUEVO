@@ -1,23 +1,8 @@
-/**
- * @file PersistentStorage.cpp
- * @brief Implementation of EEPROM-backed persistent storage
- *
- * See PersistentStorage.h for the full EEPROM layout and usage notes.
- *
- * Key Arduino EEPROM facts for students:
- *  - EEPROM.put() only writes bytes that have changed (automatic wear-leveling)
- *  - EEPROM.get() reads without any wear effect — read as often as needed
- *  - Arduino Mega 2560: 4096 bytes available at addresses 0x000–0xFFF
- *  - ~100,000 write cycles per byte before wear-out
- *    → at 1 write/second that's ~27 hours; at 1 write/minute that's ~69 days
- *    → never write to EEPROM inside loop() without rate-limiting
- */
-
 #include "PersistentStorage.h"
+#include <EEPROM.h>
 #include <math.h>
 
 namespace {
-
 void setIdentityMatrix(float matrix[9]) {
     for (uint8_t i = 0; i < 9; i++) {
         matrix[i] = 0.0f;
@@ -26,18 +11,9 @@ void setIdentityMatrix(float matrix[9]) {
     matrix[4] = 1.0f;
     matrix[8] = 1.0f;
 }
-
-} // namespace
-
-// ============================================================================
-// STATIC MEMBER INITIALIZATION
-// ============================================================================
+}
 
 bool PersistentStorage::valid_ = false;
-
-// ============================================================================
-// INIT / RESET
-// ============================================================================
 
 void PersistentStorage::init() {
     uint32_t magic = 0;
@@ -50,10 +26,8 @@ void PersistentStorage::init() {
         return;
     }
 
-    // First boot or layout upgrade: write header + defaults.
     writeHeader();
 
-    // No mag calibration by default.
     float zero = 0.0f;
     float identity[9];
     setIdentityMatrix(identity);
@@ -67,23 +41,16 @@ void PersistentStorage::init() {
 }
 
 void PersistentStorage::reset() {
-    // Invalidate by writing 0xFF over magic; EEPROM.update only writes changed bytes
     uint32_t invalid = 0xFFFFFFFFUL;
     EEPROM.put(PS_BASE_ADDR + PS_OFF_MAGIC, invalid);
 
-    // Zero all managed bytes
     for (int i = 1; i < PS_LAYOUT_SIZE; i++) {
         EEPROM.update(PS_BASE_ADDR + i, 0x00);
     }
 
-    // Re-initialise with defaults
     valid_ = false;
     init();
 }
-
-// ============================================================================
-// VERSION
-// ============================================================================
 
 uint8_t PersistentStorage::getVersion() {
     if (!valid_) return 0;
@@ -91,10 +58,6 @@ uint8_t PersistentStorage::getVersion() {
     EEPROM.get(PS_BASE_ADDR + PS_OFF_VERSION, v);
     return v;
 }
-
-// ============================================================================
-// MAGNETOMETER CALIBRATION
-// ============================================================================
 
 bool PersistentStorage::getMagCalibration(float& ox, float& oy, float& oz, float matrix[9]) {
     if (!valid_) return false;
@@ -121,7 +84,7 @@ void PersistentStorage::setMagCalibration(float ox, float oy, float oz, const fl
     for (uint8_t i = 0; i < 9; i++) {
         EEPROM.put(PS_BASE_ADDR + PS_OFF_MAG_MATRIX + (int)(i * sizeof(float)), matrix[i]);
     }
-    EEPROM.put(PS_BASE_ADDR + PS_OFF_MAG_VALID, (uint8_t)1);  // mark valid last
+    EEPROM.put(PS_BASE_ADDR + PS_OFF_MAG_VALID, (uint8_t)1);
 }
 
 void PersistentStorage::clearMagCalibration() {
@@ -135,10 +98,6 @@ bool PersistentStorage::hasMagCalibration() {
     EEPROM.get(PS_BASE_ADDR + PS_OFF_MAG_VALID, v);
     return (v == 1);
 }
-
-// ============================================================================
-// INTERNAL
-// ============================================================================
 
 void PersistentStorage::writeHeader() {
     uint32_t magic   = PS_MAGIC;

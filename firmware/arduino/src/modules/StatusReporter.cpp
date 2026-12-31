@@ -9,6 +9,8 @@
 #include "DebugLog.h"
 #include "LoopMonitor.h"
 #include "MessageCenter.h"
+#include "MotorControlCoordinator.h"
+#include "../drivers/PiUart.h"
 #include "SafetyManager.h"
 #include "SensorManager.h"
 #include "UserIO.h"
@@ -16,8 +18,8 @@
 
 extern DCMotor dcMotors[NUM_DC_MOTORS];
 
+#if DEBUG_REPORT_VERBOSE
 namespace {
-
 constexpr uint8_t LIVEFLAG_CONTROL_MISS = 0x80U;
 
 struct StatusSnapshot {
@@ -43,18 +45,7 @@ struct StatusSnapshot {
     uint16_t debugDroppedBytes;
     uint16_t loopGapLastUs;
     uint16_t loopGapPeakUs;
-    uint32_t motorRoundCount;
-    uint32_t motorRequestedRound;
-    uint32_t motorComputedRound;
-    uint32_t motorAppliedRound;
-    uint8_t motorSlot;
-    uint8_t motorComputeSeq;
-    uint8_t motorAppliedSeq;
-    uint32_t missedRoundDelta;
-    uint32_t lateComputeDelta;
-    uint32_t reusedOutputDelta;
-    uint32_t crossRoundDelta;
-    bool motorComputeBusy;
+    MotorControlCoordinator::Snapshot motor;
     uint16_t pidAvgUs;
     uint16_t pidPeakUs;
     uint16_t pidMaxUs;
@@ -115,9 +106,6 @@ struct StatusSnapshot {
     uint16_t txPending;
     uint16_t txPeak;
 };
-
-StatusReporterUartFaultSnapshotFn g_uartFaultSnapshot = nullptr;
-StatusReporterMotorControlSnapshotFn g_motorControlSnapshot = nullptr;
 
 StatusSnapshot g_statusSnapshot = {};
 bool g_statusSnapshotPending = false;
@@ -213,38 +201,11 @@ void formatLoopFaults(uint8_t mask, char *buffer, size_t size) {
     if (mask & LOOP_FAULT_PID_ROUND)   appendToken(buffer, size, first, "pidr");
     if (mask & LOOP_FAULT_STEPPER_ISR) appendToken(buffer, size, first, "step");
     if (mask & LOOP_FAULT_MOTOR_TASK)  appendToken(buffer, size, first, "motor");
-    if (mask & LOOP_FAULT_SENSOR_ISR)  appendToken(buffer, size, first, "sensor");
+    if (mask & LOOP_FAULT_SENSOR_TASK)  appendToken(buffer, size, first, "sensor");
     if (mask & LOOP_FAULT_UART_TASK)   appendToken(buffer, size, first, "uart");
     if (mask & LOOP_FAULT_USERIO)      appendToken(buffer, size, first, "io");
     if (first) {
         strlcpy(buffer, "none", size);
-    }
-}
-
-void formatRangeSummary(uint8_t configuredCount,
-                        uint8_t foundCount,
-                        const bool *found,
-                        const uint16_t *distMm,
-                        uint8_t maxCount,
-                        char *buffer,
-                        size_t size) {
-    if (size == 0U) {
-        return;
-    }
-    if (configuredCount == 0U) {
-        strlcpy(buffer, "none", size);
-        return;
-    }
-
-    snprintf_P(buffer, size, PSTR("cfg=%u found=%u"), configuredCount, foundCount);
-    for (uint8_t i = 0; i < configuredCount && i < maxCount; i++) {
-        char token[20];
-        if (found[i]) {
-            snprintf_P(token, sizeof(token), PSTR(" | %u=%umm"), i, distMm[i]);
-        } else {
-            snprintf_P(token, sizeof(token), PSTR(" | %u=missing"), i);
-        }
-        strlcat(buffer, token, size);
     }
 }
 
@@ -331,32 +292,9 @@ uint8_t computeLiveErrorFlags(SystemState state) {
     }
     return flags;
 }
-
-} // namespace
-
-void StatusReporter::init(StatusReporterUartFaultSnapshotFn uartFaultSnapshot,
-                          StatusReporterMotorControlSnapshotFn motorControlSnapshot) {
-    g_uartFaultSnapshot = uartFaultSnapshot;
-    g_motorControlSnapshot = motorControlSnapshot;
-    g_statusSnapshotPending = false;
-    g_statusSnapshotChunk = 0;
-    g_lastLoopUs = 0;
-    g_loopGapLastUs = 0;
-    g_loopGapPeakUs = 0;
-    g_rxBacklogPeak = 0;
-    g_txPendingPeak = 0;
-    g_statusTaskAvgUs = 0;
-    g_statusTaskPeakUs = 0;
-    g_statusTaskMaxUs = 0;
-    g_flushAvgUs = 0;
-    g_flushPeakUs = 0;
-    g_flushMaxUs = 0;
 }
 
 void StatusReporter::recordLoopGap() {
-#if !STATUS_REPORTER_ENABLED
-    return;
-#endif
     uint32_t nowUs = micros();
     if (g_lastLoopUs != 0U) {
         uint16_t gapUs = Utility::clampElapsedUs(nowUs - g_lastLoopUs);
@@ -369,37 +307,23 @@ void StatusReporter::recordLoopGap() {
 }
 
 void StatusReporter::updateWindowPeaks() {
-#if !STATUS_REPORTER_ENABLED
-    return;
-#endif
-    uint16_t rxBacklog = (uint16_t)RPI_SERIAL.available();
+    uint16_t rxBacklog = PiUart::available();
     if (rxBacklog > g_rxBacklogPeak) {
         g_rxBacklogPeak = rxBacklog;
     }
 
-    uint16_t txPending = MessageCenter::getTxPendingBytes();
+    uint16_t txPending = PiUart::pendingBytes();
     if (txPending > g_txPendingPeak) {
         g_txPendingPeak = txPending;
     }
 }
 
 void StatusReporter::recordFlushTimingUs(uint16_t elapsedUs) {
-#if !STATUS_REPORTER_ENABLED
-    (void)elapsedUs;
-    return;
-#endif
     recordAuxTiming(elapsedUs, g_flushAvgUs, g_flushPeakUs, g_flushMaxUs);
 }
 
 void StatusReporter::task() {
-#if !STATUS_REPORTER_ENABLED
-    return;
-#endif
-    static uint32_t prevMissedRoundCount = 0;
-    static uint32_t prevLateComputeCount = 0;
-    static uint32_t prevReusedOutputCount = 0;
-    static uint32_t prevCrossRoundComputeCount = 0;
-
+    static MotorControlCoordinator::Faults previous = {};
     uint32_t t0 = micros();
     StatusSnapshot &snapshot = g_statusSnapshot;
     memset(&snapshot, 0, sizeof(snapshot));
@@ -420,46 +344,17 @@ void StatusReporter::task() {
     snapshot.latchedFlags = MessageCenter::getFaultLatchFlags();
     snapshot.loopFaultMask = faultMask;
 
-    if (g_uartFaultSnapshot != nullptr) {
-        g_uartFaultSnapshot(snapshot.dor2Count, snapshot.fe2Count);
-    }
+    PiUart::faultCounts(snapshot.dor2Count, snapshot.fe2Count);
     MessageCenter::snapshotTrafficWindow(snapshot.rxBytesWindow,
                                          snapshot.rxFramesWindow,
                                          snapshot.rxTlvsWindow,
                                          snapshot.rxHeartbeatsWindow,
                                          snapshot.txBytesWindow,
                                          snapshot.txFramesWindow);
-    if (g_motorControlSnapshot != nullptr) {
-        g_motorControlSnapshot(snapshot.motorRoundCount,
-                               snapshot.motorRequestedRound,
-                               snapshot.motorComputedRound,
-                               snapshot.motorAppliedRound,
-                               snapshot.motorSlot,
-                               snapshot.motorComputeSeq,
-                               snapshot.motorAppliedSeq,
-                               snapshot.missedRoundDelta,
-                               snapshot.lateComputeDelta,
-                               snapshot.reusedOutputDelta,
-                               snapshot.crossRoundDelta,
-                               snapshot.motorComputeBusy);
-    }
-
-    snapshot.missedRoundDelta -= prevMissedRoundCount;
-    snapshot.lateComputeDelta -= prevLateComputeCount;
-    snapshot.reusedOutputDelta -= prevReusedOutputCount;
-    snapshot.crossRoundDelta -= prevCrossRoundComputeCount;
-    prevMissedRoundCount += snapshot.missedRoundDelta;
-    prevLateComputeCount += snapshot.lateComputeDelta;
-    prevReusedOutputCount += snapshot.reusedOutputDelta;
-    prevCrossRoundComputeCount += snapshot.crossRoundDelta;
-
+    snapshot.motor = MotorControlCoordinator::snapshot();
+    snapshot.motor.faults = MotorControlCoordinator::changesSince(previous, snapshot.motor.faults);
     snapshot.liveFlags = computeLiveErrorFlags(snapshot.state);
-    if (snapshot.missedRoundDelta != 0U ||
-        snapshot.lateComputeDelta != 0U ||
-        snapshot.reusedOutputDelta != 0U ||
-        snapshot.crossRoundDelta != 0U) {
-        snapshot.liveFlags |= LIVEFLAG_CONTROL_MISS;
-    }
+    if (snapshot.motor.faults.any()) snapshot.liveFlags |= LIVEFLAG_CONTROL_MISS;
 
     snapshot.heartbeatAgeMs = MessageCenter::getTimeSinceHeartbeat();
     snapshot.heartbeatTimeoutMs = MessageCenter::getHeartbeatTimeoutMs();
@@ -475,10 +370,10 @@ void StatusReporter::task() {
     snapshot.pidPeakUs = LoopMonitor::getPeakUs(SLOT_PID_ISR);
     snapshot.pidMaxUs = LoopMonitor::getMaxUs(SLOT_PID_ISR);
     snapshot.pidBudgetUs = LoopMonitor::getBudgetUs(SLOT_PID_ISR);
-    snapshot.pidRoundAvgUs = LoopMonitor::getPidRoundAvgUs();
-    snapshot.pidRoundPeakUs = LoopMonitor::getPidRoundPeakUs();
-    snapshot.pidRoundMaxUs = LoopMonitor::getPidRoundMaxUs();
-    snapshot.pidRoundBudgetUs = LoopMonitor::getPidRoundBudgetUs();
+    snapshot.pidRoundAvgUs = LoopMonitor::getAvgUs(SLOT_PID_ROUND);
+    snapshot.pidRoundPeakUs = LoopMonitor::getPeakUs(SLOT_PID_ROUND);
+    snapshot.pidRoundMaxUs = LoopMonitor::getMaxUs(SLOT_PID_ROUND);
+    snapshot.pidRoundBudgetUs = LoopMonitor::getBudgetUs(SLOT_PID_ROUND);
     snapshot.stepAvgUs = LoopMonitor::getAvgUs(SLOT_STEPPER_ISR);
     snapshot.stepPeakUs = LoopMonitor::getPeakUs(SLOT_STEPPER_ISR);
     snapshot.stepMaxUs = LoopMonitor::getMaxUs(SLOT_STEPPER_ISR);
@@ -487,10 +382,10 @@ void StatusReporter::task() {
     snapshot.motorPeakUs = LoopMonitor::getPeakUs(SLOT_MOTOR_TASK);
     snapshot.motorMaxUs = LoopMonitor::getMaxUs(SLOT_MOTOR_TASK);
     snapshot.motorBudgetUs = LoopMonitor::getBudgetUs(SLOT_MOTOR_TASK);
-    snapshot.sensorAvgUs = LoopMonitor::getAvgUs(SLOT_SENSOR_ISR);
-    snapshot.sensorPeakUs = LoopMonitor::getPeakUs(SLOT_SENSOR_ISR);
-    snapshot.sensorMaxUs = LoopMonitor::getMaxUs(SLOT_SENSOR_ISR);
-    snapshot.sensorBudgetUs = LoopMonitor::getBudgetUs(SLOT_SENSOR_ISR);
+    snapshot.sensorAvgUs = LoopMonitor::getAvgUs(SLOT_SENSOR_TASK);
+    snapshot.sensorPeakUs = LoopMonitor::getPeakUs(SLOT_SENSOR_TASK);
+    snapshot.sensorMaxUs = LoopMonitor::getMaxUs(SLOT_SENSOR_TASK);
+    snapshot.sensorBudgetUs = LoopMonitor::getBudgetUs(SLOT_SENSOR_TASK);
     snapshot.uartAvgUs = LoopMonitor::getAvgUs(SLOT_UART_TASK);
     snapshot.uartPeakUs = LoopMonitor::getPeakUs(SLOT_UART_TASK);
     snapshot.uartMaxUs = LoopMonitor::getMaxUs(SLOT_UART_TASK);
@@ -518,9 +413,9 @@ void StatusReporter::task() {
     snapshot.frameLenErrorCount = MessageCenter::getFrameLenErrorCount();
     snapshot.tlvErrorCount = MessageCenter::getTlvErrorCount();
     snapshot.oversizeErrorCount = MessageCenter::getOversizeErrorCount();
-    snapshot.rxAvailable = (uint16_t)RPI_SERIAL.available();
+    snapshot.rxAvailable = PiUart::available();
     snapshot.rxPeak = g_rxBacklogPeak;
-    snapshot.txPending = MessageCenter::getTxPendingBytes();
+    snapshot.txPending = PiUart::pendingBytes();
     snapshot.txPeak = g_txPendingPeak;
 
     g_statusSnapshotPending = true;
@@ -538,9 +433,6 @@ void StatusReporter::task() {
 }
 
 void StatusReporter::emitChunk() {
-#if !STATUS_REPORTER_ENABLED
-    return;
-#endif
     if (!g_statusSnapshotPending) {
         return;
     }
@@ -594,22 +486,22 @@ void StatusReporter::emitChunk() {
         }
         case 6:
             DebugLog::printf_P(PSTR("Control: round=%lu | req/cmp/app=%lu/%lu/%lu | slot=%u | prep/app=%u/%u | pipe=%u | busy=%s\n"),
-                               (unsigned long)s.motorRoundCount,
-                               (unsigned long)s.motorRequestedRound,
-                               (unsigned long)s.motorComputedRound,
-                               (unsigned long)s.motorAppliedRound,
-                               s.motorSlot,
-                               s.motorComputeSeq,
-                               s.motorAppliedSeq,
-                               (uint8_t)(s.motorComputeSeq - s.motorAppliedSeq),
-                               s.motorComputeBusy ? "yes" : "no");
+                               (unsigned long)s.motor.round,
+                               (unsigned long)s.motor.requested,
+                               (unsigned long)s.motor.computed,
+                               (unsigned long)s.motor.applied,
+                               s.motor.slot,
+                               s.motor.computeSeq,
+                               s.motor.appliedSeq,
+                               (uint8_t)(s.motor.computeSeq - s.motor.appliedSeq),
+                               s.motor.busy ? "yes" : "no");
             break;
         case 7:
             DebugLog::printf_P(PSTR("ControlWin: missed=%lu | late=%lu | reused=%lu | cross=%lu\n"),
-                               (unsigned long)s.missedRoundDelta,
-                               (unsigned long)s.lateComputeDelta,
-                               (unsigned long)s.reusedOutputDelta,
-                               (unsigned long)s.crossRoundDelta);
+                               (unsigned long)s.motor.faults.missed,
+                               (unsigned long)s.motor.faults.late,
+                               (unsigned long)s.motor.faults.reused,
+                               (unsigned long)s.motor.faults.crossed);
             break;
         case 8:
             DebugLog::printf_P(PSTR("Memory: RAM=%u B | TxQFull=%lu | DbgDrop=%u | LoopGap=%u/%uus\n"),
@@ -735,4 +627,66 @@ void StatusReporter::emitChunk() {
 
     g_statusSnapshotChunk++;
     recordAuxTiming(Utility::clampElapsedUs(micros() - t0), g_statusTaskAvgUs, g_statusTaskPeakUs, g_statusTaskMaxUs);
+}
+#endif
+
+void StatusReporter::reportFaults() {
+    static uint16_t lastLoopFaults[LOOP_SLOT_COUNT] = {};
+    static MotorControlCoordinator::Faults previous = {};
+    static uint32_t lastOverruns, lastFramingErrors, lastQueueFull;
+    static uint16_t lastCrc, lastFrame, lastTlv, lastOversize, lastErrors;
+    if (DebugLog::getQueuedBytes() > DEBUG_LOG_BUFFER_SIZE / 2U) return;
+
+    const uint16_t rx = PiUart::available();
+    const uint16_t tx = PiUart::pendingBytes();
+    const uint32_t queueFull = MessageCenter::getTxDroppedFrames();
+    const uint32_t fullDelta = queueFull - lastQueueFull;
+    lastQueueFull = queueFull;
+
+    static const char *const names[] = {"pid", "step", "motor", "sensor", "uart", "io", "pidr"};
+    char faults[80] = {};
+    for (uint8_t i = 0; i < LOOP_SLOT_COUNT; ++i) {
+        const uint16_t count = LoopMonitor::getFaultCount((LoopSlot)i);
+        const uint16_t delta = count - lastLoopFaults[i];
+        lastLoopFaults[i] = count;
+        if (delta) {
+            const size_t used = strlen(faults);
+            snprintf_P(faults + used, sizeof(faults) - used, PSTR(" %s+%u"), names[i], delta);
+        }
+    }
+    if (faults[0]) {
+        DebugLog::printf_P(PSTR("[LOOP]%s | rx=%u tx=%u qfull+%lu\n"), faults, rx, tx, fullDelta);
+        return;
+    }
+
+    const auto delta = MotorControlCoordinator::changesSince(previous, MotorControlCoordinator::snapshot().faults);
+    if (delta.any()) {
+        DebugLog::printf_P(PSTR("[CTRL] miss+%lu late+%lu reuse+%lu cross+%lu | rx=%u tx=%u qfull+%lu\n"),
+                           delta.missed, delta.late, delta.reused, delta.crossed, rx, tx, fullDelta);
+        return;
+    }
+
+    uint32_t overruns, framingErrors;
+    PiUart::faultCounts(overruns, framingErrors);
+    const uint16_t errors = MessageCenter::getUartRxErrors();
+    if (overruns != lastOverruns || framingErrors != lastFramingErrors || errors != lastErrors) {
+        const uint16_t crc = MessageCenter::getCrcErrorCount();
+        const uint16_t frame = MessageCenter::getFrameLenErrorCount();
+        const uint16_t tlv = MessageCenter::getTlvErrorCount();
+        const uint16_t oversize = MessageCenter::getOversizeErrorCount();
+        DebugLog::printf_P(PSTR("[UART] dor+%lu fe+%lu crc+%u frame+%u tlv+%u oversize+%u err+%u | rx=%u tx=%u qfull+%lu\n"),
+                           overruns - lastOverruns, framingErrors - lastFramingErrors,
+                           crc - lastCrc, frame - lastFrame, tlv - lastTlv, oversize - lastOversize,
+                           errors - lastErrors, rx, tx, fullDelta);
+        lastOverruns = overruns;
+        lastFramingErrors = framingErrors;
+        lastErrors = errors;
+        lastCrc = crc;
+        lastFrame = frame;
+        lastTlv = tlv;
+        lastOversize = oversize;
+    } else if (rx >= 16 || tx > PiUart::frameCapacity || fullDelta) {
+        DebugLog::printf_P(PSTR("[RES] rx=%u tx=%u qfull+%lu loopMax=%uus\n"),
+                           rx, tx, fullDelta, MessageCenter::getLoopTimeMaxUs());
+    }
 }

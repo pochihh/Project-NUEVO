@@ -67,6 +67,7 @@ function CheckingScreen() {
 function Dashboard() {
   const { send } = useWebSocket();
   const connected       = useRobotStore((s) => s.connected);
+  const simulated = useRobotStore((s) => s.connection?.port === 'MOCK');
   const serialConnected = useRobotStore((s) => s.serialConnected);
   const { username, role } = useAuthStore();
 
@@ -100,7 +101,11 @@ function Dashboard() {
                 </div>
                 <div>
                   <h1 className="text-xl font-bold text-white">NUEVO UI</h1>
-                  <p className="text-xs text-white/70">For the NUEVO Board</p>
+                  {simulated ? (
+                    <p className="text-xs font-bold text-amber-200">Simulation</p>
+                  ) : (
+                    <p className="text-xs text-white/70">For the NUEVO Board</p>
+                  )}
                 </div>
               </div>
             </div>

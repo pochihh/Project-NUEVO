@@ -10,7 +10,7 @@ HardwareSerial &DEBUG_SERIAL_PORT = Serial;
 Print &DEBUG_SERIAL = DEBUG_LOG;
 
 char DebugLog::buffer_[DEBUG_LOG_BUFFER_SIZE];
-char DebugLog::printfBuffer_[256];
+char DebugLog::printfBuffer_[DEBUG_PRINTF_BUFFER_SIZE];
 uint16_t DebugLog::head_ = 0;
 uint16_t DebugLog::tail_ = 0;
 uint16_t DebugLog::droppedBytes_ = 0;
@@ -63,7 +63,8 @@ void DebugLog::setPassthrough(bool enabled)
 
 bool DebugLog::pushChar(char c)
 {
-    uint16_t next = (uint16_t)((head_ + 1U) % DEBUG_LOG_BUFFER_SIZE);
+    uint16_t next = head_ + 1U;
+    if (next == DEBUG_LOG_BUFFER_SIZE) next = 0;
     if (next == tail_) {
         if (droppedBytes_ < 0xFFFF) {
             droppedBytes_++;
@@ -145,7 +146,7 @@ void DebugLog::flush()
     uint8_t budget = DEBUG_FLUSH_MAX_BYTES_PER_PASS;
     while (space > 0 && tail_ != head_ && budget > 0U) {
         DEBUG_SERIAL_PORT.write((uint8_t)buffer_[tail_]);
-        tail_ = (uint16_t)((tail_ + 1U) % DEBUG_LOG_BUFFER_SIZE);
+        if (++tail_ == DEBUG_LOG_BUFFER_SIZE) tail_ = 0;
         space--;
         budget--;
     }

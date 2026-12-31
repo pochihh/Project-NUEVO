@@ -1,8 +1,3 @@
-/**
- * @file DCMotor.cpp
- * @brief Implementation of DC motor driver with cascade PID control
- */
-
 #include "DCMotor.h"
 #include "../config.h"
 #include "../pins.h"
@@ -19,13 +14,6 @@ inline int32_t floatToQ16(float value) {
 
 inline float controlDtSeconds() {
     return 1.0f / (float)MOTOR_UPDATE_FREQ_HZ;
-}
-
-inline int32_t countsPerTickToQ16(int32_t deltaCount) {
-    int64_t velQ16 = (int64_t)deltaCount * (int64_t)MOTOR_UPDATE_FREQ_HZ * (int64_t)Q16_ONE;
-    if (velQ16 > INT32_MAX) return INT32_MAX;
-    if (velQ16 < INT32_MIN) return INT32_MIN;
-    return (int32_t)velQ16;
 }
 
 inline int32_t countsPerElapsedUsToQ16(int32_t deltaCount, uint32_t elapsedUs) {
@@ -61,67 +49,7 @@ inline int32_t pidStepQ16(int32_t &iAccQ16,
     if (outQ16 < outMinQ16) outQ16 = outMinQ16;
     return outQ16;
 }
-} // namespace
-
-// ============================================================================
-// PID CONTROLLER IMPLEMENTATION
-// ============================================================================
-
-PIDController::PIDController()
-    : kp_(0.0f)
-    , ki_(0.0f)
-    , kd_(0.0f)
-    , integral_(0.0f)
-    , prevMeasurement_(0.0f)
-    , output_(0.0f)
-    , minOutput_(-255.0f)
-    , maxOutput_(255.0f)
-{
 }
-
-void PIDController::setGains(float kp, float ki, float kd) {
-    kp_ = kp;
-    ki_ = ki;
-    kd_ = kd;
-}
-
-void PIDController::setLimits(float min, float max) {
-    minOutput_ = min;
-    maxOutput_ = max;
-}
-
-float PIDController::compute(float setpoint, float measurement, float dt) {
-    float error = setpoint - measurement;
-    float pTerm = kp_ * error;
-
-    integral_ += error * dt;
-
-    float maxIntegral = maxOutput_ / (ki_ + 0.001f);
-    float minIntegral = minOutput_ / (ki_ + 0.001f);
-    if (integral_ > maxIntegral) integral_ = maxIntegral;
-    if (integral_ < minIntegral) integral_ = minIntegral;
-
-    float iTerm = ki_ * integral_;
-    float derivative = -(measurement - prevMeasurement_) / dt;
-    float dTerm = kd_ * derivative;
-
-    output_ = pTerm + iTerm + dTerm;
-    if (output_ > maxOutput_) output_ = maxOutput_;
-    if (output_ < minOutput_) output_ = minOutput_;
-
-    prevMeasurement_ = measurement;
-    return output_;
-}
-
-void PIDController::reset() {
-    integral_ = 0.0f;
-    prevMeasurement_ = 0.0f;
-    output_ = 0.0f;
-}
-
-// ============================================================================
-// DC MOTOR IMPLEMENTATION
-// ============================================================================
 
 DCMotor::DCMotor()
     : motorId_(0)
@@ -147,10 +75,8 @@ DCMotor::DCMotor()
     , feedbackVelocityQ16_(0)
     , latchedPosition_(0)
     , positionLatched_(false)
-    , pendingPwm_(0)
     , pendingDuty_(0)
     , pendingDrive_(0)
-    , stagedPwm_(0)
     , stagedDuty_(0)
     , stagedDrive_(0)
     , posKpQ16_(0)
@@ -195,8 +121,6 @@ void DCMotor::setPins(uint8_t pinEN, uint8_t pinIN1, uint8_t pinIN2) {
     pinMode(pinIN1_, OUTPUT);
     pinMode(pinIN2_, OUTPUT);
 
-    // Keep the bridge fully de-energized during bring-up without letting
-    // Arduino's analogWrite() reconfigure the PWM timers we manage explicitly.
     digitalWrite(pinEN_, LOW);
     digitalWrite(pinIN1_, LOW);
     digitalWrite(pinIN2_, LOW);
@@ -230,19 +154,14 @@ void DCMotor::setCurrentPin(uint8_t pinCT, float maPerVolt) {
 }
 
 void DCMotor::enable(DCMotorMode mode) {
-    positionPID_.reset();
-    velocityPID_.reset();
-
     encoderFailed_ = false;
     stuckTracking_ = false;
 
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
         mode_ = mode;
         targetVelocityQ16_ = floatToQ16(targetVelocity_);
-        pendingPwm_ = 0;
         pendingDuty_ = 0;
         pendingDrive_ = 0;
-        stagedPwm_ = 0;
         stagedDuty_ = 0;
         stagedDrive_ = 0;
         posIAccQ16_ = 0;
@@ -271,10 +190,8 @@ void DCMotor::disable() {
         targetVelocity_ = 0.0f;
         targetVelocityQ16_ = 0;
         directPwm_ = 0;
-        pendingPwm_ = 0;
         pendingDuty_ = 0;
         pendingDrive_ = 0;
-        stagedPwm_ = 0;
         stagedDuty_ = 0;
         stagedDrive_ = 0;
         pwmOutput_ = 0;
@@ -321,31 +238,23 @@ void DCMotor::setPositionVelocityLimit(int32_t maxVelocityTicksPerSec) {
 void DCMotor::setPositionPID(float kp, float ki, float kd) {
     float dt = controlDtSeconds();
 
-    positionPID_.setGains(kp, ki, kd);
-    positionPID_.setLimits(-10000.0f, 10000.0f);
-
-    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-        posKpQ16_ = floatToQ16(kp);
-        posKiDtQ16_ = floatToQ16(ki * dt);
-        posKdDivDtQ16_ = floatToQ16((dt > 0.0f) ? (kd / dt) : 0.0f);
-        posIAccQ16_ = 0;
-        posPrevErrQ16_ = 0;
-    }
+    positionGains_ = {kp, ki, kd};
+    posKpQ16_ = floatToQ16(kp);
+    posKiDtQ16_ = floatToQ16(ki * dt);
+    posKdDivDtQ16_ = floatToQ16(kd / dt);
+    posIAccQ16_ = 0;
+    posPrevErrQ16_ = 0;
 }
 
 void DCMotor::setVelocityPID(float kp, float ki, float kd) {
     float dt = controlDtSeconds();
 
-    velocityPID_.setGains(kp, ki, kd);
-    velocityPID_.setLimits(-255.0f, 255.0f);
-
-    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-        velKpQ16_ = floatToQ16(kp);
-        velKiDtQ16_ = floatToQ16(ki * dt);
-        velKdDivDtQ16_ = floatToQ16((dt > 0.0f) ? (kd / dt) : 0.0f);
-        velIAccQ16_ = 0;
-        velPrevErrQ16_ = 0;
-    }
+    velocityGains_ = {kp, ki, kd};
+    velKpQ16_ = floatToQ16(kp);
+    velKiDtQ16_ = floatToQ16(ki * dt);
+    velKdDivDtQ16_ = floatToQ16(kd / dt);
+    velIAccQ16_ = 0;
+    velPrevErrQ16_ = 0;
 }
 
 void DCMotor::setDirectPWM(int16_t pwm) {
@@ -483,10 +392,8 @@ void DCMotor::service() {
                 targetVelocityQ16_ = 0;
                 directPwm_ = 0;
                 feedbackVelocityQ16_ = 0;
-                pendingPwm_ = 0;
                 pendingDuty_ = 0;
                 pendingDrive_ = 0;
-                stagedPwm_ = 0;
                 stagedDuty_ = 0;
                 stagedDrive_ = 0;
                 pwmOutput_ = 0;
@@ -529,7 +436,6 @@ void DCMotor::service() {
     prepareOutput(nextPwm, nextDrive, nextDuty);
 
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-        stagedPwm_ = nextPwm;
         stagedDuty_ = nextDuty;
         stagedDrive_ = nextDrive;
         pwmOutput_ = nextPwm;
@@ -558,7 +464,6 @@ void DCMotor::latchFeedbackISR() {
 }
 
 void DCMotor::publishStagedOutputISR() {
-    pendingPwm_ = stagedPwm_;
     pendingDuty_ = stagedDuty_;
     pendingDrive_ = stagedDrive_;
 }
@@ -635,13 +540,6 @@ float DCMotor::getVelocity() const {
         velocityQ16 = feedbackVelocityQ16_;
     }
     return (float)velocityQ16 / (float)Q16_ONE;
-}
-
-void DCMotor::setPWM(int16_t pwm) {
-    uint8_t drive;
-    uint16_t duty;
-    prepareOutput(pwm, drive, duty);
-    applyOutput(drive, duty);
 }
 
 void DCMotor::prepareOutput(int16_t pwm, uint8_t &drive, uint16_t &duty) const {

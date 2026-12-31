@@ -2,14 +2,6 @@
 
 #include <stdint.h>
 
-// Define TLV type constants here so both server and client can use them:
-// TLV type identifiers are 8-bit values on the wire.
-// This file is auto-generated from TLV_TypeDefs.json - DO NOT EDIT MANUALLY
-
-// ============================================================================
-// TLV Type Constants
-// ============================================================================
-
 constexpr uint8_t SYS_HEARTBEAT = 1U;
 constexpr uint8_t SYS_STATE = 2U;
 constexpr uint8_t SYS_CMD = 3U;
@@ -54,4 +46,3 @@ constexpr uint8_t IO_SET_LED = 80U;
 constexpr uint8_t IO_SET_NEOPIXEL = 81U;
 constexpr uint8_t IO_INPUT_STATE = 82U;
 constexpr uint8_t IO_OUTPUT_STATE = 83U;
-

@@ -1,3 +1,0 @@
-\begin{Verbatim}[commandchars=\\\{\}]
-compiler.cpp.extra\PYGZus{}flags=\PYGZhy{}DSERIAL\PYGZus{}RX\PYGZus{}BUFFER\PYGZus{}SIZE=512 \PYGZhy{}DSERIAL\PYGZus{}TX\PYGZus{}BUFFER\PYGZus{}SIZE=256
-\end{Verbatim}

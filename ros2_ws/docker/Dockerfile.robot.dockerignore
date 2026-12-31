@@ -1,0 +1,8 @@
+**
+!nuevo_ui/frontend/package*.json
+!nuevo_ui/frontend/index.html
+!nuevo_ui/frontend/*.config.*
+!nuevo_ui/frontend/src/**
+!nuevo_ui/backend/pyproject.toml
+!ros2_ws/docker/entrypoint.robot.sh
+!ros2_ws/docker/healthcheck.py

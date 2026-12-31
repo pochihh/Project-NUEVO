@@ -1,95 +1,43 @@
-# ROS2 Stack — Integration Test Guide
+# ROS 2 integration checks on a Raspberry Pi
 
-This file walks through a full end-to-end test of the bridge node, robot node,
-and NUEVO UI.  Run these steps in order.  Each section lists what to run and
-what a passing result looks like.
+For a first session use the [laptop simulator](../getting-started/laptop.md) or the [read-only robot guide](../getting-started/robot.md). The checks below assume an instructor has [prepared the Pi](../guides/instructors.md), flashed the Mega and connected it to `/dev/ttyAMA0`. Secure the mechanism and isolate actuator power before startup.
 
-> **Prerequisite:** The Arduino is flashed with the latest firmware, connected
-> to the RPi via UART (`/dev/ttyAMA0`), and powered on.
-> The frontend has been built and copied to `nuevo_ui/backend/static/`
-> (see `README.md` § "Build the Frontend First").
+## 1. Start the container
 
----
+**Pi terminal** · From the project root, start the dashboard and bridge together.
 
-## 1. Start the Container
-
-From the repository root on the Raspberry Pi:
-
-```bash
-COMPOSE=ros2_ws/docker/docker-compose.rpi.yml
-docker compose -f $COMPOSE build   # only needed after dependency changes
-docker compose -f $COMPOSE up -d
-docker compose -f $COMPOSE logs -f ros2_runtime
+```sh
+docker compose -f ros2_ws/docker/docker-compose.rpi.yml up --build --wait
+./ros2_ws/docker/check_rpi_runtime.sh
 ```
 
-**Pass:** log shows `colcon build` finishing with `Summary: X packages finished`.
-No `ERROR` lines during the build.
+Check that the runtime tests pass. Resolve any serial warning and verify [fresh uptime](../getting-started/robot.md) before control tests.
 
----
+## 2. Verify the workspace
 
-## 2. Verify the Workspace
+**Pi terminal** · Enter the container.
 
-Open a shell in the container:
-
-```bash
-docker compose -f $COMPOSE exec ros2_runtime bash
-source /opt/ros/jazzy/setup.bash
-source /ros2_ws/install/setup.bash
+```sh
+./ros2_ws/docker/enter_ros2.sh rpi
 ```
 
-Check all packages are present:
+**Inside Docker** · Check the ROS packages and interfaces.
 
-```bash
-ros2 pkg list | grep -E 'bridge_interfaces|bridge|robot|sensors|vision'
-```
-
-**Pass:** all five package names appear.
-
-Check the key interfaces:
-
-```bash
+```sh
+ros2 pkg list | grep -E '^(bridge_interfaces|bridge|robot|sensors|vision|rplidar_ros)$'
 ros2 interface show bridge_interfaces/msg/DCStateAll
 ros2 interface show bridge_interfaces/srv/SetFirmwareState
 ```
 
-**Pass:** field definitions print without errors.
+Expect all six packages and both interface definitions.
 
----
+## 3. Verify the managed bridge
 
-## 3. Start the Bridge Node
-
-> **Note:** The container does NOT auto-start any ROS nodes. After startup it
-> runs `sleep infinity` and waits. If you see `/bridge` already listed in
-> `ros2 node list`, you have a leftover shell from a previous session — find
-> and kill it before continuing:
-> ```bash
-> docker compose -f $COMPOSE exec ros2_runtime bash -c "pgrep -a python3"
-> # then: kill <pid>
-> ```
-
-In the container shell (Shell 1):
-
-```bash
-ros2 run bridge bridge
-```
-
-**Pass:**
-- Node starts without crashing
-- Log shows connection to `/dev/ttyAMA0` at 200000 baud (real hardware)
-  or `mock bridge` in VM mode
-- WebSocket server starts on port 8000
-
----
+Inside the Pi container run `ros2 node list`. Expect exactly one `/bridge` started by the Pi Compose service. If it is missing or duplicated, check [runtime logs](../guides/operation.md) and [troubleshooting](troubleshooting.md). Do not start a second bridge.
 
 ## 4. Verify Bridge Topics and Services
 
-Open a second container shell (Shell 2):
-
-```bash
-docker compose -f $COMPOSE exec ros2_runtime bash
-source /opt/ros/jazzy/setup.bash
-source /ros2_ws/install/setup.bash
-```
+Continue in the same container shell.
 
 ```bash
 ros2 node list
@@ -105,24 +53,26 @@ ros2 service list | grep set_firmware_state
 Stream system state:
 
 ```bash
-ros2 topic echo /sys_state --once
+ros2 topic echo /sys_state bridge_interfaces/msg/SystemState --once
 ```
 
-**Pass:** a message prints showing the current firmware state (e.g. `IDLE`).
+**Pass:** a message prints with a numeric state and uptime. Compare the state with the Arduino panel.
 
-Check the web health endpoint from the host:
+In a separate Pi terminal, check the web health endpoint.
 
 ```bash
 curl http://localhost:8000/health
 ```
 
-**Pass:** returns `{"status": "ok"}` or similar.
+**Pass** · Check `mock_mode: false`, `serial_connected: true`, `ros2_mode: true` and [an advancing uptime](../getting-started/robot.md).
+
+> **Stop here for a first connection test.** The following tests enable motion. Proceed only with instructor supervision, a secured mechanism, proper clearance and a verified means of disconnecting actuator power.
 
 ---
 
 ## 5. Test the Firmware State Service
 
-From Shell 2, once `/sys_state` shows `IDLE`:
+Inside Docker, once `/sys_state` shows `IDLE`:
 
 ```bash
 # Transition to RUNNING
@@ -180,42 +130,11 @@ ros2 service call /set_firmware_state bridge_interfaces/srv/SetFirmwareState "{t
 
 ---
 
-## 7. Start the Robot Node
+## 7. Inspect the robot program
 
-Open Shell 3:
+Review [main.py](../../ros2_ws/src/robot/robot/main.py) before deciding whether to run it. The supplied program requests RUNNING and initiates navigation without waiting for a button. Skip this test unless a supervised motion test has been prepared.
 
-```bash
-docker compose -f $COMPOSE exec ros2_runtime bash
-source /opt/ros/jazzy/setup.bash
-source /ros2_ws/install/setup.bash
-ros2 run robot robot
-```
-
-**Pass:**
-- Node starts without crashing
-- Log confirms the FSM starts in `IDLE` state
-- From Shell 2: `ros2 node list` includes `/robot`
-
-Test the example FSM (defined in `src/robot/robot/main.py`):
-- Press **button 1** on the robot → FSM transitions to `MOVING`, robot drives forward
-- Press **button 2** → FSM returns to `IDLE`, robot stops
-
-If the transition looks wrong, verify the traffic directly from Shell 2:
-
-```bash
-ros2 topic hz /io_input_state
-ros2 topic echo /io_input_state
-ros2 topic echo /io_set_led
-ros2 topic hz /io_output_state
-ros2 topic echo /io_output_state
-```
-
-Expected behavior:
-- `/io_input_state` should run at about `50 Hz` and `button_mask` bit 0 / bit 1 should change when buttons 1 / 2 are pressed.
-- `/io_set_led` should show one LED command per state transition, not a continuous stream every FSM tick.
-- `/io_output_state` should run at about `10 Hz` and reflect the latest LED brightness state after the transition.
-
----
+For a stationary status check, watch `ros2 topic echo /io_input_state` in the container and compare `button_mask` with the physical buttons. Do this with the application stopped and actuators isolated.
 
 ## 8. Test the NUEVO UI
 
@@ -225,7 +144,7 @@ Open a browser on any device on the same network and go to:
 http://<raspberry-pi-ip>:8000
 ```
 
-Login: username `user`, password `162`.
+Sign in with your assigned dashboard account. Review the test plan for each actuator before using its controls.
 
 Work through each panel:
 
@@ -244,10 +163,4 @@ Work through each panel:
 
 ## 9. Clean Up
 
-```bash
-# Stop all nodes (Ctrl-C in each shell), then:
-docker compose -f $COMPOSE down
-
-# To also clear the ROS build/install cache:
-docker compose -f $COMPOSE down -v
-```
+Stop motion, confirm IDLE and follow the [shutdown checklist](../guides/operation.md#end-a-session).

@@ -1,40 +1,32 @@
-# Firmware Test Sketches
+# Firmware tests
 
-Each `test_*` directory is a standalone Arduino sketch used to bring up or isolate one subsystem. These sketches are not the production firmware; many are intentionally narrow and may use simpler flows than the main firmware.
+## On a computer
 
-## Layout
+Run these from the repository root with a C and C++ compiler. They exercise the production codec and the USART2 interrupt handlers with simulated registers.
 
-- `test_scheduler/`: scheduler and timing bring-up
-- `test_uart_tlv/`: TLV communication path checks
-- `test_uart_loop_drain/`: UART loop-drain experiments
-- `test_uart_rx_10khz/`: older UART timing experiment
-- `test_encoder/`: encoder counting and direction
-- `test_dc_motor_pwm/`: open-loop DC motor drive
-- `test_dc_motor_pid/`: closed-loop DC motor control experiments
-- `test_current_sensing/`: current feedback
-- `test_servo/`: PCA9685 servo control
-- `test_stepper/`: stepper driver bring-up
-- `test_user_io/`: button / LED / NeoPixel bring-up
-- `test_voltage/`: rail and battery sensing
-- `test_eeprom/`: persistent storage checks
-- `test_i2c_scanner/`: bus scan utility
-
-## Shared Source Tree
-
-Most tests include a `src` symlink pointing back to `firmware/arduino/src/` so they can reuse the current production drivers and modules.
-
-## Build
-
-From the repository root:
-
-```bash
-arduino-cli compile --fqbn arduino:avr:mega firmware/tests/test_scheduler
+```sh
+cc -std=c11 -Wall -Wextra -Werror firmware/tests/test_tlvcodec_host/test_tlvcodec_host.c \
+  firmware/arduino/src/lib/tlvcodec.c -o /tmp/nuevo-codec && /tmp/nuevo-codec
+c++ -std=c++11 -Wall -Wextra -Werror -Ifirmware/tests/test_uart_host \
+  firmware/tests/test_uart_host/test_uart_host.cpp firmware/arduino/src/drivers/PiUart.cpp \
+  -o /tmp/nuevo-uart && /tmp/nuevo-uart
 ```
 
-Replace `test_scheduler` with the sketch you want to build.
+## On the Mega
 
-## Usage Notes
+Open the matching `.ino` in Arduino IDE and use the [Mega build steps](../README.md). The test folders use relative `src` links to the production sources, so preserve symlinks when checking out the repository. Use Serial Monitor at **115200 baud**. Each upload replaces the running firmware. Restore [arduino.ino](../arduino/arduino.ino) afterwards.
 
-- Treat the production firmware documentation in [`../README.md`](../README.md) and [`../docs/`](../docs/) as the source of truth for the shipped architecture.
-- Treat each test sketch as a targeted bring-up tool; read the sketch header and source comments for its exact assumptions.
-- Some older tests remain useful as experiments even if they do not mirror the exact current production runtime structure.
+**Secure mechanisms and lift the wheels first.** These sketches can operate hardware independently of production safety checks. The PWM test starts driving automatically.
+
+| Sketch | Check |
+| --- | --- |
+| [test_uart_loop_drain](test_uart_loop_drain/test_uart_loop_drain.ino) | Disconnect the Pi, jumper Mega TX2 to RX2 (16 to 17) and reset. Expect `PASS` after 32 rounds of 511 bytes. Remove the jumper before reconnecting the Pi. |
+| [test_uart_rx_10khz](test_uart_rx_10khz/test_uart_rx_10khz.ino) | Stream data from the Pi at 200000 baud with the idle stepper timer running. Compare byte counts and check for zero drops, overruns and framing errors. |
+| [test_uart_tlv](test_uart_tlv/test_uart_tlv.ino) | Send valid v4 frames and expect `SYS_STATE` replies. A diagnostics request also returns `SYS_DIAG_RSP`. This sketch does not run actuator commands. |
+| `test_encoder`, `test_dc_motor_pwm`, `test_dc_motor_pid`, `test_current_sensing` | Check signs by hand before applying power. In the PID test, `g` starts all four motors and `s` stops them. |
+| `test_stepper`, `test_servo`, `test_user_io` | Use the serial menus to exercise attached devices. |
+| `test_voltage`, `test_i2c_scanner` | Check rail readings and device addresses. |
+| `test_eeprom` | `d` dumps storage and `v` verifies the test values. **`w` overwrites calibration and `r` resets storage.** |
+| `test_scheduler`, `test_debug_log` | Check scheduling and logging on the Mega. |
+
+Host simulations cannot measure interrupt latency, electrical integrity or timing under motor load.

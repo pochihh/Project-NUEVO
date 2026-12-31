@@ -46,7 +46,7 @@ container_id="$(compose ps -q "$service" 2>/dev/null || true)"
 if [[ -n "$container_id" ]]; then
     pass "$service container exists"
 else
-    fail "$service container is not running; start it with docker compose -f $compose_file up -d"
+    fail "$service container is not running; start it with docker compose -f $compose_file up --wait"
 fi
 
 if [[ -n "$container_id" ]]; then
@@ -85,18 +85,29 @@ else
     fail "one or more expected ROS packages are missing; inspect entrypoint logs or rebuild the image"
 fi
 
-if compose exec -T "$service" bash -lc 'source /opt/ros/jazzy/setup.bash && source /ros2_ws/install/setup.bash && timeout 10 ros2 node list | grep -Fx /bridge'; then
-    pass "ROS /bridge node is visible"
+if compose exec -T "$service" bash -lc 'source /opt/ros/jazzy/setup.bash && source /ros2_ws/install/setup.bash && [[ "$(timeout 10 ros2 node list | grep -Fxc /bridge)" == 1 ]]'; then
+    pass "exactly one ROS /bridge node is visible"
 else
-    fail "ROS /bridge node is not visible"
+    fail "expected exactly one /bridge node. Check ros2 node list and the container logs."
 fi
 
 section "Bridge HTTP health"
 if command -v python3 >/dev/null 2>&1; then
-    if python3 -c "import urllib.request; urllib.request.urlopen('${health_url}', timeout=3).read()"; then
+    if python3 - "$health_url" <<'PYTHON'
+import json, sys
+from urllib.request import urlopen
+
+with urlopen(sys.argv[1], timeout=3) as response:
+    health = json.load(response)
+if health.get("mock_mode") is not False or not health.get("ros2_mode"):
+    raise SystemExit("Expected a Pi bridge with ROS 2 and real serial mode")
+if not health.get("serial_connected"):
+    print("WARNING: No serial connection. Check the Mega before proceeding.")
+PYTHON
+    then
         pass "bridge health endpoint responds: $health_url"
     else
-        fail "bridge health endpoint did not respond: $health_url"
+        fail "Pi bridge health check failed at $health_url"
     fi
 else
     fail "python3 is not available for HTTP health check"

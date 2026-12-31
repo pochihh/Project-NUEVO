@@ -441,7 +441,7 @@ Mapping rule:
 This keeps the naming aligned across:
 
 - firmware
-- `docs/COMMUNICATION_PROTOCOL.md`
+- `docs/reference/COMMUNICATION_PROTOCOL.md`
 - `nuevo_bridge`
 - web UI
 - ROS2

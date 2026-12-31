@@ -1,14 +1,3 @@
-/**
- * @file RobotKinematics.cpp
- * @brief Differential-drive odometry implementation
- *
- * To adapt for a different drive model (e.g., Ackermann steering):
- *   1. Update the runtime odometry parameters to match your geometry.
- *   2. Replace the update() body below with your kinematics equations.
- *      - reset() and the static members do not need to change.
- *      - The interface (getX, getY, getTheta, getVx, getVy, getVTheta) stays the same.
- */
-
 #include "RobotKinematics.h"
 #include "../config.h"
 #include <math.h>
@@ -25,11 +14,7 @@ constexpr float kTicksPerRev[4] = {
     countsPerRevForMode(ENCODER_3_MODE),
     countsPerRevForMode(ENCODER_4_MODE)
 };
-} // namespace
-
-// ============================================================================
-// STATIC MEMBER INITIALIZATION
-// ============================================================================
+}
 
 float   RobotKinematics::x_             = 0.0f;
 float   RobotKinematics::y_             = 0.0f;
@@ -50,18 +35,10 @@ float   RobotKinematics::invWheelBase_    = 1.0f / WHEEL_BASE_MM;
 int32_t RobotKinematics::prevLeftTicks_ = 0;
 int32_t RobotKinematics::prevRightTicks_= 0;
 
-// ============================================================================
-// COMPILE-TIME VALIDATION
-// ============================================================================
-
 static_assert(ODOM_LEFT_MOTOR  < NUM_DC_MOTORS, "ODOM_LEFT_MOTOR must be less than NUM_DC_MOTORS");
 static_assert(ODOM_RIGHT_MOTOR < NUM_DC_MOTORS, "ODOM_RIGHT_MOTOR must be less than NUM_DC_MOTORS");
 static_assert(ODOM_LEFT_MOTOR  != ODOM_RIGHT_MOTOR, "ODOM_LEFT_MOTOR and ODOM_RIGHT_MOTOR must be different");
 static_assert(NUM_DC_MOTORS == 4, "RobotKinematics assumes four DC motor channels");
-
-// ============================================================================
-// PUBLIC API
-// ============================================================================
 
 bool RobotKinematics::setParameters(float wheelDiameterMm, float wheelBaseMm, float initialThetaDeg,
                                     uint8_t leftMotorId, bool leftMotorDirInverted,
@@ -109,7 +86,6 @@ void RobotKinematics::reseed(int32_t leftTicks, int32_t rightTicks) {
 void RobotKinematics::update(int32_t leftTicks, int32_t rightTicks,
                               float leftVelTps, float rightVelTps)
 {
-    // ---- Odometry integration ----
     int32_t dL = leftTicks  - prevLeftTicks_;
     if (leftMotorDirInverted_) {
         dL = -dL;
@@ -129,14 +105,12 @@ void RobotKinematics::update(int32_t leftTicks, int32_t rightTicks,
         float dCenter = (dLeft + dRight) * 0.5f;
         float dTheta  = (dRight - dLeft) * invWheelBase_;
 
-        // Midpoint heading integration (reduces discretization error)
         float headingMid = theta_ + dTheta * 0.5f;
         x_     += dCenter * cosf(headingMid);
         y_     += dCenter * sinf(headingMid);
-        theta_ = theta_ + dTheta; // We intentionally NOT mod theta to 2 PI here.
+        theta_ = theta_ + dTheta;
     }
 
-    // ---- Instantaneous body-frame velocities ----
     if (leftMotorDirInverted_) {
         leftVelTps = -leftVelTps;
     }
@@ -148,7 +122,7 @@ void RobotKinematics::update(int32_t leftTicks, int32_t rightTicks,
     float vRight = rightVelTps * rightMmPerTick_;
 
     vx_     = (vLeft + vRight) * 0.5f;
-    vy_     = 0.0f;  // Always 0 for differential drive
+    vy_     = 0.0f;
     vTheta_ = (vRight - vLeft) * invWheelBase_;
 }
 

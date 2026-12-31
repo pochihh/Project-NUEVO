@@ -1,14 +1,5 @@
-/**
- * @file EncoderCounter.cpp
- * @brief Implementation of encoder counting module
- */
-
 #include "EncoderCounter.h"
 #include <util/atomic.h>
-
-// ============================================================================
-// 2X RESOLUTION ENCODER IMPLEMENTATION
-// ============================================================================
 
 EncoderCounter2x::EncoderCounter2x()
     : count_(0)
@@ -28,8 +19,6 @@ void EncoderCounter2x::init(uint8_t pinA, uint8_t pinB, bool invertDir) {
     pinB_ = pinB;
     invertDir_ = invertDir;
 
-    // INPUT_PULLUP: required for open-collector encoder outputs.
-    // Harmless for push-pull encoders (internal 20-50kΩ is overridden).
     pinMode(pinA_, INPUT_PULLUP);
     pinMode(pinB_, INPUT_PULLUP);
 
@@ -38,7 +27,6 @@ void EncoderCounter2x::init(uint8_t pinA, uint8_t pinB, bool invertDir) {
     pinAMask_ = digitalPinToBitMask(pinA_);
     pinBMask_ = digitalPinToBitMask(pinB_);
 
-    // Reset state
     count_ = 0;
     lastEdgeUs_ = 0;
 }
@@ -59,61 +47,39 @@ void EncoderCounter2x::snapshot(int32_t &count, uint32_t &lastEdgeUs) const {
 }
 
 void EncoderCounter2x::resetCount() {
-    noInterrupts();
-    count_ = 0;
-    interrupts();
+    setCount(0);
 }
 
 void EncoderCounter2x::setCount(int32_t count) {
-    noInterrupts();
-    count_ = count;
-    interrupts();
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        count_ = count;
+    }
 }
 
 void EncoderCounter2x::onInterruptA() {
-    // CRITICAL: This runs in ISR context, must be FAST (<10 cycles)
-    //
-    // 2x Encoder Logic:
-    // - Phase A changes (rising or falling edge)
-    // - Read phase B to determine direction
-    // - If A and B are different → forward (count++)
-    // - If A and B are same → reverse (count--)
-    //
-    // Truth table for forward rotation (clockwise):
-    //   A=0, B=1 → count++  (A rising when B high)
-    //   A=1, B=0 → count++  (A falling when B low)
-    //
-    // Truth table for reverse rotation (counter-clockwise):
-    //   A=0, B=0 → count--  (A falling when B low)
-    //   A=1, B=1 → count--  (A rising when B high)
-
     uint8_t a = (pinAInReg_ && ((*pinAInReg_ & pinAMask_) != 0U)) ? 1U : 0U;
     uint8_t b = (pinBInReg_ && ((*pinBInReg_ & pinBMask_) != 0U)) ? 1U : 0U;
 
-    // Determine direction: A^B gives forward direction
     bool forward = (a ^ b);
 
-    // Apply direction with inversion flag
     count_ += invertDir_ ? (forward ? -1 : 1) : (forward ? 1 : -1);
     lastEdgeUs_ = micros();
-
 }
 
 void EncoderCounter2x::onInterruptB() {
-    // Not used in 2x mode
 }
 
 uint32_t EncoderCounter2x::getLastEdgeUs() const {
-    return lastEdgeUs_;
+    uint32_t value;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        value = lastEdgeUs_;
+    }
+    return value;
 }
 
 uint8_t EncoderCounter2x::getResolutionMultiplier() const {
     return 2;
 }
-
-// ============================================================================
-// 4X RESOLUTION ENCODER IMPLEMENTATION
-// ============================================================================
 
 EncoderCounter4x::EncoderCounter4x()
     : count_(0)
@@ -134,8 +100,6 @@ void EncoderCounter4x::init(uint8_t pinA, uint8_t pinB, bool invertDir) {
     pinB_ = pinB;
     invertDir_ = invertDir;
 
-    // INPUT_PULLUP: required for open-collector encoder outputs.
-    // Harmless for push-pull encoders (internal 20-50kΩ is overridden).
     pinMode(pinA_, INPUT_PULLUP);
     pinMode(pinB_, INPUT_PULLUP);
 
@@ -144,12 +108,10 @@ void EncoderCounter4x::init(uint8_t pinA, uint8_t pinB, bool invertDir) {
     pinAMask_ = digitalPinToBitMask(pinA_);
     pinBMask_ = digitalPinToBitMask(pinB_);
 
-    // Read initial state
     uint8_t a = (pinAInReg_ && ((*pinAInReg_ & pinAMask_) != 0U)) ? 1U : 0U;
     uint8_t b = (pinBInReg_ && ((*pinBInReg_ & pinBMask_) != 0U)) ? 1U : 0U;
     prevState_ = (a << 1) | b;
 
-    // Reset counters
     count_ = 0;
     lastEdgeUs_ = 0;
 }
@@ -170,15 +132,13 @@ void EncoderCounter4x::snapshot(int32_t &count, uint32_t &lastEdgeUs) const {
 }
 
 void EncoderCounter4x::resetCount() {
-    noInterrupts();
-    count_ = 0;
-    interrupts();
+    setCount(0);
 }
 
 void EncoderCounter4x::setCount(int32_t count) {
-    noInterrupts();
-    count_ = count;
-    interrupts();
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        count_ = count;
+    }
 }
 
 void EncoderCounter4x::onInterruptA() {
@@ -190,52 +150,20 @@ void EncoderCounter4x::onInterruptB() {
 }
 
 void EncoderCounter4x::processEdge() {
-    // CRITICAL: ISR context, must be FAST (~15-20 cycles)
-    //
-    // 4x Quadrature Decoding State Machine:
-    // - Tracks both phase A and phase B edges
-    // - Previous state: prevState_ (2 bits: [A|B])
-    // - Current state: (A << 1) | B
-    //
-    // State transitions for forward (CW) rotation:
-    //   00 → 01 → 11 → 10 → 00 (count increments by 1 each transition)
-    //
-    // State transitions for reverse (CCW) rotation:
-    //   00 → 10 → 11 → 01 → 00 (count decrements by 1 each transition)
-    //
-    // State transition lookup table:
-    //   Encoding: (prevState << 2) | currState
-    //   Valid transitions: 0=no change, +1=forward, -1=reverse
-
     uint8_t a = (pinAInReg_ && ((*pinAInReg_ & pinAMask_) != 0U)) ? 1U : 0U;
     uint8_t b = (pinBInReg_ && ((*pinBInReg_ & pinBMask_) != 0U)) ? 1U : 0U;
     uint8_t currState = (a << 1) | b;
 
-    // Lookup table indexed by (prevState << 2) | currState
-    // Values: 0=invalid/no-change, 1=forward, -1=reverse (stored as 255)
     static const int8_t stateTable[16] = {
-        0,  // 00 → 00 (no change)
-        1,  // 00 → 01 (forward)
-        -1, // 00 → 10 (reverse)
-        0,  // 00 → 11 (invalid)
-        -1, // 01 → 00 (reverse)
-        0,  // 01 → 01 (no change)
-        0,  // 01 → 10 (invalid)
-        1,  // 01 → 11 (forward)
-        1,  // 10 → 00 (forward)
-        0,  // 10 → 01 (invalid)
-        0,  // 10 → 10 (no change)
-        -1, // 10 → 11 (reverse)
-        0,  // 11 → 00 (invalid)
-        -1, // 11 → 01 (reverse)
-        1,  // 11 → 10 (forward)
-        0   // 11 → 11 (no change)
+         0,  1, -1,  0,
+        -1,  0,  0,  1,
+         1,  0,  0, -1,
+         0, -1,  1,  0
     };
 
     uint8_t index = (prevState_ << 2) | currState;
     int8_t delta = stateTable[index];
 
-    // Apply direction with inversion flag
     count_ += invertDir_ ? -delta : delta;
     if (delta != 0) {
         lastEdgeUs_ = micros();
@@ -245,7 +173,11 @@ void EncoderCounter4x::processEdge() {
 }
 
 uint32_t EncoderCounter4x::getLastEdgeUs() const {
-    return lastEdgeUs_;
+    uint32_t value;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        value = lastEdgeUs_;
+    }
+    return value;
 }
 
 uint8_t EncoderCounter4x::getResolutionMultiplier() const {

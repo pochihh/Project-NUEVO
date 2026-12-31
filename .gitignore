@@ -1,4 +1,4 @@
-# MAE 162 Robotics Platform - Git Ignore
+# Project NUEVO
 
 # ============================================
 # Local development environment
@@ -6,7 +6,7 @@
 .claude/
 .agents/
 plugins/
-.codex
+/.*/skills/
 .vscode/
 .local/
 .agents/
@@ -203,6 +203,10 @@ temp/
 tmp/
 build/
 get-docker.sh
+
+# Local PCB design reviews and generated reports
+/output/pcb-review-*/
+/output/pdf/
 
 # Compressed files (keep intentional archives, ignore temp)
 *.zip.tmp

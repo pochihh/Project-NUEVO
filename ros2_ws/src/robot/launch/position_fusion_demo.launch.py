@@ -3,14 +3,14 @@ position_fusion_demo.launch.py
 ==============================
 Starts the position-fusion demo node.
 
-Prerequisite — the bridge node must already be running before launching this:
-    ros2 run bridge bridge
+Before launching, check that ros2 node list shows one /bridge.
+Docker starts it automatically. This demo can move the robot.
 
 The robot will drive in a straight line for DRIVE_DISTANCE_MM, then stop and
 save a position/trajectory plot to ~/position_fusion_test_result.png.
 
 Tune parameters directly in
-robot/examples/position_fusion_demo.py before running.
+robot/examples/legacy/position_fusion_demo.py before running.
 """
 
 from launch import LaunchDescription

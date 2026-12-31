@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # enter_ros2.sh — open a shell inside the ROS2 Docker container.
 #
-# If the container is already running, attaches to it directly.
-# If not, starts it first with `docker compose up -d --wait`.
+# Start the selected service if needed and wait for readiness before entering.
 # Pass --build to rebuild the image before entering (use this after
 # pulling new code or changing Dockerfile dependencies).
 #
@@ -138,10 +137,6 @@ if [[ "${target}" == "-h" || "${target}" == "--help" ]]; then
     exit 0
 fi
 
-if [[ "${target}" == "sim" ]] && command -v xhost >/dev/null 2>&1; then
-    xhost +local:docker >/dev/null 2>&1 || true
-fi
-
 service="ros2_runtime"
 
 if [[ -n "${COMPOSE:-}" ]]; then
@@ -155,6 +150,7 @@ else
             compose_file="${repo_root}/ros2_ws/docker/docker-compose.vm.yml"
             ;;
         sim)
+            export XAUTHLOCALHOSTNAME="${XAUTHLOCALHOSTNAME:-$(hostname)}"
             compose_file="${repo_root}/ros2_ws/docker/docker-compose.sim.yml"
             ;;
         jetson)
@@ -174,21 +170,12 @@ fi
 
 ensure_docker_access
 
-container_id="$(run_docker compose -f "${compose_file}" ps -q "${service}" 2>/dev/null || true)"
-running="false"
-if [[ -n "${container_id}" ]]; then
-    running="$(run_docker inspect -f '{{.State.Running}}' "${container_id}" 2>/dev/null || echo false)"
+# Wait for the bridge even if another terminal is still building the workspace.
+args=(up --wait)
+if [[ "$build" -eq 1 ]]; then
+    args+=(--build)
 fi
-
-if [[ "${running}" == "true" && "${build}" -eq 0 ]]; then
-    echo "[enter_ros2] Entering existing ${service} container ${container_id:0:12}..."
-elif [[ "${build}" -eq 1 ]]; then
-    echo "[enter_ros2] Rebuilding and starting ${service} with docker compose up -d --build --wait..."
-    run_docker compose -f "${compose_file}" up -d --build --wait "${service}"
-else
-    echo "[enter_ros2] Starting ${service} with docker compose up -d --wait..."
-    run_docker compose -f "${compose_file}" up -d --wait "${service}"
-fi
+run_docker compose -f "$compose_file" "${args[@]}" "$service"
 
 exec_docker compose -f "${compose_file}" exec "${service}" bash -lc '
 source /opt/ros/jazzy/setup.bash

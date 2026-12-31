@@ -1,25 +1,6 @@
-/**
- * @file FusionCompass.c
- * @author Seb Madgwick
- * @brief Tilt-compensated compass to calculate magnetic heading.
- */
-
-//------------------------------------------------------------------------------
-// Includes
-
 #include "FusionCompass.h"
 #include <math.h>
 
-//------------------------------------------------------------------------------
-// Functions
-
-/**
- * @brief Calculates magnetic heading.
- * @param accelerometer Accelerometer in any calibrated units.
- * @param magnetometer Magnetometer in any calibrated units.
- * @param convention Earth axes convention.
- * @return Magnetic heading in degrees.
- */
 float FusionCompass(const FusionVector accelerometer, const FusionVector magnetometer, const FusionConvention convention) {
     switch (convention) {
         case FusionConventionNwu: {
@@ -40,8 +21,5 @@ float FusionCompass(const FusionVector accelerometer, const FusionVector magneto
             return FusionRadiansToDegrees(atan2f(west.axis.x, north.axis.x));
         }
     }
-    return 0.0f; // avoid compiler warning
+    return 0.0f;
 }
-
-//------------------------------------------------------------------------------
-// End of file

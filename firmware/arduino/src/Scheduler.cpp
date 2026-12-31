@@ -1,226 +1,41 @@
-/**
- * @file Scheduler.cpp
- * @brief Millis-based soft scheduler implementation
- *
- * See Scheduler.h for design notes and usage.
- */
-
 #include "Scheduler.h"
-#include "config.h"
+#include <Arduino.h>
 
-// Static member initialisation
-Task     Scheduler::tasks[MAX_TASKS];
-FastTask Scheduler::fastTasks[MAX_FAST_TASKS];
-uint8_t  Scheduler::taskCount = 0;
-uint8_t  Scheduler::fastTaskCount = 0;
+namespace {
+struct Task {
+    Scheduler::TaskCallback callback;
+    uint16_t periodMs;
+    uint32_t lastRunMs;
+    uint8_t priority;
+};
 
-// ============================================================================
-// INIT
-// ============================================================================
-
-/**
- * @brief Initialise the task registry
- *
- * No hardware timer is configured here. Timer1 is now owned by ISRScheduler
- * (configured via ISRScheduler::init() at the end of setup()).
- */
-void Scheduler::init() {
-    for (uint8_t i = 0; i < MAX_TASKS; i++) {
-        tasks[i].enabled   = false;
-        tasks[i].lastRunMs = 0;
-    }
-    for (uint8_t i = 0; i < MAX_FAST_TASKS; i++) {
-        fastTasks[i].callback = nullptr;
-        fastTasks[i].priority = 0;
-        fastTasks[i].enabled  = false;
-    }
-    taskCount = 0;
-    fastTaskCount = 0;
-
-#ifdef DEBUG_SCHEDULER
-    DEBUG_SERIAL.println(F("[Scheduler] Soft scheduler initialised (millis-based)"));
-#endif
+Task tasks[8];
+uint8_t count;
 }
 
-// ============================================================================
-// REGISTER TASK
-// ============================================================================
+void Scheduler::init() {
+    count = 0;
+}
 
 int8_t Scheduler::registerTask(TaskCallback callback, uint16_t periodMs, uint8_t priority) {
-    if (callback == nullptr) {
-#ifdef DEBUG_SCHEDULER
-        DEBUG_SERIAL.println(F("[Scheduler] ERROR: null callback"));
-#endif
+    if (!callback || !periodMs || priority > 7 || count >= sizeof(tasks) / sizeof(tasks[0])) {
         return -1;
     }
-    if (periodMs < 1) {
-#ifdef DEBUG_SCHEDULER
-        DEBUG_SERIAL.println(F("[Scheduler] ERROR: period must be >= 1 ms"));
-#endif
-        return -1;
-    }
-    if (priority > 7) {
-#ifdef DEBUG_SCHEDULER
-        DEBUG_SERIAL.println(F("[Scheduler] ERROR: priority must be 0-7"));
-#endif
-        return -1;
-    }
-    if (taskCount >= MAX_TASKS) {
-#ifdef DEBUG_SCHEDULER
-        DEBUG_SERIAL.println(F("[Scheduler] ERROR: no task slots available"));
-#endif
-        return -1;
-    }
-
-    // Find first free slot
-    int8_t id = -1;
-    for (uint8_t i = 0; i < MAX_TASKS; i++) {
-        if (!tasks[i].enabled) { id = (int8_t)i; break; }
-    }
-    if (id < 0) return -1;
-
-    tasks[id].callback  = callback;
-    tasks[id].period    = periodMs;
-    tasks[id].lastRunMs = millis();   // First fire after one full period
-    tasks[id].priority  = priority;
-    tasks[id].enabled   = true;
-
-    taskCount++;
-
-#ifdef DEBUG_SCHEDULER
-    DEBUG_SERIAL.print(F("[Scheduler] Task #"));
-    DEBUG_SERIAL.print(id);
-    DEBUG_SERIAL.print(F(" registered @ "));
-    DEBUG_SERIAL.print(periodMs);
-    DEBUG_SERIAL.print(F(" ms, priority "));
-    DEBUG_SERIAL.println(priority);
-#endif
-
-    return id;
+    tasks[count] = {callback, periodMs, millis(), priority};
+    return count++;
 }
 
-int8_t Scheduler::registerFastTask(FastTaskCallback callback, uint8_t priority) {
-    if (callback == nullptr) {
-#ifdef DEBUG_SCHEDULER
-        DEBUG_SERIAL.println(F("[Scheduler] ERROR: null fast callback"));
-#endif
-        return -1;
-    }
-    if (priority > 7) {
-#ifdef DEBUG_SCHEDULER
-        DEBUG_SERIAL.println(F("[Scheduler] ERROR: fast priority must be 0-7"));
-#endif
-        return -1;
-    }
-    if (fastTaskCount >= MAX_FAST_TASKS) {
-#ifdef DEBUG_SCHEDULER
-        DEBUG_SERIAL.println(F("[Scheduler] ERROR: no fast task slots available"));
-#endif
-        return -1;
-    }
-
-    int8_t id = -1;
-    for (uint8_t i = 0; i < MAX_FAST_TASKS; i++) {
-        if (!fastTasks[i].enabled) {
-            id = (int8_t)i;
-            break;
+bool Scheduler::tick() {
+    const uint32_t now = millis();
+    Task *next = nullptr;
+    for (uint8_t i = 0; i < count; ++i) {
+        Task &task = tasks[i];
+        if (now - task.lastRunMs >= task.periodMs && (!next || task.priority < next->priority)) {
+            next = &task;
         }
     }
-    if (id < 0) return -1;
-
-    fastTasks[id].callback = callback;
-    fastTasks[id].priority = priority;
-    fastTasks[id].enabled = true;
-    fastTaskCount++;
-
-#ifdef DEBUG_SCHEDULER
-    DEBUG_SERIAL.print(F("[Scheduler] Fast task #"));
-    DEBUG_SERIAL.print(id);
-    DEBUG_SERIAL.print(F(" registered, priority "));
-    DEBUG_SERIAL.println(priority);
-#endif
-
-    return id;
-}
-
-// ============================================================================
-// TICK (call from loop())
-// ============================================================================
-
-/**
- * @brief Execute the highest-priority overdue task.
- *
- * Scans all enabled tasks and runs the one whose deadline has elapsed AND
- * has the highest priority (lowest number).  At most one task per call.
- */
-void Scheduler::tick() {
-    tickPeriodic();
-}
-
-void Scheduler::tickPeriodic() {
-    uint32_t now = millis();
-
-    int8_t  bestTask     = -1;
-    uint8_t bestPriority = 255;
-
-    for (uint8_t i = 0; i < MAX_TASKS; i++) {
-        if (!tasks[i].enabled) continue;
-        if ((now - tasks[i].lastRunMs) >= tasks[i].period) {
-            if (tasks[i].priority < bestPriority) {
-                bestPriority = tasks[i].priority;
-                bestTask     = (int8_t)i;
-            }
-        }
-    }
-
-    if (bestTask >= 0) {
-        tasks[bestTask].lastRunMs = now;
-        tasks[bestTask].callback();
-    }
-}
-
-bool Scheduler::serviceFastLane() {
-    for (uint8_t priority = 0; priority <= 7; priority++) {
-        for (uint8_t i = 0; i < MAX_FAST_TASKS; i++) {
-            if (!fastTasks[i].enabled || fastTasks[i].priority != priority) {
-                continue;
-            }
-            if (fastTasks[i].callback != nullptr && fastTasks[i].callback()) {
-                // Stop after the highest-priority fast task that actually made
-                // progress so lower-priority debug/status work cannot run in
-                // the same loop pass as control-critical work.
-                return true;
-            }
-        }
-    }
-
-    return false;
-}
-
-// ============================================================================
-// SET TASK ENABLED
-// ============================================================================
-
-bool Scheduler::setTaskEnabled(int8_t taskId, bool enabled) {
-    if (taskId < 0 || taskId >= MAX_TASKS) return false;
-
-    if (tasks[taskId].enabled == enabled) return true;
-
-    tasks[taskId].enabled = enabled;
-
-    if (enabled) {
-        // Reset so the task fires after one full period (not immediately)
-        tasks[taskId].lastRunMs = millis();
-        taskCount++;
-    } else {
-        if (taskCount > 0) taskCount--;
-    }
-
-#ifdef DEBUG_SCHEDULER
-    DEBUG_SERIAL.print(F("[Scheduler] Task #"));
-    DEBUG_SERIAL.print(taskId);
-    DEBUG_SERIAL.println(enabled ? F(" enabled") : F(" disabled"));
-#endif
-
+    if (!next) return false;
+    next->lastRunMs = now;
+    next->callback();
     return true;
 }

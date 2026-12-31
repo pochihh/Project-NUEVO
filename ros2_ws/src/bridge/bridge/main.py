@@ -39,8 +39,8 @@ class _SimSerialManager:
     """No-op transport for NUEVO_SIM=1 where MuJoCo provides ROS telemetry."""
 
     def __init__(self, message_router, ws_manager):
-        self.stats = {"connected": True}
-        self._stop_event: asyncio.Event | None = None
+        self.stats = {"connected": False}
+        self._stop_event = asyncio.Event()
 
     def set_decoded_message_sink(self, sink) -> None:
         pass
@@ -49,12 +49,10 @@ class _SimSerialManager:
         pass
 
     async def run(self) -> None:
-        self._stop_event = asyncio.Event()
         await self._stop_event.wait()
 
     def stop(self) -> None:
-        if self._stop_event is not None:
-            self._stop_event.set()
+        self._stop_event.set()
 
 
 def main() -> None:
@@ -68,7 +66,7 @@ def main() -> None:
     sim_mode = os.getenv("NUEVO_SIM", "0") == "1"
     runtime = BridgeRuntime(
         ros_controller_factory=lambda rt: RosBridgeController(rt, sim_mode=sim_mode),
-        serial_manager_factory=(lambda mr, wm: _SimSerialManager(mr, wm)) if sim_mode else None,
+        serial_manager_factory=_SimSerialManager if sim_mode else None,
     )
     app = create_app(runtime)
 
@@ -77,5 +75,7 @@ def main() -> None:
         host=os.getenv("NUEVO_HOST", "0.0.0.0"),
         port=int(os.getenv("NUEVO_PORT", "8000")),
         reload=False,
-        log_level="info",
+        # Skip readiness probes and WebSocket URLs containing session tokens.
+        access_log=False,
+        log_level="warning",
     )

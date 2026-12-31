@@ -97,8 +97,7 @@ def _spin_in_place(robot: Robot, rec: _Record) -> None:
     if not robot._set_state_client.wait_for_service(timeout_sec=_SERVICE_WAIT_S):
         raise RuntimeError(
             f"[orientation_fusion_demo] /set_firmware_state service not available after "
-            f"{_SERVICE_WAIT_S:.0f}s. Start the bridge first:\n"
-            "  ros2 run bridge bridge"
+            f"{_SERVICE_WAIT_S:.0f}s. Check ros2 node list for one /bridge and inspect the Docker logs."
         )
 
     # ── Wait for firmware to leave INIT (state 0) ────────────────────────────

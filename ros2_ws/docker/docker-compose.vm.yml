@@ -1,70 +1,25 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# docker-compose.vm.yml — macOS / Windows development (mock mode)
-#
-# Usage (from Project-NUEVO/ repository root):
-#   docker compose -f ros2_ws/docker/docker-compose.vm.yml up -d --build --wait
-#
-# Runs in mock mode (NUEVO_MOCK=1) — no Arduino required.
-# Use this for ROS2 learning and development on macOS or Windows.
-#
-# First startup builds the ROS workspace with colcon (~60s), then the
-# container stays idle so ROS nodes can be started manually with
-# `docker compose exec`.
-# Subsequent restarts reuse the cached build artifacts (named volumes): ~5s.
-#   - Python / .msg changes → docker compose restart  (no image rebuild)
-#   - Pip dep changes        → docker compose build    (rebuilds image layer)
-# ─────────────────────────────────────────────────────────────────────────────
-
+name: nuevo-sim
 services:
   ros2_runtime:
     build:
       context: ../..
       dockerfile: ros2_ws/docker/Dockerfile.robot
-
-    image: nuevo-ros2:latest
-
-    # Bridge networking + explicit port mapping so the web UI is reachable at
-    # http://localhost:8000 on Mac/Windows.
-    # (host networking on macOS maps to the Docker Linux VM, not the Mac — useless here.)
-    # ROS2 DDS still works locally within the container for single-node testing.
+      target: runtime
     ports:
-      - "8000:8000"
-
+      - "127.0.0.1:8000:8000"
     volumes:
-      # ROS workspace source — live from repo (edits take effect on restart).
-      - ../../ros2_ws/src:/ros2_ws/src:ro
-      # Shared Python bridge runtime used by the ROS wrapper package.
-      - ../../nuevo_ui/backend:/workspace/nuevo_bridge_source:ro
-      # Writable runtime data for auth/users and future bridge state.
+      - ../src:/ros2_ws/src:ro
+      - ../../nuevo_ui/backend/nuevo_bridge:/workspace/nuevo_bridge_source/nuevo_bridge:ro
+      - ../../nuevo_ui/backend/tlvcodec:/workspace/nuevo_bridge_source/tlvcodec:ro
       - ros2_runtime_data:/data
-      # colcon build cache — only slow on first run. Wipe with: docker compose down -v
       - ros2_build:/ros2_ws/build
       - ros2_install:/ros2_ws/install
-      # Writable runtime artifacts (debug images, plots, logs) live here.
-      - ../../ros2_ws/runtime_output:/runtime_output
-
+      - ../runtime_output:/runtime_output
     environment:
-      - NUEVO_BRIDGE_SOURCE=/workspace/nuevo_bridge_source
-      - NUEVO_USERS_FILE=/data/users.json
-      - NUEVO_MOCK=1
-      - NUEVO_MOCK_ODOMETRY=1
-      - NUEVO_MOCK_LIDAR=1
-      # rplidar_ros requires a host library (libfastcdr) not present in the VM
-      # image — exclude it from the VM build. It is built on the real RPi only.
-      - NUEVO_ROS_PACKAGES=robot sensors bridge bridge_interfaces
-
-    restart: unless-stopped
-
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "bash -lc 'source /opt/ros/jazzy/setup.bash && test -f /ros2_ws/install/setup.bash && source /ros2_ws/install/setup.bash && for package in robot sensors bridge bridge_interfaces; do ros2 pkg prefix \"$$package\" >/dev/null || exit 1; done'",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 90s   # allow time for first-run colcon build
+      NUEVO_MOCK: "1"
+      NUEVO_MOCK_ODOMETRY: "1"
+      NUEVO_MOCK_LIDAR: "1"
+      NUEVO_ROS_PACKAGES: robot sensors bridge bridge_interfaces
 
 volumes:
   ros2_runtime_data:

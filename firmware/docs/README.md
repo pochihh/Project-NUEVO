@@ -1,32 +1,26 @@
-# Firmware Documentation Map
+# How the Mega firmware runs
 
-This folder contains focused implementation notes for the Arduino firmware.
+[Build and upload](../README.md) · [Bench and host tests](../tests/README.md) · [Board revisions and pin tables](../../hardware/nuevo-board/README.md)
 
-Use [`../README.md`](../README.md) first for the high-level firmware overview.
-Then use the files here for subsystem-level details.
+Start in [arduino.ino](../arduino/arduino.ino). Its `setup()` initializes devices and registers periodic tasks. Its `loop()` prioritizes motor calculations and incoming Pi data, runs up to four scheduled tasks per pass and flushes USB logs when time permits.
 
-## Current Documents
+Use [config.h](../arduino/src/config.h) for operating defaults and [pins.h](../arduino/src/pins.h) for the pin assignments compiled into the sketch.
 
-| Document | Purpose |
-|---|---|
-| [`architecture.md`](architecture.md) | Top-level runtime structure, startup sequence, execution layers, and module ownership |
-| [`communication_and_state.md`](communication_and_state.md) | TLV RX/TX flow, UART task behavior, state machine, safety policy, deferred work |
-| [`motion_control.md`](motion_control.md) | DC mixed control, motor feedback, steppers, servos, and odometry |
-| [`sensors_and_i2c.md`](sensors_and_i2c.md) | IMU, voltage monitoring, magnetometer calibration, and shared `Wire` bus behavior |
-| [`technical_notes.md`](technical_notes.md) | Timer ownership, UART timing, memory limits, and other low-level constraints |
-| [`pin_table_rev_A.md`](pin_table_rev_A.md) | Rev. A pin map |
-| [`pin_table_rev_B.md`](pin_table_rev_B.md) | Rev. B pin map |
+## Where to make a change
 
-## Document Ownership Rules
+| Area | Guide |
+| --- | --- |
+| Pi commands, telemetry, safety and SRAM | [Communication and state](communication_and_state.md) |
+| Motors, encoder counts, servos and odometry | [Motion control](motion_control.md) |
+| Voltage readings, IMU and calibration | [Sensors and I²C](sensors_and_i2c.md) |
 
-- Keep firmware implementation details here, not in the cross-project `docs/`
-  folder.
-- Keep protocol semantics in [`../../docs/COMMUNICATION_PROTOCOL.md`](../../docs/COMMUNICATION_PROTOCOL.md).
-- Keep byte-level payload layouts in [`../../tlv_protocol/TLV_Payloads.md`](../../tlv_protocol/TLV_Payloads.md).
-- Keep compile-time truth in code:
-  - [`../arduino/src/config.h`](../arduino/src/config.h)
-  - [`../arduino/src/pins.h`](../arduino/src/pins.h)
-  - [`../arduino/src/messages/TLV_Payloads.h`](../arduino/src/messages/TLV_Payloads.h)
+## Timing
 
-If a firmware behavior changes, prefer updating the focused subsystem document
-here instead of growing `firmware/README.md` into a second full specification.
+| Context | Default behavior |
+| --- | --- |
+| USART2 and encoder interrupts | Move serial bytes and capture encoder edges as they arrive. |
+| Timer1 at 800 Hz | Visit one DC motor per tick. Apply its prepared output, capture feedback and request a new calculation. Each motor gets 200 Hz. |
+| Timer3 at 10 kHz | Advance all four stepper pulse generators. |
+| [Foreground scheduler](../arduino/src/Scheduler.cpp) | Refresh motor feedback at 200 Hz, handle replies, safety and sensors at 100 Hz, and update user outputs at 20 Hz. |
+
+Keep I²C, packet decoding and motor calculations in the foreground. A slow callback can delay the next command or motor calculation. [StatusReporter](../arduino/src/modules/StatusReporter.cpp) reports timing faults over USB.

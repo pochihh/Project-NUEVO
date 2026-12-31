@@ -12,4 +12,4 @@ typedef enum
   AK09916_mode_self_test = (0x01 << 4),
 } AK09916_mode_e;
 
-#endif // _AK09916_ENUMERATIONS_H_
+#endif

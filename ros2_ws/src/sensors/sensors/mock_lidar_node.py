@@ -18,7 +18,7 @@ top of this file. Edit OBSTACLES to match your test scenario.
 Enable via environment variable:
     NUEVO_MOCK_LIDAR=1
 
-Auto-started by entrypoint.robot.sh when that variable is set.
+Auto-started by bridge.launch.py when that variable is set.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ import os
 
 import numpy as np
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import LaserScan
@@ -159,11 +160,11 @@ def main(args=None) -> None:
     node = MockLidarNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
 
 
 if __name__ == '__main__':

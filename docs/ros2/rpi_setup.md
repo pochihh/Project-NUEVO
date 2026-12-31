@@ -1,5 +1,7 @@
 # Raspberry Pi Setup
 
+These are manual configuration notes for instructors. Start with [Pi preparation](../guides/instructors.md). The camera is optional.
+
 ## Enable UART on a Pi 5
 Edit config.txt
 ```bash
@@ -12,7 +14,7 @@ enable_uart=1
 dtoverlay=uart0-pi5
 ```
 
-Also disable serial console:
+Disable the serial console in the active boot command line. On images with `/boot/firmware/current/cmdline.txt`, edit that file instead. Keep the remaining options on one line.
 ```bash
 sudo nano /boot/firmware/cmdline.txt
 ```
@@ -42,7 +44,7 @@ The current bridge runtime uses:
 
 ## Enable the Pi Camera Service
 
-The Pi CSI camera runs on native Ubuntu 25.10 and is exposed to Docker through a
+The Pi CSI camera runs on the Pi host and is exposed to Docker through a
 v4l2loopback device. Run this once from the repository root on the Raspberry Pi
 host:
 
@@ -58,7 +60,7 @@ The installer sets up:
 
 as the Project NUEVO virtual camera, installs the native Ubuntu camera packages
 (`libcamera-tools`, `rpicam-apps-lite` or `rpicam-apps`, v4l2loopback, and
-ffmpeg), and enables `nuevo-pi-camera-feed.service` so the feed starts
+ffmpeg), and enables `pi-camera-feed.service` so the feed starts
 automatically at boot and restarts after failures.
 
 If the installer changed boot camera config, reboot the Pi before validating
@@ -67,16 +69,15 @@ the camera path.
 After the ROS2 image is built/running, verify both host and Docker access:
 
 ```bash
-./ros2_ws/docker/enter_ros2.sh --build rpi
-exit
+docker compose -f ros2_ws/docker/docker-compose.rpi.yml build
 ./ros2_ws/host_camera/check.sh
 ```
 
 Expected test images:
 
 ```text
-/tmp/nuevo_camera_check/host_loopback.jpg
-/tmp/nuevo_camera_check/docker_loopback.jpg
+/tmp/pi_camera_check/host_loopback.jpg
+/tmp/pi_camera_check/docker_loopback.jpg
 ```
 
 Useful service commands:
@@ -98,7 +99,7 @@ display_auto_detect=1
 
 That keeps most camera modules working without a hardcoded overlay.
 
-Known exception in the current lab setup:
+Known camera exception:
 - **Arducam 12MP IMX708 Camera Module 3** on Pi 5 may fail with auto-detect
 - validated fallback:
 
@@ -109,4 +110,4 @@ display_auto_detect=1
 ```
 
 This fallback is module-specific. Do not make it the global default unless that
-camera is the standard lab hardware.
+camera is the intended hardware.

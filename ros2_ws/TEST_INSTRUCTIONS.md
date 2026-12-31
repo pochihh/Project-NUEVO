@@ -1,48 +1,46 @@
-# Manual Test Instructions
+# Laptop tests
 
-Run these in order. Steps marked **[Mac]** run on your Mac without Docker.
-Steps marked **[Docker]** require the container to be running.
+Run commands from the project root on your laptop. Choose the check that matches your goal.
 
----
+| Goal | What runs |
+| --- | --- |
+| Check the Python robot code | [Unit tests](#robot-unit-tests) feed sample readings to individual functions. They need no running simulator, browser, or hardware. |
+| Check that the whole system works together | [Simulator checks](#1--check-startup-and-telemetry) start the mock Arduino, LiDAR, ROS 2 bridge and dashboard. For your first session, follow the [student walkthrough](../docs/getting-started/laptop.md). |
 
-## 0 — Build frontend and deploy to backend
+## Robot unit tests
 
-Do this once before any UI testing, and again after any frontend changes.
+With Docker running, this command builds the laptop image if needed, runs the tests in a temporary container, then removes that container. It skips the normal bridge startup.
 
-```bash
-cd nuevo_ui/frontend
-npm ci && npm run build
-cd ..
-cp -r frontend/dist/. backend/static/
+```sh
+docker compose run --rm --no-deps --build --entrypoint python3 ros2_runtime -m unittest discover -b -s src/robot/test
 ```
 
----
+Expect the report to end with `OK`. These tests cover navigation, sensor fusion, obstacle tracking and motor commands using simulated inputs. They cannot confirm that a physical robot will move or stop correctly.
 
-## 1 — Start the container + bridge
+## 1 — Check startup and telemetry
 
-```bash
-# Start container (builds ROS2 workspace on first run, ~60 s)
-docker compose -f ros2_ws/docker/docker-compose.vm.yml up -d --build --wait
-
-# Verify healthy
-docker compose -f ros2_ws/docker/docker-compose.vm.yml ps
+```sh
+docker compose up --build --wait
+docker compose ps
+docker compose exec ros2_runtime bash
 ```
 
-Inside the container, start the bridge (web server + ROS2 node):
+Inside Docker, run the following commands **before opening a browser**.
 
-```bash
-docker compose -f ros2_ws/docker/docker-compose.vm.yml exec ros2_runtime bash -c \
-  "source /ros2_ws/install/setup.bash && ros2 launch bridge bridge.launch.py"
+```sh
+ros2 node list
+ros2 topic echo /sys_state bridge_interfaces/msg/SystemState --field uptime_ms --once
+ros2 topic echo /sys_state bridge_interfaces/msg/SystemState --field uptime_ms --once
+ros2 topic echo /scan sensor_msgs/msg/LaserScan --field angle_increment --once
+exit
 ```
 
-Open **http://localhost:8000** in your browser and log in.
-
----
+Expect one `/bridge`, one `/mock_lidar`, a larger second uptime value and a scan increment in radians. Check [health](http://127.0.0.1:8000/health) for `mock_mode` and `ros2_mode` both true. Sign in to [the dashboard](http://127.0.0.1:8000/) and check for **Simulation** and advancing **Uptime**. Leave the simulator running.
 
 ## 2 — ROS2 message types **[Docker]**
 
 ```bash
-docker compose -f ros2_ws/docker/docker-compose.vm.yml exec ros2_runtime bash -c \
+docker compose exec ros2_runtime bash -c \
   "source /ros2_ws/install/setup.bash &&
    ros2 interface show bridge_interfaces/msg/FusedPose &&
    ros2 interface show bridge_interfaces/msg/LidarWorldPoints"
@@ -66,22 +64,22 @@ float32 robot_theta
 
 ---
 
-## 3 — APF planner unit tests **[Mac]**
+## 3 — Run just the planner tests
+
+If the simulator is already running, use its container for a quick check of the path planner.
 
 ```bash
-cd ros2_ws/src/robot
-python3 -m pytest test/test_path_planner.py -v
+docker compose exec ros2_runtime python3 -m unittest discover -s src/robot/test -p test_path_planner.py
 ```
 
-**Expected:** 6 passed.
+Expect the test report to end with `OK`.
 
 ---
 
-## 4 — Lidar scan math **[Mac]**
+## 4 — LiDAR scan math (Bash)
 
 ```bash
-cd ros2_ws/src/robot
-python3 - <<'EOF'
+docker compose exec -T -w /ros2_ws/src/robot ros2_runtime python3 - <<'EOF'
 import sys, numpy as np
 sys.path.insert(0, '.')
 from robot.lidar_scan import LidarConfig, LidarScan
@@ -108,7 +106,7 @@ EOF
 
 ## 5 — ROS Nodes card **[Docker + browser]**
 
-With the bridge running, open **http://localhost:8000** → scroll to **RPi Sensors**.
+With the bridge running, open **http://127.0.0.1:8000** → scroll to **RPi Sensors**.
 
 - [ ] "ROS Nodes" card is visible
 - [ ] Click to expand — shows a list of nodes
@@ -122,7 +120,7 @@ With the bridge running, open **http://localhost:8000** → scroll to **RPi Sens
 Run in a second terminal while the bridge is running:
 
 ```bash
-docker compose -f ros2_ws/docker/docker-compose.vm.yml exec ros2_runtime bash -c \
+docker compose exec ros2_runtime bash -c \
   "source /ros2_ws/install/setup.bash
    for i in \$(seq 0 30); do
      ros2 topic pub --once /fused_pose bridge_interfaces/msg/FusedPose \
@@ -141,7 +139,7 @@ In the browser (**RPi Sensors** section):
 Now publish one pose with `gps_active: true`:
 
 ```bash
-docker compose -f ros2_ws/docker/docker-compose.vm.yml exec ros2_runtime bash -c \
+docker compose exec ros2_runtime bash -c \
   "source /ros2_ws/install/setup.bash &&
    ros2 topic pub --once /fused_pose bridge_interfaces/msg/FusedPose \
      '{x: 500.0, y: 300.0, theta: 0.5, gps_active: true}'"
@@ -151,39 +149,12 @@ docker compose -f ros2_ws/docker/docker-compose.vm.yml exec ros2_runtime bash -c
 
 ---
 
-## 7 — Bridge WebSocket relay **[Docker + browser console]**
+## 7 — Check the browser connection and restart
 
-```js
-// Paste in browser dev console:
-const ws = new WebSocket('ws://localhost:8000/ws?token=<your_token>');
-ws.onmessage = (e) => {
-  const m = JSON.parse(e.data);
-  if (['fused_pose','gps_status','lidar_world_points','ros_nodes'].includes(m.topic))
-    console.log(m.topic, m.data);
-};
-```
+In the browser developer tools, open **Network**, select **WS** and refresh the dashboard. Select the WebSocket and inspect its messages. Look for `ros_nodes` and the `fused_pose` updates from step 6. Keep the session URL private because it contains a login token.
 
-**Expected within 5 s:**
-- `ros_nodes` message appears with node list
-- `fused_pose` appears when publishing the fake topic above
-- `gps_status.is_detected` → `false` normally, `true` when fused_pose has gps_active: true
+In the laptop terminal, run `docker compose stop`, then `docker compose up --wait`. Verify that the same account can sign in and uptime starts over. Finish with `docker compose stop`.
 
----
+## 8 — Physical robot checks
 
-## 8 — RPi with hardware (robot required)
-
-These steps need an RPi with Arduino + RPLidar connected.
-
-### 8a — Robot drives to goal
-```bash
-# On RPi inside container:
-ros2 run robot new_example
-```
-- Robot moves toward GOAL_MM (default 1000, 0 mm)
-- Lidar dots appear in the World Canvas
-- Robot deflects around obstacles
-- Logs "Reached goal" when within 60 mm
-
-### 8b — GPS card (camera required)
-- With ArUco tag in camera view: GPS card shows **YES** in green with X, Y coordinates
-- Tag disappears → card reverts to **NO** within 1 s
+For physical hardware use the [Pi integration guide](../docs/ros2/integration_test.md). Review [new_example.py](src/robot/robot/examples/legacy/new_example.py) before a supervised navigation test. It can move the robot. For external tracking, check the [Jetson setup](src/global_gps/README.md) and verify that the dashboard responds when a tag enters and leaves the camera view.

@@ -3,33 +3,13 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description():
-    """
-    Launch the lidar obstacle step test.
+    """Start the C1 scanner and robot program with the existing bridge.
 
-    Starts three nodes:
-      bridge      — FastAPI/UART bridge to the Arduino
-      rplidar_node — RPLidar C1 scanner (serial port /dev/rplidar, 460800 baud)
-      robot       — runs examples/lidar_obstacle_test.py via main.py
-
-    Before launching, copy the test script over main.py:
-        cp ros2_ws/src/robot/robot/examples/lidar_obstacle_test.py \\
-           ros2_ws/src/robot/robot/main.py
-
-    Then build and launch:
-        cd ros2_ws
-        colcon build --symlink-install --packages-select rplidar_ros robot
-        source install/setup.bash
-        ros2 launch robot lidar_obstacle_test.launch.py
-
-    Log file will be written to /tmp/lidar_obstacle_test.csv
+    Confirm one /bridge and review main.py with an instructor before launch.
+    This starts the current robot program and can cause motion. The legacy
+    example is in robot/examples/legacy/lidar_obstacle_test.py.
     """
     return LaunchDescription([
-        Node(
-            package="bridge",
-            executable="bridge",
-            name="bridge",
-            output="screen",
-        ),
         Node(
             package="rplidar_ros",
             executable="rplidar_c1_node",

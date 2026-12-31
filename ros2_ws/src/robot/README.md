@@ -1,6 +1,6 @@
 # Robot API
 
-Student-facing control layer for the MAE 162 robotics platform.
+Python control layer for Project NUEVO. For a first connection, use the [read-only walkthrough](../../../docs/getting-started/robot.md). The checked-in [main program](robot/main.py) begins navigation on startup.
 
 If this README and the code ever disagree, treat
 [`robot/robot.py`](robot/robot.py) as the source of truth.
@@ -58,7 +58,7 @@ Supported planners in the current tree:
 - `LeashedAPFPlanner` — public virtual-target local goal seeker with a forward
   leash cone
 - `PurePursuitPlannerWithAvoidance` — internal lane-switch obstacle avoidance
-  kept for released lab compatibility
+  kept for compatibility with earlier builds
 
 Removed legacy planners:
 
@@ -67,12 +67,12 @@ Removed legacy planners:
 
 ## Current Obstacle Avoidance
 
-Released Lab 5 obstacle avoidance uses the internal
+The lane-switch example uses the internal
 `PurePursuitPlannerWithAvoidance` planner in [`robot/path_planner.py`](robot/path_planner.py).
 
 The supported reference example is:
 
-- [`robot/examples/obstacle_avoidance.py`](robot/examples/obstacle_avoidance.py)
+- [`robot/examples/obstacle_avoidance_pp.py`](robot/examples/obstacle_avoidance_pp.py)
 
 The current supported flow is:
 
@@ -82,11 +82,11 @@ The current supported flow is:
 4. Call `robot._set_obstacle_avoidance_path(path)`
 5. Call `robot._nav_follow_pp_path_loop()` on each FSM tick
 
-This is kept for released lab compatibility.
+This flow supports earlier builds.
 
 The current active local-goal avoidance direction is the new LAPF flow:
 
-- [`robot/examples/lapf_to_goal.py`](robot/examples/lapf_to_goal.py)
+- [`robot/examples/obstacle_avoidance_apf.py`](robot/examples/obstacle_avoidance_apf.py)
 - `robot.lapf_to_goal(...)`
 
 It uses tracked lidar obstacle disks plus a leashed virtual target in front of

@@ -1,67 +1,14 @@
-/**
- * @file test_servo.ino
- * @brief Test sketch for servo controller (Phase 4)
- *
- * This test validates:
- * - PCA9685 I2C PWM controller initialization
- * - 16-channel servo control
- * - Pulse width control (microseconds)
- * - Angle control (degrees)
- * - Output enable/disable functionality
- * - Bulk servo updates for synchronized motion
- *
- * Hardware Requirements:
- * - Arduino Mega 2560
- * - PCA9685 16-channel PWM controller
- * - I2C connection (SDA=20, SCL=21)
- * - At least one servo motor connected
- * - Servo power supply (5-10V depending on servos)
- *
- * Expected Behavior:
- * - Servos respond to position commands
- * - Pulse width range: 500-2500µs (typical)
- * - Angle range: 0-180° (typical)
- * - Smooth motion on multiple servos
- *
- * Serial Commands:
- *   e              - Enable servo outputs
- *   d              - Disable servo outputs
- *   s<ch>,<us>     - Set servo pulse width (e.g., "s0,1500" = channel 0 to 1500µs)
- *   a<ch>,<deg>    - Set servo angle (e.g., "a0,90" = channel 0 to 90°)
- *   c<ch>          - Center servo (1500µs or 90°)
- *   w<ch>          - Sweep servo back and forth
- *   W              - Sweep all servos
- *   0-9, A-F       - Quick set channel (0-15) to center position
- *   ?              - Print status
- *   help           - Show command list
- *
- * Test Sequence:
- * 1. Enable outputs: "e"
- * 2. Center servo 0: "c0"
- * 3. Sweep to min: "a0,0"
- * 4. Sweep to max: "a0,180"
- * 5. Test pulse width: "s0,1000" then "s0,2000"
- * 6. Sweep test: "w0"
- */
-
 #include "src/config.h"
 #include "src/pins.h"
 #include "src/drivers/ServoController.h"
 #include <Wire.h>
 
-// ============================================================================
-// GLOBAL VARIABLES
-// ============================================================================
-
-// Command buffer for serial input
 char commandBuffer[64];
 uint8_t bufferIndex = 0;
 
-// Status update period
 uint32_t lastStatusTime = 0;
 const uint32_t STATUS_PERIOD_MS = 5000;
 
-// Sweep animation state
 bool sweepActive = false;
 uint8_t sweepChannel = 0;
 bool sweepAllChannels = false;
@@ -71,15 +18,10 @@ float sweepAngle = 90.0f;
 float sweepDirection = 1.0f;
 const float SWEEP_STEP = 2.0f;
 
-// ============================================================================
-// SETUP
-// ============================================================================
-
 void setup() {
-    // Initialize serial communication
     Serial.begin(115200);
     while (!Serial && millis() < 2000) {
-        ; // Wait for serial port to connect
+        ;
     }
 
     Serial.println();
@@ -89,13 +31,11 @@ void setup() {
     Serial.println(F("========================================"));
     Serial.println();
 
-    // Initialize ServoController
     Serial.println(F("[Setup] Initializing servo controller..."));
     ServoController::init();
 
-    // Configure pulse width and angle ranges
-    ServoController::setPulseWidthRange(500, 2500);  // Standard servo range
-    ServoController::setAngleRange(0.0f, 180.0f);    // Standard angle range
+    ServoController::setPulseWidthRange(500, 2500);
+    ServoController::setAngleRange(0.0f, 180.0f);
 
     Serial.println(F("  - PCA9685 initialized"));
     Serial.println(F("  - I2C Address: 0x40 (default)"));
@@ -112,35 +52,23 @@ void setup() {
     Serial.println();
 }
 
-// ============================================================================
-// MAIN LOOP
-// ============================================================================
-
 void loop() {
-    // Process serial commands
     processSerialCommands();
 
-    // Update sweep animation if active
     if (sweepActive) {
         updateSweep();
     }
 
-    // Print status periodically
     if (millis() - lastStatusTime >= STATUS_PERIOD_MS) {
         lastStatusTime = millis();
         printStatus();
     }
 }
 
-// ============================================================================
-// SERIAL COMMAND PROCESSING
-// ============================================================================
-
 void processSerialCommands() {
     while (Serial.available() > 0) {
         char c = Serial.read();
 
-        // Handle newline/carriage return - execute command
         if (c == '\n' || c == '\r') {
             if (bufferIndex > 0) {
                 commandBuffer[bufferIndex] = '\0';
@@ -148,11 +76,11 @@ void processSerialCommands() {
                 bufferIndex = 0;
             }
         }
-        // Add character to buffer
+
         else if (bufferIndex < sizeof(commandBuffer) - 1) {
             commandBuffer[bufferIndex++] = c;
         }
-        // Buffer overflow - reset
+
         else {
             Serial.println(F("ERROR: Command too long"));
             bufferIndex = 0;
@@ -161,23 +89,19 @@ void processSerialCommands() {
 }
 
 void executeCommand(const char* cmd) {
-    // Skip empty commands
     if (cmd[0] == '\0') return;
 
-    // Help command
     if (strcmp(cmd, "help") == 0 || strcmp(cmd, "?") == 0) {
         printHelp();
         return;
     }
 
-    // Enable outputs
     if (strcmp(cmd, "e") == 0) {
         Serial.println(F(">>> Enable servo outputs"));
         ServoController::enable();
         return;
     }
 
-    // Disable outputs
     if (strcmp(cmd, "d") == 0) {
         Serial.println(F(">>> Disable servo outputs"));
         ServoController::disable();
@@ -185,13 +109,11 @@ void executeCommand(const char* cmd) {
         return;
     }
 
-    // Hardware verify / diagnostic
     if (strcmp(cmd, "V") == 0 || strcmp(cmd, "v") == 0) {
         printHardwareDiagnostic();
         return;
     }
 
-    // Sweep all channels
     if (strcmp(cmd, "W") == 0) {
         Serial.println(F(">>> Sweep ALL channels (press any key to stop)"));
         sweepActive = true;
@@ -201,7 +123,6 @@ void executeCommand(const char* cmd) {
         return;
     }
 
-    // Quick center commands (0-9, A-F for channels 0-15)
     if (strlen(cmd) == 1) {
         char c = cmd[0];
         uint8_t channel = 255;
@@ -222,24 +143,20 @@ void executeCommand(const char* cmd) {
         }
     }
 
-    // Parse command character and channel
     char cmdChar = cmd[0];
     uint8_t channel = 255;
     int32_t value = 0;
 
-    // Parse channel and value
     int parsed = sscanf(cmd + 1, "%hhu,%ld", &channel, &value);
 
-    // Validate channel
     if (channel >= 16) {
         Serial.print(F("ERROR: Invalid channel "));
         Serial.println(channel);
         return;
     }
 
-    // Execute command
     switch (cmdChar) {
-        case 's': // Set pulse width (microseconds)
+        case 's':
             if (parsed >= 2) {
                 Serial.print(F(">>> Set channel "));
                 Serial.print(channel);
@@ -253,7 +170,7 @@ void executeCommand(const char* cmd) {
             }
             break;
 
-        case 'a': // Set angle (degrees)
+        case 'a':
             if (parsed >= 2) {
                 Serial.print(F(">>> Set channel "));
                 Serial.print(channel);
@@ -267,7 +184,7 @@ void executeCommand(const char* cmd) {
             }
             break;
 
-        case 'c': // Center servo
+        case 'c':
             if (parsed >= 1) {
                 Serial.print(F(">>> Center channel "));
                 Serial.println(channel);
@@ -278,7 +195,7 @@ void executeCommand(const char* cmd) {
             }
             break;
 
-        case 'w': // Sweep single channel
+        case 'w':
             if (parsed >= 1) {
                 Serial.print(F(">>> Sweep channel "));
                 Serial.print(channel);
@@ -301,20 +218,14 @@ void executeCommand(const char* cmd) {
     }
 }
 
-// ============================================================================
-// SWEEP ANIMATION
-// ============================================================================
-
 void updateSweep() {
     if (millis() - sweepLastUpdate < SWEEP_STEP_MS) {
         return;
     }
     sweepLastUpdate = millis();
 
-    // Update angle
     sweepAngle += sweepDirection * SWEEP_STEP;
 
-    // Reverse direction at limits
     if (sweepAngle >= 180.0f) {
         sweepAngle = 180.0f;
         sweepDirection = -1.0f;
@@ -323,7 +234,6 @@ void updateSweep() {
         sweepDirection = 1.0f;
     }
 
-    // Update servo(s)
     if (sweepAllChannels) {
         for (uint8_t ch = 0; ch < 16; ch++) {
             ServoController::setPositionDeg(ch, sweepAngle);
@@ -332,23 +242,17 @@ void updateSweep() {
         ServoController::setPositionDeg(sweepChannel, sweepAngle);
     }
 
-    // Check for stop command
     if (Serial.available() > 0) {
-        Serial.read();  // Consume character
+        Serial.read();
         Serial.println(F(">>> Sweep stopped"));
         sweepActive = false;
     }
 }
 
-// ============================================================================
-// HARDWARE DIAGNOSTIC
-// ============================================================================
-
 void printHardwareDiagnostic() {
     Serial.println(F("----------------------------------------"));
     Serial.println(F("Hardware Diagnostic (reads back from PCA9685 over I2C):"));
 
-    // Check I2C error status
     byte err = ServoController::getLastI2CError();
     Serial.print(F("  Last I2C error: "));
     Serial.print(err);
@@ -360,7 +264,6 @@ void printHardwareDiagnostic() {
         default: Serial.println(F(" (ERR — unknown)")); break;
     }
 
-    // Read back channels 0-3 and compare stored vs hardware
     Serial.println(F("  Channel readback (stored µs => expected ticks => actual hw ticks):"));
     for (uint8_t ch = 0; ch < 4; ch++) {
         uint16_t storedUs  = ServoController::getPositionUs(ch);
@@ -398,10 +301,6 @@ void printHardwareDiagnostic() {
     Serial.println(F("  If MATCH and OE ok: check servo power and signal wire continuity"));
     Serial.println(F("----------------------------------------"));
 }
-
-// ============================================================================
-// STATUS DISPLAY
-// ============================================================================
 
 void printStatus() {
     Serial.println(F("----------------------------------------"));

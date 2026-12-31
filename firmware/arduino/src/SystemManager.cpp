@@ -1,8 +1,3 @@
-/**
- * @file SystemManager.cpp
- * @brief Firmware state machine implementation
- */
-
 #include "SystemManager.h"
 #include "modules/LoopMonitor.h"
 #include "modules/MessageCenter.h"
@@ -11,7 +6,6 @@
 #include <avr/interrupt.h>
 
 namespace {
-
 void queueUserIoState(SystemState state)
 {
     switch (state) {
@@ -34,15 +28,10 @@ void queueUserIoState(SystemState state)
             break;
     }
 }
-
-} // namespace
-
-// ── Static member initialization ─────────────────────────────────────────────
+}
 
 volatile SystemState SystemManager::state_ = SYS_STATE_INIT;
 bool SystemManager::batteryFaultArmed_ = false;
-
-// ── Public API ───────────────────────────────────────────────────────────────
 
 void SystemManager::init() {
     state_ = SYS_STATE_INIT;
@@ -50,7 +39,7 @@ void SystemManager::init() {
 }
 
 SystemState SystemManager::getState() {
-    return state_;   // uint8_t read — atomic on AVR, no guard needed
+    return state_;
 }
 
 bool SystemManager::triggerBootCompleted() {
@@ -68,8 +57,6 @@ bool SystemManager::triggerStartCommand() {
         return false;
     }
 
-    // RUNNING may start without a battery. Once a battery is seen during this
-    // session, loss of power becomes a hard safety fault.
     batteryFaultArmed_ = SensorManager::isBatteryPresent();
     queueUserIoState(SYS_STATE_RUNNING);
     return true;
@@ -112,7 +99,7 @@ bool SystemManager::triggerEstopCommand() {
     return true;
 }
 
-void SystemManager::triggerSafetyFaultFromIsr(uint8_t triggerFlags) {
+void SystemManager::triggerSafetyFault(uint8_t triggerFlags) {
     resetRunningPowerMonitor();
     MessageCenter::disableAllActuators();
     MessageCenter::latchFaultFlags(triggerFlags);
@@ -177,7 +164,6 @@ uint8_t SystemManager::getBatteryFaultFlags() {
 }
 
 bool SystemManager::requestTransition(SystemState newState) {
-    // Atomic read-modify-write via cli/sei pair
     uint8_t savedSREG = SREG;
     cli();
 
@@ -186,7 +172,7 @@ bool SystemManager::requestTransition(SystemState newState) {
 
     switch (newState) {
         case SYS_STATE_IDLE:
-            // From: INIT (setup done), RUNNING (stop), ERROR/ESTOP (reset)
+
             ok = (cur == SYS_STATE_INIT   ||
                   cur == SYS_STATE_RUNNING ||
                   cur == SYS_STATE_ERROR   ||
@@ -194,18 +180,17 @@ bool SystemManager::requestTransition(SystemState newState) {
             break;
 
         case SYS_STATE_RUNNING:
-            // From: IDLE only
+
             ok = (cur == SYS_STATE_IDLE);
             break;
 
         case SYS_STATE_ESTOP:
-            // From: any state
+
             ok = true;
             break;
 
         case SYS_STATE_ERROR:
-            // From: any except INIT and ESTOP
-            // (Prefer forceState() from ISR; requestTransition() works for soft path)
+
             ok = (cur != SYS_STATE_INIT && cur != SYS_STATE_ESTOP);
             break;
 
@@ -219,8 +204,6 @@ bool SystemManager::requestTransition(SystemState newState) {
 }
 
 void SystemManager::forceState(SystemState s) {
-    // Called from an ISR — interrupts are already disabled by hardware.
-    // Simple volatile write; no cli/sei guard needed.
     state_ = s;
 }
 

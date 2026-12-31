@@ -2,10 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import time
-import threading
 from queue import Empty, SimpleQueue
 
-import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 
@@ -148,7 +146,7 @@ class BridgeNode(Node):
             self._sim_dc_enable_pub = self.create_publisher(DCEnable, "/dc_enable", qos)
             self._sim_dc_set_vel_pub = self.create_publisher(DCSetVelocity, "/dc_set_velocity", qos)
             self._sim_fw_state_client = self.create_client(SetFirmwareState, "/set_firmware_state")
-            self.create_timer(1.0, self._poll_sim_odom_params)
+            self.create_timer(1.0, self._poll_sim)
 
         # ── RPi sensor relay subscriptions ────────────────────────────────────
         best_effort = QoSProfile(
@@ -370,7 +368,15 @@ class BridgeNode(Node):
         msg = self._runtime.message_router._wrap(topic, data)
         self._ws_broadcast(msg)
 
-    def _poll_sim_odom_params(self) -> None:
+    def _poll_sim(self) -> None:
+        ready = self._sim_fw_state_client.service_is_ready()
+        self._relay_to_ui("connection", {
+            "serialConnected": ready, "port": "MOCK", "baud": 0,
+            "rxCount": 0, "txCount": 0, "crcErrors": 0,
+        })
+        if not ready:
+            self._runtime.message_router._sys_odom_param = None
+            return
         if self._runtime.message_router._sys_odom_param is None:
             req = SysOdomParamReq()
             req.target = 0xFF
@@ -580,13 +586,3 @@ class BridgeNode(Node):
             "data": {"nodes": nodes},
             "ts": now,
         })
-
-    def spin_in_thread(self) -> threading.Thread:
-        thread = threading.Thread(
-            target=rclpy.spin,
-            args=(self,),
-            daemon=True,
-            name="ros2-spin",
-        )
-        thread.start()
-        return thread

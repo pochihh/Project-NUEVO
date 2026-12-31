@@ -1,87 +1,57 @@
-/**
- * @file test_uart_tlv.ino
- * @brief UART link-quality test — Arduino side
- *
- * Measures communication quality in both directions:
- *   Arduino → RPi : decode errors reported by Python (CRC/framing failures)
- *   RPi → Arduino : uartRxErrors in SYS_STATUS, visible on Python side
- *   Liveness      : time since last valid TLV heartbeat from RPi
- *
- * How to use:
- *   1. Set RPI_BAUD_RATE in config.h to the rate under test
- *   2. Upload this sketch
- *   3. Run:  python3 test_uart_arduino.py --baud <same rate>
- *   4. Sweep: 115200 / 230400 / 500000 / 1000000 / 2000000
- *      Highest rate with 0 errors on both sides is the safe limit.
- *
- * Hardware: Serial2 pin 16 (TX) / pin 17 (RX) → level shifter → RPi ttyAMA0
- *           Serial0 (USB) for this debug output
- */
-
 #include "src/config.h"
-#include "src/Scheduler.h"
+#include "src/drivers/PiUart.h"
 #include "src/modules/MessageCenter.h"
-#include "src/drivers/DCMotor.h"
-#include "src/drivers/StepperMotor.h"
 
-// Required by MessageCenter (extern references)
-DCMotor      dcMotors[NUM_DC_MOTORS];
-StepperMotor steppers[NUM_STEPPERS];
+TlvDecodeDescriptor decoder;
+uint8_t rx[RX_MAX_FRAME_ACCEPT_SIZE];
+uint32_t frames, errors, replies, lastFrameMs;
 
-static uint32_t lostTotal  = 0;
-static uint32_t goodTicks  = 0;
-static bool     prevValid  = false;
-
-// 100 Hz — drain RX FIFO and send telemetry
-void taskUART() {
-    MessageCenter::processIncoming();
-    MessageCenter::sendTelemetry();
-}
-
-// 1 Hz — print one-line link quality status
-void taskStatus() {
-    bool valid = MessageCenter::isHeartbeatValid();
-
-    if (!valid) {
-        lostTotal++;
-        goodTicks = 0;
-        if (prevValid) DEBUG_SERIAL.println(F("[LINK] *** Liveness LOST ***"));
-    } else {
-        goodTicks++;
+void onFrame(DecodeErrorCode error, const FrameHeader *header, const uint8_t *tlvs) {
+    if (error != NoError) {
+        ++errors;
+        return;
     }
-    prevValid = valid;
-
-    if (valid) {
-        DEBUG_SERIAL.print(F("[LINK] OK    lastRx="));
-        DEBUG_SERIAL.print(MessageCenter::getTimeSinceHeartbeat());
-        DEBUG_SERIAL.print(F("ms  goodTicks="));
-        DEBUG_SERIAL.print(goodTicks);
-    } else {
-        DEBUG_SERIAL.print(F("[LINK] LOST  totalLost="));
-        DEBUG_SERIAL.print(lostTotal);
+    ++frames;
+    lastFrameMs = millis();
+    uint8_t *tx = PiUart::beginFrame();
+    if (!tx) return;
+    TlvEncodeDescriptor encoder;
+    initEncodeDescriptor(&encoder, tx, PiUart::frameCapacity, DEVICE_ID, header->frameNum, ENABLE_CRC_CHECK);
+    PayloadSysState state = {};
+    state.uptimeMs = lastFrameMs;
+    state.runtimeFlags = RTFLAG_LINK_OK;
+    state.state = SYS_STATE_IDLE;
+    addTlvPacket(&encoder, SYS_STATE, sizeof(state), &state);
+    for (uint8_t i = 0; i < header->numTlvs; ++i) {
+        const uint8_t type = *tlvs++;
+        const uint8_t length = *tlvs++;
+        if (type == SYS_DIAG_REQ && length == sizeof(PayloadSysDiagReq)) {
+            PayloadSysDiagRsp diag = {};
+            diag.uartRxErrors = errors;
+            diag.txPendingBytes = PiUart::pendingBytes();
+            addTlvPacket(&encoder, SYS_DIAG_RSP, sizeof(diag), &diag);
+            break;
+        }
+        tlvs += length;
     }
-    DEBUG_SERIAL.println();
-    // RPi→Arduino RX errors (uartRxErrors) are reported in every SYS_STATUS
-    // frame — read them on the Python side.
+    if (PiUart::queueFrame(wrapupBuffer(&encoder))) ++replies;
 }
 
 void setup() {
-    DEBUG_SERIAL.begin(DEBUG_BAUD_RATE);
-    while (!DEBUG_SERIAL && millis() < 2000);
-
-    DEBUG_SERIAL.println(F("================================"));
-    DEBUG_SERIAL.println(F("  UART Link-Quality Test"));
-    DEBUG_SERIAL.println(F("================================"));
-    DEBUG_SERIAL.print(F("  Serial2 @ "));
-    DEBUG_SERIAL.print(RPI_BAUD_RATE);
-    DEBUG_SERIAL.println(F(" baud"));
-    DEBUG_SERIAL.println(F("  uartRxErrors reported in SYS_STATUS (see Python)"));
-    DEBUG_SERIAL.println(F("================================"));
-
-    Scheduler::init();
-    MessageCenter::init();
-    Scheduler::registerTask(taskUART,   10,   1);   // 100 Hz
-    Scheduler::registerTask(taskStatus, 1000, 2);   // 1 Hz
+    Serial.begin(DEBUG_BAUD_RATE);
+    initDecodeDescriptor(&decoder, rx, sizeof(rx), ENABLE_CRC_CHECK, onFrame);
+    PiUart::begin();
 }
 
-void loop() { Scheduler::tick(); }
+void loop() {
+    static uint32_t lastReport;
+    int byte;
+    while ((byte = PiUart::read()) >= 0) decodePacket(&decoder, byte);
+    errors += PiUart::takeDroppedBytes();
+    if (millis() - lastReport < 1000) return;
+    lastReport = millis();
+    Serial.print(frames && lastReport - lastFrameMs <= HEARTBEAT_TIMEOUT_MS ? F("OK") : F("LOST"));
+    Serial.print(F(" frames=")); Serial.print(frames);
+    Serial.print(F(" replies=")); Serial.print(replies);
+    Serial.print(F(" errors=")); Serial.println(errors);
+}

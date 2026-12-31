@@ -73,10 +73,11 @@ This file is auto-generated - DO NOT EDIT MANUALLY
     print(f"Generated: {output_path}")
 
 def main():
-    script_dir = Path(__file__).parent
+    script_dir = Path(__file__).resolve().parent
+    repo_root = script_dir.parents[2]
     json_file = script_dir / "TLV_TypeDefs.json"
-    header_file = script_dir / ".." / "firmware" / "arduino" / "src" / "messages" / "TLV_TypeDefs.h"
-    python_files = [script_dir / ".." / "nuevo_ui" / "backend" / "nuevo_bridge" / "TLV_TypeDefs.py"]
+    header_file = repo_root / "firmware/arduino/src/messages/TLV_TypeDefs.h"
+    python_file = repo_root / "nuevo_ui/backend/nuevo_bridge/TLV_TypeDefs.py"
 
     # Read JSON file
     if not json_file.exists():
@@ -89,10 +90,8 @@ def main():
     # Generate C++ header
     generate_c_header(data, header_file)
 
-    # Generate Python modules
-    for python_file in python_files:
-        python_file.parent.mkdir(parents=True, exist_ok=True)
-        generate_python_module(data, python_file)
+    python_file.parent.mkdir(parents=True, exist_ok=True)
+    generate_python_module(data, python_file)
 
     print("Successfully generated TLV type definition files")
 

@@ -11,7 +11,7 @@ The Pi uses **200000 baud, 8N1** on Mega TX2 (16) and RX2 (17) through the board
 3. [Modules](../arduino/src/modules/) coordinate work across devices. [Drivers](../arduino/src/drivers/) operate the hardware.
 4. [MessageCenter](../arduino/src/modules/MessageCenter.cpp) handles deferred work and sends query replies first, then pending status changes, then rotating telemetry while the link is live.
 
-The [wire format](../../tlv_protocol/TLV_Payloads.md) and [payload declarations](../arduino/src/messages/TLV_Payloads.h) define the data. Change type IDs in [TLV_TypeDefs.json](../../tlv_protocol/TLV_TypeDefs.json) and run the [generator](../../tlv_protocol/generate_tlv_types.py) to update both peers.
+The [wire format](../../docs/reference/protocol/TLV_Payloads.md) and [payload declarations](../arduino/src/messages/TLV_Payloads.h) define the data. Change type IDs in [TLV_TypeDefs.json](../../docs/reference/protocol/TLV_TypeDefs.json) and run the [generator](../../docs/reference/protocol/generate_tlv_types.py) to update both peers.
 
 ## Motion permissions
 

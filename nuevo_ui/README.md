@@ -147,7 +147,7 @@ See [`../ros2_ws/README.md`](../ros2_ws/README.md) for Docker setup and ROS2 int
 
 All messages are JSON. The frontend connects to `ws://<host>/ws?token=<jwt>`.
 
-For example, `sys_state` carries the Mega uptime, `sys_power` carries supply readings and `io_input_state` carries the button mask. See the [message router](backend/nuevo_bridge/message_router.py) and [protocol reference](../docs/reference/COMMUNICATION_PROTOCOL.md) for the current names and payloads.
+For example, `sys_state` carries the Mega uptime, `sys_power` carries supply readings and `io_input_state` carries the button mask. See the [message router](backend/nuevo_bridge/message_router.py) and [protocol reference](../docs/reference/protocol/README.md) for the current names and payloads.
 
 ---
 

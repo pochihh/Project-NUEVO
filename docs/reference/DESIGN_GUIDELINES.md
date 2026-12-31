@@ -7,11 +7,8 @@ they evolve independently.
 For the documentation map and source-of-truth index, start with
 [the documentation index](../README.md).
 
-For the wire protocol itself, use:
-
-- [COMMUNICATION_PROTOCOL.md](COMMUNICATION_PROTOCOL.md) for logical behavior
-- [../../tlv_protocol/TLV_Payloads.md](../../tlv_protocol/TLV_Payloads.md) for exact
-  payload layouts
+See the [protocol guide](protocol/README.md) for message behavior and the
+[payload reference](protocol/TLV_Payloads.md) for exact layouts.
 
 ---
 
@@ -22,7 +19,7 @@ For the wire protocol itself, use:
 | `firmware/arduino/` | C++ (Arduino) | Real-time hardware control on Arduino Mega 2560 |
 | `nuevo_ui/backend/nuevo_bridge/` | Python (FastAPI) | UART ↔ WebSocket bridge; conversion layer between wire and UI |
 | `nuevo_ui/frontend/` | TypeScript (React) | NUEVO control panel UI |
-| `tlv_protocol/` | — | Protocol source-of-truth: type IDs, payload schemas, generators |
+| [`docs/reference/protocol/`](protocol/README.md) | JSON, Python | Message IDs, payload layouts and code generator |
 | `ros2_ws/` | Python/C++ (ROS2) | High-level navigation, perception (Raspberry Pi) |
 | `hardware/nuevo-board/` | — | PCB schematics and specifications |
 
@@ -44,26 +41,17 @@ Each concern has exactly one authoritative source. Everything else derives from 
 
 | Concern | Source of Truth |
 |---------|----------------|
-| Logical protocol semantics | `docs/reference/COMMUNICATION_PROTOCOL.md` |
-| TLV type IDs and field names | `tlv_protocol/TLV_TypeDefs.json` |
-| Payload field layouts and sizes | `tlv_protocol/TLV_Payloads.md` |
+| Logical protocol semantics | [Protocol guide](protocol/README.md) |
+| TLV type IDs | [`TLV_TypeDefs.json`](protocol/TLV_TypeDefs.json) |
+| Payload field layouts and sizes | [`TLV_Payloads.md`](protocol/TLV_Payloads.md) |
 | Generated C++ type constants | `firmware/arduino/src/messages/TLV_TypeDefs.h` (auto-generated) |
 | Generated Python type constants | `nuevo_ui/backend/nuevo_bridge/TLV_TypeDefs.py` (auto-generated) |
 | Arduino hardware pin assignments | `firmware/arduino/src/pins.h` |
 | Arduino compile-time parameters | `firmware/arduino/src/config.h` |
 | Rev. B hardware specifications | `hardware/nuevo-board/rev-b/SPECIFICATIONS.md` |
 
-**Rule:** Never edit auto-generated files by hand. Change the source and regenerate:
-
-```bash
-cd tlv_protocol
-python generate_tlv_types.py
-# Generates TLV_TypeDefs.h  → firmware/arduino/src/messages/TLV_TypeDefs.h
-# Generates TLV_TypeDefs.py → nuevo_ui/backend/nuevo_bridge/TLV_TypeDefs.py
-```
-
-After regenerating, update `TLV_Payloads.md` and `COMMUNICATION_PROTOCOL.md`
-to match any schema changes.
+Edit the type IDs in JSON and [regenerate the constants](protocol/README.md#0-purpose)
+from the repository root. Manual edits to generated files are overwritten.
 
 ---
 
@@ -199,15 +187,10 @@ This matches ROS2 REP-103. Odometry `(x, y, theta)` in mm / mm / rad is publishe
 
 When any TLV message needs to change (new field, new type, changed payload size):
 
-1. **Edit `tlv_protocol/TLV_TypeDefs.json`** — add/modify type IDs.
-2. **Edit `tlv_protocol/TLV_Payloads.md`** — update payload field tables and sizes.
-3. **Run generator** → updates `TLV_TypeDefs.h` and `TLV_TypeDefs.py`.
-4. **Update `firmware/.../TLV_Payloads.h`** — add/modify `Payload*` structs to match.
-5. **Update `nuevo_bridge/payloads.py`** — add/modify `Payload*` dataclasses to match.
-6. **Update `COMMUNICATION_PROTOCOL.md`** — keep the human-readable protocol spec current.
-7. **Bump firmware version** in `config.h` (`FIRMWARE_VERSION`).
-
-Never change step 4 or 5 without also updating step 2 and 6. The `.md` files are the documentation that future contributors (and students) will read.
+1. Describe the change in the [protocol guide](protocol/README.md).
+2. For new or changed IDs, edit [`TLV_TypeDefs.json`](protocol/TLV_TypeDefs.json) and run `python3 docs/reference/protocol/generate_tlv_types.py` from the repository root.
+3. Keep the [payload tables](protocol/TLV_Payloads.md), [firmware structs](../../firmware/arduino/src/messages/TLV_Payloads.h) and [bridge structures](../../nuevo_ui/backend/nuevo_bridge/payloads.py) in sync.
+4. Bump `FIRMWARE_VERSION` in [config.h](../../firmware/arduino/src/config.h) for the firmware release.
 
 ---
 

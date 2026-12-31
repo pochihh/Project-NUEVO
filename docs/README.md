@@ -36,5 +36,5 @@ The laptop simulator covers the first three steps with no hardware. For navigati
 
 - **Electronics** — [Board revisions](../hardware/nuevo-board/README.md), [drivers](../hardware/motor-drivers/README.md), [mechanical model](../hardware/mechanical/README.md) and the [Rev. B board and firmware manual](manual/MANUAL.md).
 - **Embedded control** — [Firmware architecture and subsystem notes](../firmware/docs/README.md), [configuration](../firmware/arduino/src/config.h) and [tests](../firmware/tests/README.md).
-- **Communication** — [Protocol behavior](reference/COMMUNICATION_PROTOCOL.md), [numeric IDs](../tlv_protocol/TLV_TypeDefs.json), [payloads](../tlv_protocol/TLV_Payloads.md) and [design conventions](reference/DESIGN_GUIDELINES.md).
+- **Communication** — [Protocol behavior](reference/protocol/README.md), [numeric IDs](reference/protocol/TLV_TypeDefs.json), [payloads](reference/protocol/TLV_Payloads.md) and [design conventions](reference/DESIGN_GUIDELINES.md).
 - **Software** — [Web UI and bridge](../nuevo_ui/README.md), [ROS 2 internals](ros2/README.md), [robot API](../ros2_ws/src/robot/README.md) and [examples](../programs/examples/README.md).

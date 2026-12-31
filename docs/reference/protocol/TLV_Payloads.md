@@ -2,13 +2,10 @@
 
 This document defines the current wire payloads for the compact TLV protocol.
 
-Source hierarchy:
-- Logical protocol design: [`docs/reference/COMMUNICATION_PROTOCOL.md`](../docs/reference/COMMUNICATION_PROTOCOL.md)
-- Numeric type IDs: [`TLV_TypeDefs.json`](./TLV_TypeDefs.json)
-- Firmware wire structs: [`firmware/arduino/src/messages/TLV_Payloads.h`](../firmware/arduino/src/messages/TLV_Payloads.h)
-
-This file owns exact payload layout and byte size. It should not duplicate the
-higher-level behavioral rules from [`docs/reference/COMMUNICATION_PROTOCOL.md`](../docs/reference/COMMUNICATION_PROTOCOL.md).
+See the [protocol guide](README.md) for message behavior and
+[`TLV_TypeDefs.json`](TLV_TypeDefs.json) for numeric IDs. The
+[firmware structs](../../../firmware/arduino/src/messages/TLV_Payloads.h) and
+[bridge structures](../../../nuevo_ui/backend/nuevo_bridge/payloads.py) implement these layouts.
 
 All payloads are tightly packed and little-endian.
 
@@ -394,7 +391,7 @@ Frame layout:
 | `brightness` | `u8` | Brightness ceiling |
 | `reserved` | `u8` | Reserved |
 | `periodMs` | `u16` | Animation period for `BLINK/BREATHE` |
-| `dutyCycle` | `u16` | Permille timing parameter; see [`docs/reference/COMMUNICATION_PROTOCOL.md`](../docs/reference/COMMUNICATION_PROTOCOL.md) for semantics |
+| `dutyCycle` | `u16` | Timing in parts per thousand. See the [protocol guide](README.md) for details. |
 
 ### `IO_SET_NEOPIXEL = 81` ↓
 

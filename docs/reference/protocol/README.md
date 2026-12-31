@@ -37,20 +37,23 @@ It defines:
 - how the bridge should bootstrap and recover after firmware reset
 - the design rules that keep the whole protocol consistent
 
-This file does **not** own exact numeric IDs or exact payload byte layouts.
-Those remain in:
+The files in this folder define the wire format.
 
 | File | Purpose |
 |---|---|
-| [`../../tlv_protocol/TLV_TypeDefs.json`](../../tlv_protocol/TLV_TypeDefs.json) | Numeric TLV IDs |
-| [`../../tlv_protocol/TLV_Payloads.md`](../../tlv_protocol/TLV_Payloads.md) | Exact payload layouts and sizes |
+| [`TLV_TypeDefs.json`](TLV_TypeDefs.json) | Numeric TLV IDs |
+| [`TLV_Payloads.md`](TLV_Payloads.md) | Exact payload layouts and sizes |
+| [`generate_tlv_types.py`](generate_tlv_types.py) | Generates the Arduino and Python type constants |
 
-Maintenance workflow:
+When changing message IDs, run the generator from the repository root.
 
-1. Update logical behavior here first.
-2. Update `TLV_TypeDefs.json` and `TLV_Payloads.md`.
-3. Regenerate generated type definitions.
-4. Update firmware and bridge implementations.
+```sh
+python3 docs/reference/protocol/generate_tlv_types.py
+```
+
+The generator writes [the Arduino header](../../../firmware/arduino/src/messages/TLV_TypeDefs.h)
+and [the Python module](../../../nuevo_ui/backend/nuevo_bridge/TLV_TypeDefs.py).
+Update payload structures separately using the [protocol change workflow](../DESIGN_GUIDELINES.md#7-protocol-change-workflow).
 
 ---
 
@@ -138,7 +141,7 @@ The transport/framing layer stays the current compact TLV design.
 | Parameter | Value |
 |---|---|
 | Interface | UART |
-| Arduino port | [USART2](../../firmware/arduino/src/drivers/PiUart.cpp), TX2 on pin 16 and RX2 on pin 17 |
+| Arduino port | [USART2](../../../firmware/arduino/src/drivers/PiUart.cpp), TX2 on pin 16 and RX2 on pin 17 |
 | RPi port | board-configured serial port |
 | Default baud | `200000` |
 | Format | `8N1` |
@@ -344,8 +347,8 @@ Therefore the bridge/UI must assume:
 
 ## 7. Logical TLV Catalog
 
-This section defines the **target logical message set**. Exact IDs and payloads
-will be assigned later in `tlv_protocol/`.
+See the [numeric IDs](TLV_TypeDefs.json) and [payload layouts](TLV_Payloads.md)
+for the wire representation of each message.
 
 ### 7.1 System family
 

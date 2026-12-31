@@ -560,8 +560,8 @@ The Arduino and Raspberry Pi communicate over UART (USART2) using a compact TLV 
 The bridge sends `SYS_HEARTBEAT` to keep the link active between commands. See [heartbeat timeout](#92-heartbeat-timeout) for the fault response and recovery procedure.
 
 For complete message field layouts and byte sizes, see:
-- [`docs/reference/COMMUNICATION_PROTOCOL.md`](../reference/COMMUNICATION_PROTOCOL.md) — logical design, semantics, streaming policy
-- [`tlv_protocol/TLV_Payloads.md`](../../tlv_protocol/TLV_Payloads.md) — exact wire payload format for every message type
+- [`docs/reference/protocol/README.md`](../reference/protocol/README.md) — logical design, semantics, streaming policy
+- [`docs/reference/protocol/TLV_Payloads.md`](../reference/protocol/TLV_Payloads.md) — exact wire payload format for every message type
 
 ---
 

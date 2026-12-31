@@ -35,7 +35,7 @@ A **topic** carries repeated measurements or setpoints. A **service** returns a 
 
 | Package | Purpose |
 | --- | --- |
-| [bridge_interfaces](src/bridge_interfaces/) | Message and service definitions for the [wire protocol](../docs/reference/COMMUNICATION_PROTOCOL.md) |
+| [bridge_interfaces](src/bridge_interfaces/) | Message and service definitions for the [wire protocol](../docs/reference/protocol/README.md) |
 | [bridge](src/bridge/) | Converts Arduino readings into topics and routes commands back to the controller |
 | [robot](src/robot/) | Python API and [examples](../programs/examples/) for student programs |
 | [sensors](src/sensors/) | Sensor nodes, including the laptop's simulated LiDAR |

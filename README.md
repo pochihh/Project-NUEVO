@@ -59,7 +59,7 @@ The two-wheel robot is one example. Keep its controller and change the chassis, 
 | --- | --- |
 | [Hardware](hardware/README.md) | Controller revisions, motor drivers, CAD and component datasheets |
 | [Firmware](firmware/README.md) | Mega sketch, control loops, safety states and hardware tests |
-| [Communication](docs/reference/COMMUNICATION_PROTOCOL.md) | Serial framing, [message types](tlv_protocol/TLV_TypeDefs.json) and [payload layouts](tlv_protocol/TLV_Payloads.md) |
+| [Communication](docs/reference/protocol/README.md) | Serial framing, [message types](docs/reference/protocol/TLV_TypeDefs.json) and [payload layouts](docs/reference/protocol/TLV_Payloads.md) |
 | [Web interface](nuevo_ui/README.md) | Browser controls, telemetry and the shared Python bridge |
 | [Student programs](programs/README.md) | Edit [main.py](programs/main.py) and run the [examples](programs/examples/README.md) |
 | [Robot profiles](robots/README.md) | Configure the differential drive and sensors for simulation and hardware |

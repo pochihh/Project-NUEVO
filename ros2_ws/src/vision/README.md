@@ -25,22 +25,19 @@ Assumptions:
 - the camera device exists
 - you are already inside the ROS 2 runtime environment
 
-Run the production launch:
+For normal use, follow the [two-terminal workflow](../../../docs/guides/operation.md#develop-with-two-terminals).
+For testing vision alone, stop the group launch and choose one command below.
+The second command saves annotated images.
 
 ```bash
-ros2 launch vision vision_production.launch.py
-```
-
-Run the debug launch:
-
-```bash
-ros2 launch vision vision_debug.launch.py
+ros2 launch vision vision.launch.py
+ros2 launch vision vision.launch.py debug:=true
 ```
 
 Run the node directly with a custom parameter:
 
 ```bash
-ros2 run vision vision_node --ros-args -p enable_rule_based_detection:=true
+ros2 run vision vision_node --ros-args -p process_rate_hz:=5.0
 ```
 
 Check the live topic:
@@ -95,8 +92,7 @@ Useful direct run for tuning:
 ```bash
 ros2 run vision vision_node --ros-args \
   -p debug_save_enabled:=true \
-  -p debug_save_only_on_detection:=false \
-  -p enable_rule_based_detection:=true
+  -p debug_save_only_on_detection:=false
 ```
 
 If the topic is empty:
@@ -159,69 +155,13 @@ to do that is the object-crop branch in:
 
 ## Launch Integration
 
-There are two current ways to integrate vision into a larger launch file.
+Set `sensors.vision.enabled` to true in the [robot profile](../../../robots/README.md).
+The [Pi sensor launcher](../sensors/launch/sensors.launch.py) includes the
+[vision launch](launch/vision.launch.py). Pass `debug:=true` to the sensor launch
+to save images. The node defines the camera and inference defaults.
 
-### Option 1: include the packaged launch as-is
-
-Use this if the default parameters are fine.
-
-```python
-from pathlib import Path
-
-from ament_index_python.packages import get_package_share_directory
-from launch.actions import IncludeLaunchDescription
-from launch.launch_description_sources import PythonLaunchDescriptionSource
-
-vision_launch = IncludeLaunchDescription(
-    PythonLaunchDescriptionSource(
-        str(Path(get_package_share_directory("vision")) / "launch" / "vision_production.launch.py")
-    )
-)
-```
-
-Or for debug mode:
-
-```python
-vision_debug_launch = IncludeLaunchDescription(
-    PythonLaunchDescriptionSource(
-        str(Path(get_package_share_directory("vision")) / "launch" / "vision_debug.launch.py")
-    )
-)
-```
-
-### Option 2: create the node directly in your parent launch
-
-Use this if you need custom parameters, because the packaged launch files
-currently do not expose launch arguments.
-
-```python
-from launch_ros.actions import Node
-
-vision_node = Node(
-    package="vision",
-    executable="vision_node",
-    name="vision_node",
-    prefix=["nice", "-n", "10"],
-    output="screen",
-    parameters=[
-        {
-            "camera_device": "/dev/video10",
-            "camera_width": 640,
-            "camera_height": 480,
-            "camera_fps": 15.0,
-            "process_rate_hz": 4.0,
-            "model_imgsz": 416,
-            "confidence_threshold": 0.25,
-            "iou_threshold": 0.7,
-            "max_detections": 20,
-            "ncnn_threads": 4,
-            "enable_rule_based_detection": True,
-            "debug_save_enabled": True,
-            "debug_output_dir": "/runtime_output/vision",
-        }
-    ],
-)
-```
+Call `robot.vision.enable()` in each program that uses detections. This subscribes
+to the existing publisher. Restarting the student program keeps the model loaded.
 
 ## Package Layout
 
@@ -233,10 +173,6 @@ Main runtime files:
 - [`vision/traffic_light.py`](vision/traffic_light.py)
 - [`vision/stop_sign.py`](vision/stop_sign.py)
 - [`vision/rule_based_detection.py`](vision/rule_based_detection.py)
-
-Launch files:
-- [`launch/vision_production.launch.py`](launch/vision_production.launch.py)
-- [`launch/vision_debug.launch.py`](launch/vision_debug.launch.py)
 
 Model files:
 - [`data/README.md`](data/README.md)

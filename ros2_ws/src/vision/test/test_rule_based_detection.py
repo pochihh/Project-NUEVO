@@ -24,11 +24,9 @@ else:  # pragma: no cover - test is skipped when OpenCV is unavailable
 
 @unittest.skipIf(cv2 is None, "OpenCV is not installed in this environment")
 class RuleBasedDetectionTests(unittest.TestCase):
-    def test_disabled_detector_returns_no_detections(self) -> None:
-        detections, debug_overlays = detect_yellow_block(
-            np.zeros((240, 320, 3), dtype=np.uint8),
-            enabled=False,
-        )
+    def test_blank_frame_returns_no_detections(self) -> None:
+        image = np.zeros((240, 320, 3), dtype=np.uint8)
+        detections, debug_overlays = detect_yellow_block(image)
 
         self.assertEqual(detections, [])
         self.assertEqual(debug_overlays, [])
@@ -37,10 +35,7 @@ class RuleBasedDetectionTests(unittest.TestCase):
         image = np.zeros((240, 320, 3), dtype=np.uint8)
         cv2.rectangle(image, (80, 60), (220, 180), (0, 255, 255), -1)
 
-        detections, debug_overlays = detect_yellow_block(
-            image,
-            enabled=True,
-        )
+        detections, debug_overlays = detect_yellow_block(image)
 
         self.assertEqual(len(detections), 1)
         self.assertEqual(len(debug_overlays), 1)

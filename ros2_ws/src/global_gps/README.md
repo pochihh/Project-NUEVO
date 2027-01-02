@@ -163,40 +163,19 @@ topic into the robot's local domain.
 
 ### Start robot_gps
 
-Open a terminal inside the robot's container and run it separately from
-the bridge/robot nodes:
+Start the Jetson localizer first. Set `sensors.gps.enabled` to true and select
+the rover's `tag_id` in the [robot profile](../../../robots/README.md). The
+[Pi sensor launcher](../../../docs/guides/operation.md#develop-with-two-terminals)
+starts one receiver for this tag. It connects to `192.168.8.120:7777` by default.
+
+In the second container shell, check `ros2 topic echo /tag_detections --once`.
+In a program, check `robot.gps.active()` before reading `robot.gps.position()`.
+
+For a standalone receiver test, stop the group launch first. To use a different
+Jetson address for that test, replace the address below.
 
 ```bash
-COMPOSE=ros2_ws/docker/docker-compose.rpi.yml
-
-docker compose -f $COMPOSE exec ros2_runtime bash
-source /opt/ros/jazzy/setup.bash
-source /ros2_ws/install/setup.bash
-ros2 run sensors robot_gps
-```
-
-No special environment variables are needed.  The node connects to the
-Jetson's TCP server directly, which works through the lab WiFi NAT.
-
-Once running, the topic `/tag_detections` becomes available locally and other
-nodes (robot node, etc.) can subscribe to it with the RPi Docker default
-`ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`.
-
-### Subscribe in the robot node
-
-```python
-from bridge_interfaces.msg import TagDetectionArray
-
-self.create_subscription(
-    TagDetectionArray,
-    "/tag_detections",
-    self._on_gps_update,
-    10,
-)
-
-def _on_gps_update(self, msg: TagDetectionArray) -> None:
-    for det in msg.detections:
-        print(f"Robot {det.tag_id}: ({det.x:.2f}, {det.y:.2f})")
+ros2 run sensors robot_gps --ros-args -p jetson_ip:=192.168.8.120
 ```
 
 ---

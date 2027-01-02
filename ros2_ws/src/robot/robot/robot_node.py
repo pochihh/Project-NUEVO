@@ -15,9 +15,9 @@ from robot.config import load_profile, project_file
 
 
 class RobotNode(Node):
-    def __init__(self, default_program: str) -> None:
+    def __init__(self) -> None:
         super().__init__("robot")
-        program = self.declare_parameter("program", default_program).value
+        program = self.declare_parameter("program", "main.py").value
         self.path = project_file("programs", program, ".py")
         profile = load_profile(self.declare_parameter("robot_config", "").value)
         self.robot = Robot(self, profile)
@@ -40,10 +40,10 @@ def _raise_keyboard_interrupt(signum, frame) -> None:
     raise KeyboardInterrupt()
 
 
-def main(args=None, *, default_program="main.py") -> None:
+def main(args=None) -> None:
     rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
     try:
-        node = RobotNode(default_program)
+        node = RobotNode()
     except BaseException:
         rclpy.shutdown()
         raise
@@ -76,15 +76,3 @@ def main(args=None, *, default_program="main.py") -> None:
                 rclpy.shutdown()
             spin_thread.join(timeout=2.0)
             node.destroy_node()
-
-
-def position_fusion_demo():
-    main(default_program="diagnostics/position_fusion_demo.py")
-
-
-def orientation_fusion_demo():
-    main(default_program="diagnostics/orientation_fusion_demo.py")
-
-
-def new_example():
-    main(default_program="diagnostics/new_example.py")

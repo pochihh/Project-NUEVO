@@ -42,11 +42,11 @@ Echo the detection topic from another shell inside the ROS container:
 ros2 topic echo /vision/detections
 ```
 
-Launch files:
+For a standalone test choose one command. The second enables debug images.
 
 ```bash
-ros2 launch vision vision_production.launch.py
-ros2 launch vision vision_debug.launch.py
+ros2 launch vision vision.launch.py
+ros2 launch vision vision.launch.py debug:=true
 ```
 
 ## Message Contract

@@ -32,11 +32,11 @@ Default runtime settings use:
 - `confidence_threshold:=0.25`
 - `ncnn_threads:=4`
 
-Launch files:
+For a standalone test choose one command. The second enables debug images.
 
 ```bash
-ros2 launch vision vision_production.launch.py
-ros2 launch vision vision_debug.launch.py
+ros2 launch vision vision.launch.py
+ros2 launch vision vision.launch.py debug:=true
 ```
 
 To try another Ultralytics model, export it to NCNN outside the ROS runtime,

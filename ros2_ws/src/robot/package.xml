@@ -3,7 +3,7 @@
 <package format="3">
   <name>robot</name>
   <version>0.1.0</version>
-  <description>Main ROS2 package for robot logic, bringup, and robot assets.</description>
+  <description>NUEVO Robot API and student program runner.</description>
   <maintainer email="pc.toby.chen@gmail.com">Toby Chen</maintainer>
   <license>MIT</license>
 
@@ -15,8 +15,6 @@
   <exec_depend>python3-yaml</exec_depend>
   <depend>rclpy</depend>
   <depend>bridge_interfaces</depend>
-  <exec_depend>rplidar_ros</exec_depend>
-  <exec_depend>sensors</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

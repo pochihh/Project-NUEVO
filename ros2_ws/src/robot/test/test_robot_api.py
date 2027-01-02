@@ -102,9 +102,9 @@ class RobotApiTests(RobotTestCase):
         self.robot.system._on_sys_config(config)
         self.robot.system._on_sys_diag(diag)
 
-        self.assertIs(self.robot.system.get_system_info(), info)
-        self.assertIs(self.robot.system.get_system_config(), config)
-        self.assertIs(self.robot.system.get_system_diag(), diag)
+        self.assertIs(self.robot.system._get_system_info(), info)
+        self.assertIs(self.robot.system._get_system_config(), config)
+        self.assertIs(self.robot.system._get_system_diag(), diag)
 
     def test_firmware_echo_cannot_replace_profile(self):
         odom = self.robot.odometry
@@ -188,12 +188,12 @@ class RobotApiTests(RobotTestCase):
 
         rsp = types.SimpleNamespace(stepper_number=3, max_velocity=800, acceleration=1200)
         self.robot.steppers._on_step_config(rsp)
-        self.assertIs(self.robot.steppers.get_step_config(3), rsp)
+        self.assertIs(self.robot.steppers._get_step_config(3), rsp)
 
     def test_get_io_output_state_returns_cached_message(self) -> None:
         msg = types.SimpleNamespace(led_brightness=[0, 1, 2, 3, 4], neo_pixel_count=2)
         self.robot.leds._on_io_output(msg)
-        self.assertIs(self.robot.leds.get_io_output_state(), msg)
+        self.assertIs(self.robot.leds._get_io_output_state(), msg)
 
     def test_zero_brightness_defaults_to_led_off_mode(self) -> None:
         self.robot.leds.set(1, 0)
@@ -646,14 +646,14 @@ class RobotApiTests(RobotTestCase):
         )
 
     def test_led_mode_enum_matches_firmware_contract(self) -> None:
-        self.robot.leds.set(1, 128, mode=self.hardware.LEDMode.BREATHE)
+        self.robot.leds._set_led(1, 128, mode=self.hardware.LEDMode.BREATHE)
         msg = self.node.publishers["/io_set_led"].published[-1]
         self.assertEqual(msg.mode, 3)
         self.assertEqual(msg.period_ms, 1000)
         self.assertEqual(msg.duty_cycle, 500)
 
     def test_blink_defaults_to_symmetric_duty_cycle(self) -> None:
-        self.robot.leds.set(1, 255, mode=self.hardware.LEDMode.BLINK)
+        self.robot.leds._set_led(1, 255, mode=self.hardware.LEDMode.BLINK)
         msg = self.node.publishers["/io_set_led"].published[-1]
         self.assertEqual(msg.mode, 2)
         self.assertEqual(msg.period_ms, 1000)
@@ -669,7 +669,7 @@ class RobotApiTests(RobotTestCase):
 
     def test_shutdown_stops_and_disables_drive_motors(self) -> None:
         self.robot.system._requested = True
-        self.robot.shutdown()
+        self.robot._shutdown()
 
         velocity_msgs = self.node.publishers["/dc_set_velocity"].published
         disable_msgs = self.node.publishers["/dc_enable"].published
@@ -684,8 +684,8 @@ class RobotApiTests(RobotTestCase):
         self.robot.system._requested = True
         self.robot.system._on_sys_state(types.SimpleNamespace(state=self.mod.FirmwareState.ESTOP))
         with mock.patch.object(self.robot.system, "_set_state") as set_state:
-            self.robot.shutdown()
-            self.robot.shutdown()
+            self.robot._shutdown()
+            self.robot._shutdown()
         set_state.assert_not_called()
         self.assertEqual([m.command for m in self.node.publishers["/sys_cmd"].published], [2])
 
@@ -693,12 +693,12 @@ class RobotApiTests(RobotTestCase):
         first = self.mod.IOInputState()
         first.button_mask = 0
         first.limit_mask = 0
-        self.robot.buttons._on_io_input(first)
+        self.robot._on_io_input(first)
 
         pressed = self.mod.IOInputState()
         pressed.button_mask = 0b1
         pressed.limit_mask = 0
-        self.robot.buttons._on_io_input(pressed)
+        self.robot._on_io_input(pressed)
 
         self.assertTrue(self.robot.buttons.pressed(1))
         self.assertTrue(self.robot.buttons.was_pressed(1))

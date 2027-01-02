@@ -119,13 +119,13 @@ class Steppers(Component):
         msg.stepper_number = stepper_id
         self._ros.step_cfg_req.publish(msg)
 
-    def get_step_config(self, stepper_id: int) -> StepConfig | None:
+    def _get_step_config(self, stepper_id: int) -> StepConfig | None:
         """Return cached config for one stepper, or None if not yet seen."""
         stepper_id = require_id("stepper_id", stepper_id, 1, 4)
         with self._lock:
             return self._step_config_cache.get(stepper_id)
 
-    def get_step_state(self) -> StepStateAll:
+    def _get_step_state(self) -> StepStateAll | None:
         """Return cached stepper motor state."""
         with self._lock:
             return self._step_state

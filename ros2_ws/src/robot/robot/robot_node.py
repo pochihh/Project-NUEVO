@@ -68,7 +68,7 @@ def main(args=None) -> None:
         node.get_logger().info("Robot program interrupted")
     finally:
         try:
-            node.robot.shutdown()
+            node.robot._shutdown()
         finally:
             signal.signal(signal.SIGINT, old_sigint)
             signal.signal(signal.SIGTERM, old_sigterm)

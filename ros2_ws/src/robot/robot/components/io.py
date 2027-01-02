@@ -3,7 +3,6 @@ from __future__ import annotations
 import threading
 
 from bridge_interfaces.msg import (
-    IOInputState,
     IOOutputState,
     IOSetLed,
     IOSetNeopixel,
@@ -20,97 +19,73 @@ from robot.internal.hardware import (
 from . import Component
 
 
-class Buttons(Component):
+class _Inputs(Component):
     def __init__(self, robot):
         super().__init__(robot)
-        self._buttons: int = 0
-        self._limits: int = 0
-        self._button_edges: int = 0
-        self._limit_edges: int = 0
-        self._have_io_input: bool = False
-        self._button_events: dict[int, threading.Event] = {}
-        self._limit_events: dict[int, threading.Event] = {}
+        self._levels: int | None = None
+        self._edges = 0
+        self._waiters: dict[threading.Event, int] = {}
 
-    def _on_io_input(self, msg: IOInputState) -> None:
+    def _update(self, levels: int) -> None:
+        if self._levels is not None:
+            self._edges |= levels & ~self._levels
+        self._levels = levels
+        for event, mask in self._waiters.items():
+            if levels & mask:
+                event.set()
+
+    def _active(self, mask: int) -> bool:
         with self._lock:
-            prev_btn = self._buttons if self._have_io_input else msg.button_mask
-            prev_lim = self._limits if self._have_io_input else msg.limit_mask
-            self._buttons = msg.button_mask
-            self._limits = msg.limit_mask
-            self._button_edges |= msg.button_mask & ~prev_btn
-            self._limit_edges |= msg.limit_mask & ~prev_lim
-            self._have_io_input = True
+            return bool((self._levels or 0) & mask)
 
-        for bit in range(16):
-            bid = bit + 1
-            if ((msg.button_mask >> bit) & 1) and not ((prev_btn >> bit) & 1):
-                ev = self._button_events.get(bid)
-                if ev:
-                    ev.set()
-            if ((msg.limit_mask >> bit) & 1) and not ((prev_lim >> bit) & 1):
-                ev = self._limit_events.get(bid)
-                if ev:
-                    ev.set()
-
-    def pressed(self, button: int) -> bool:
-        """Read the current level of a button numbered 1–10."""
-        button = require_id("button", button, 1, BUTTON_COUNT)
+    def _triggered(self, mask: int, consume: bool) -> bool:
         with self._lock:
-            return bool((self._buttons >> (button - 1)) & 1)
-
-    def was_pressed(self, button: int, consume: bool = True) -> bool:
-        """Read a latched press and consume it by default."""
-        button = require_id("button", button, 1, BUTTON_COUNT)
-        mask = 1 << (button - 1)
-        with self._lock:
-            pressed = bool(self._button_edges & mask)
-            if pressed and consume:
-                self._button_edges &= ~mask
-            return pressed
-
-    def wait_for_button(self, button_id: int, timeout: float = None) -> bool:
-        """Wait for a press or return immediately if the button is held."""
-        button_id = require_id("button_id", button_id, 1, BUTTON_COUNT)
-        with self._lock:
-            if (self._buttons >> (button_id - 1)) & 1:
-                return True
-            ev = threading.Event()
-            self._button_events[button_id] = ev
-
-        pressed = ev.wait(timeout=timeout)
-        with self._lock:
-            self._button_events.pop(button_id, None)
-        return pressed
-
-    def get_limit(self, limit_id: int) -> bool:
-        """Read the current level of a limit switch numbered 1–8."""
-        limit_id = require_id("limit_id", limit_id, 1, LIMIT_COUNT)
-        with self._lock:
-            return bool((self._limits >> (limit_id - 1)) & 1)
-
-    def was_limit_triggered(self, limit_id: int, consume: bool = True) -> bool:
-        """Read a latched switch event and consume it by default."""
-        limit_id = require_id("limit_id", limit_id, 1, LIMIT_COUNT)
-        mask = 1 << (limit_id - 1)
-        with self._lock:
-            triggered = bool(self._limit_edges & mask)
-            if triggered and consume:
-                self._limit_edges &= ~mask
+            triggered = bool(self._edges & mask)
+            if consume:
+                self._edges &= ~mask
             return triggered
 
-    def wait_for_limit(self, limit_id: int, timeout: float = None) -> bool:
-        """Wait for the limit switch to trigger or return immediately if already active."""
-        limit_id = require_id("limit_id", limit_id, 1, LIMIT_COUNT)
+    def _wait_for(self, mask: int, timeout_s: float | None) -> bool:
+        event = threading.Event()
         with self._lock:
-            if (self._limits >> (limit_id - 1)) & 1:
-                return True
-            ev = threading.Event()
-            self._limit_events[limit_id] = ev
+            if (self._levels or 0) & mask:
+                event.set()
+            self._waiters[event] = mask
+        try:
+            return self._robot._wait_for_event(event, timeout_s)
+        finally:
+            with self._lock:
+                del self._waiters[event]
 
-        triggered = ev.wait(timeout=timeout)
-        with self._lock:
-            self._limit_events.pop(limit_id, None)
-        return triggered
+
+class Buttons(_Inputs):
+    def pressed(self, button: int) -> bool:
+        return self._active(self._mask(button))
+
+    def was_pressed(self, button: int, consume: bool = True) -> bool:
+        return self._triggered(self._mask(button), consume)
+
+    def wait_for(self, button: int, timeout_s: float | None = None) -> bool:
+        return self._wait_for(self._mask(button), timeout_s)
+
+    @staticmethod
+    def _mask(button: int) -> int:
+        return 1 << (require_id("button", button, 1, BUTTON_COUNT) - 1)
+
+
+class Limits(_Inputs):
+    def triggered(self, channel: int) -> bool:
+        return self._active(self._mask(channel))
+
+    def was_triggered(self, channel: int, consume: bool = True) -> bool:
+        return self._triggered(self._mask(channel), consume)
+
+    def wait_for(self, channel: int, timeout_s: float | None = None) -> bool:
+        return self._wait_for(self._mask(channel), timeout_s)
+
+    @staticmethod
+    def _mask(channel: int) -> int:
+        return 1 << (require_id("channel", channel, 1, LIMIT_COUNT) - 1)
 
 
 class LEDs(Component):
@@ -118,16 +93,28 @@ class LEDs(Component):
         super().__init__(robot)
         self._io_output_state: IOOutputState = None
 
+    def set(self, led: int, brightness: int) -> None:
+        self._set_led(led, brightness)
+
+    def set_neopixel(self, index: int, red: int, green: int, blue: int) -> None:
+        """Set a NeoPixel colour by zero-based index."""
+        msg = IOSetNeopixel()
+        msg.index = index
+        msg.red = red
+        msg.green = green
+        msg.blue = blue
+        self._ros.neo.publish(msg)
+
     def _on_io_output(self, msg: IOOutputState) -> None:
         with self._lock:
             self._io_output_state = msg
 
-    def get_io_output_state(self) -> IOOutputState:
+    def _get_io_output_state(self) -> IOOutputState | None:
         """Return cached LED/NeoPixel output state from /io_output_state."""
         with self._lock:
             return self._io_output_state
 
-    def set(
+    def _set_led(
         self,
         led: int,
         brightness: int,
@@ -152,12 +139,3 @@ class LEDs(Component):
         msg.period_ms = max(0, int(period_ms))
         msg.duty_cycle = max(0, min(1000, int(duty_cycle)))
         self._ros.led.publish(msg)
-
-    def set_neopixel(self, index: int, red: int, green: int, blue: int) -> None:
-        """Set a NeoPixel colour by zero-based index."""
-        msg = IOSetNeopixel()
-        msg.index = index
-        msg.red = red
-        msg.green = green
-        msg.blue = blue
-        self._ros.neo.publish(msg)

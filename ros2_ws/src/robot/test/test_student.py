@@ -152,7 +152,7 @@ class StudentTests(RobotTestCase):
         self.robot.system._status_time -= 5
         with self.assertRaisesRegex(RuntimeError, "sys_state"):
             self.robot.ok()
-        self.robot.shutdown()
+        self.robot._shutdown()
         self.assert_passive()
 
     def test_sensor_profile_applies_offsets_and_filters_tags(self):
@@ -214,6 +214,62 @@ class StudentTests(RobotTestCase):
             node.subscriptions["/vision/detections"], [robot.vision._on_vision_detections]
         )
 
+    def test_buttons_and_limits_share_one_subscription_but_have_independent_events(self):
+        self.state(1)
+        (on_input,) = self.node.subscriptions["/io_input_state"]
+        buttons, limits = self.robot.buttons, self.robot.limits
+        on_input(SimpleNamespace(button_mask=1, limit_mask=1))
+        self.assertTrue(buttons.pressed(1))
+        self.assertTrue(limits.triggered(1))
+        self.assertTrue(limits.wait_for(1, timeout_s=0))
+        self.assertFalse(limits.was_triggered(1))
+        self.assertFalse(buttons.was_pressed(1))
+        on_input(SimpleNamespace(button_mask=0, limit_mask=0))
+        on_input(SimpleNamespace(button_mask=512, limit_mask=128))
+        on_input(SimpleNamespace(button_mask=0, limit_mask=0))
+        self.assertFalse(buttons.wait_for(10, timeout_s=0))
+        self.assertTrue(buttons.was_pressed(10, consume=False))
+        self.assertTrue(buttons.was_pressed(10))
+        self.assertFalse(buttons.was_pressed(10))
+        self.assertTrue(limits.was_triggered(8))
+        self.assertFalse(limits.was_triggered(8))
+        with self.assertRaises(ValueError):
+            limits.triggered(9)
+        with self.assertRaises(ValueError):
+            buttons.wait_for(11)
+
+    def test_waits_check_status_and_clean_up_after_a_fault(self):
+        self.start()
+        self.assertFalse(self.robot.limits.wait_for(2, timeout_s=0.001))
+        with self.assertRaises(ValueError):
+            self.robot.buttons.wait_for(1, timeout_s=-1)
+        self.state(4)
+        with self.assertRaisesRegex(RuntimeError, "RUNNING"):
+            self.robot.buttons.wait_for(1, timeout_s=1)
+        self.assertFalse(self.robot.buttons._waiters)
+        self.assertFalse(self.robot.limits._waiters)
+
+    def test_wait_for_catches_a_short_press_without_consuming_the_edge(self):
+        self.state(1)
+        (on_input,) = self.node.subscriptions["/io_input_state"]
+        on_input(SimpleNamespace(button_mask=0, limit_mask=0))
+
+        def press_then_release():
+            on_input(SimpleNamespace(button_mask=1, limit_mask=0))
+            on_input(SimpleNamespace(button_mask=0, limit_mask=0))
+            return True
+
+        with mock.patch.object(self.robot, "ok", side_effect=press_then_release):
+            self.assertTrue(self.robot.buttons.wait_for(1, timeout_s=0.1))
+        self.assertFalse(self.robot.buttons.pressed(1))
+        self.assertTrue(self.robot.buttons.was_pressed(1))
+
+    def test_power_returns_plain_values_when_available(self):
+        self.assertIsNone(self.robot.system.power())
+        readings = dict(battery_mv=12000, rail_5v_mv=4999, servo_rail_mv=6100)
+        self.robot.system._on_sys_power(SimpleNamespace(**readings))
+        self.assertEqual(self.robot.system.power(), readings)
+
     def test_profile_cannot_be_swapped_after_wiring(self):
         with self.assertRaises(AttributeError):
             self.robot.config = replace(self.robot.config, name="different")
@@ -242,7 +298,7 @@ class StudentTests(RobotTestCase):
         ]:
             with self.assertRaisesRegex(RuntimeError, "start"):
                 action(1, 10)
-        self.robot.shutdown()
+        self.robot._shutdown()
         self.assert_passive()
 
     def test_unconfirmed_profile_keeps_controller_idle(self):
@@ -252,7 +308,7 @@ class StudentTests(RobotTestCase):
             self.assertRaisesRegex(RuntimeError, "confirm"),
         ):
             self.robot.system.start()
-        self.robot.shutdown()
+        self.robot._shutdown()
         self.assert_passive()
 
     def start(self):
@@ -269,7 +325,7 @@ class StudentTests(RobotTestCase):
         self.state(4)
         with self.assertRaisesRegex(RuntimeError, "RUNNING"):
             self.robot.drive.forward(100)
-        self.robot.shutdown()
+        self.robot._shutdown()
         self.assertEqual([m.command for m in self.node.publishers["/sys_cmd"].published], [2])
         self.robot.system._set_state.assert_called_once()
 

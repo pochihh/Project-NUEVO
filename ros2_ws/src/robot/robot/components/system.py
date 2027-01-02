@@ -33,35 +33,6 @@ class System(Component):
         self._started = False
         self._requested = False
 
-    def _check_status(self):
-        with self._lock:
-            if self._status is None or time.monotonic() - self._status_time > 2.5:
-                raise RuntimeError("No recent /sys_state. Check the bridge and controller.")
-            return self._status
-
-    @property
-    def uptime_ms(self) -> int:
-        return self._check_status().uptime_ms
-
-    @property
-    def state(self) -> str:
-        return FirmwareState(self._check_status().state).name
-
-    @property
-    def error_flags(self) -> int:
-        return self._check_status().error_flags
-
-    @property
-    def warning_flags(self) -> int:
-        return self._check_status().warning_flags
-
-    def _require_idle(self):
-        status = self._check_status()
-        if status.state != FirmwareState.IDLE or status.error_flags:
-            raise RuntimeError(
-                f"Start requires IDLE with no errors. Current state is {self.state}."
-            )
-
     def start(self) -> None:
         self._require_idle()
         if not self._robot.odometry._configure(timeout=2.0):
@@ -77,6 +48,47 @@ class System(Component):
             time.sleep(0.02)
         self._started = True
         self._require_running()
+
+    @property
+    def state(self) -> str:
+        return FirmwareState(self._check_status().state).name
+
+    @property
+    def uptime_ms(self) -> int:
+        return self._check_status().uptime_ms
+
+    @property
+    def error_flags(self) -> int:
+        return self._check_status().error_flags
+
+    @property
+    def warning_flags(self) -> int:
+        return self._check_status().warning_flags
+
+    def power(self) -> dict[str, int] | None:
+        """Read the last reported supply voltages in millivolts."""
+        with self._lock:
+            msg = self._sys_power
+        if msg is None:
+            return None
+        return {
+            "battery_mv": msg.battery_mv,
+            "rail_5v_mv": msg.rail_5v_mv,
+            "servo_rail_mv": msg.servo_rail_mv,
+        }
+
+    def _check_status(self):
+        with self._lock:
+            if self._status is None or time.monotonic() - self._status_time > 2.5:
+                raise RuntimeError("No recent /sys_state. Check the bridge and controller.")
+            return self._status
+
+    def _require_idle(self):
+        status = self._check_status()
+        if status.state != FirmwareState.IDLE or status.error_flags:
+            raise RuntimeError(
+                f"Start requires IDLE with no errors. Current state is {self.state}."
+            )
 
     def _require_running(self):
         if not self._started:
@@ -143,22 +155,17 @@ class System(Component):
         result = future.result()
         return result is not None and result.success
 
-    def get_power(self) -> SystemPower:
-        """Return cached power state (battery_mv, rail_5v_mv, servo_rail_mv)."""
-        with self._lock:
-            return self._sys_power
-
-    def get_system_info(self) -> SystemInfo:
+    def _get_system_info(self) -> SystemInfo | None:
         """Return cached system information from /sys_info_rsp."""
         with self._lock:
             return self._sys_info
 
-    def get_system_config(self) -> SystemConfig:
+    def _get_system_config(self) -> SystemConfig | None:
         """Return cached system configuration from /sys_config_rsp."""
         with self._lock:
             return self._sys_config
 
-    def get_system_diag(self) -> SystemDiag:
+    def _get_system_diag(self) -> SystemDiag | None:
         """Return cached system diagnostics from /sys_diag_rsp."""
         with self._lock:
             return self._sys_diag

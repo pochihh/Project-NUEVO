@@ -46,7 +46,7 @@ class Servos(Component):
         with self._lock:
             self._servo_state = msg
 
-    def get_servo_state(self) -> ServoStateAll:
+    def _get_servo_state(self) -> ServoStateAll | None:
         """Return cached servo state."""
         with self._lock:
             return self._servo_state

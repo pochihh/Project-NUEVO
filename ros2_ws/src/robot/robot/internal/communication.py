@@ -68,7 +68,7 @@ class Communication:
             msg.SensorKinematics, "/sensor_kinematics", robot.odometry._on_kinematics, 10
         )
         node.create_subscription(
-            msg.IOInputState, "/io_input_state", robot.buttons._on_io_input, 10
+            msg.IOInputState, "/io_input_state", robot._on_io_input, 10
         )
         node.create_subscription(
             msg.IOOutputState, "/io_output_state", robot.leds._on_io_output, 10

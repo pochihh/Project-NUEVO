@@ -179,7 +179,11 @@ class RobotApiTests(RobotTestCase):
             max_integral=1000.0,
         )
         self.robot.motors._on_dc_pid(rsp)
-        self.assertIs(self.robot.motors.get_pid(2, self.hardware.DCPidLoop.VELOCITY), rsp)
+        self.assertEqual(
+            self.robot.motors.pid(2, self.hardware.DCPidLoop.VELOCITY),
+            dict(kp=1.0, ki=2.0, kd=3.0, max_output=255.0, max_integral=1000.0),
+        )
+        self.assertIsNone(self.robot.motors.pid(1, self.hardware.DCPidLoop.VELOCITY))
 
     def test_request_step_config_and_get_step_config_cache(self) -> None:
         self.robot.steppers._request_step_config(3)
@@ -586,22 +590,18 @@ class RobotApiTests(RobotTestCase):
                 blocking=False,
             )
 
-    def test_straight_moves_preserve_direction_and_blocking_mode(self) -> None:
-        for move, distance, blocking in (
-            (self.robot.drive._move_forward, 100.0, False),
-            (self.robot.drive._move_backward, -100.0, True),
-        ):
+    def test_straight_moves_preserve_signed_distance(self) -> None:
+        for distance in (100.0, -100.0):
             with (
-                self.subTest(move=move.__name__),
+                self.subTest(distance=distance),
                 mock.patch.object(self.robot.navigation, "_start_nav") as start,
                 mock.patch.object(self.robot.drive, "_nav_drive_straight") as drive,
             ):
-                handle = move(100.0, 50.0, tolerance=10.0, blocking=blocking, timeout=2.0)
+                handle = self.robot.drive._move_straight(distance, 50.0, blocking=False)
                 self.assertIs(handle, start.return_value)
-                start.assert_called_once_with(mock.ANY, blocking, 2.0)
-                target = start.call_args.args[0]
-                target()
-                drive.assert_called_once_with(distance, 50.0, 10.0)
+                start.assert_called_once_with(mock.ANY, False, timeout=None)
+                start.call_args.args[0]()
+                drive.assert_called_once_with(distance, 50.0, tolerance_mm=10)
 
     def test_set_obstacles_converts_current_unit_to_mm(self) -> None:
         self.robot._unit = self.mod.Unit.INCH
@@ -660,10 +660,6 @@ class RobotApiTests(RobotTestCase):
         self.assertEqual(msg.mode, 2)
         self.assertEqual(msg.period_ms, 1000)
         self.assertEqual(msg.duty_cycle, 500)
-
-    def test_invalid_motor_number_fails_fast(self) -> None:
-        with self.assertRaisesRegex(ValueError, "motor_id must be between 1 and 4"):
-            self.robot.motors._set_motor_velocity(0, 100.0)
 
     def test_invalid_pid_loop_fails_fast(self) -> None:
         with self.assertRaisesRegex(ValueError, "loop_type must be one of"):

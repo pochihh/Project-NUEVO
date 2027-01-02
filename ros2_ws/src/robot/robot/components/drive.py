@@ -16,11 +16,11 @@ from .navigation import MotionHandle, _wrap_angle
 class Drive(Component):
     _SHUTDOWN_SETTLE_S = 0.1
 
-    def forward(self, distance_mm: float, speed_mm_s: float = 100, timeout_s: float = 10) -> None:
-        require_positive_float("speed_mm_s", speed_mm_s)
-        self._robot.navigation._move(
-            self._move_forward, distance_mm, speed_mm_s, 10, timeout_s=timeout_s
-        )
+    def move(self, distance_mm: float, speed_mm_s: float = 100, timeout_s: float = 10) -> None:
+        """Drive a signed distance. Negative distances reverse the robot."""
+        distance = require_finite_float("distance_mm", distance_mm)
+        speed = require_positive_float("speed_mm_s", speed_mm_s)
+        self._robot.navigation._move(self._move_straight, distance, speed, timeout_s=timeout_s)
 
     def turn(self, angle_deg: float, timeout_s: float = 10) -> None:
         require_finite_float("angle_deg", angle_deg)
@@ -58,41 +58,13 @@ class Drive(Component):
         self._disable_drive_motors()
         time.sleep(self._SHUTDOWN_SETTLE_S)
 
-    def _move_forward(
-        self,
-        distance: float,
-        velocity: float,
-        tolerance: float,
-        blocking: bool = True,
-        timeout: float = None,
+    def _move_straight(
+        self, distance_mm: float, speed_mm_s: float, blocking: bool = True
     ) -> MotionHandle:
-        distance = require_positive_float("distance", distance)
-        dist_mm = distance * self._robot._unit.value
-        vel_mm = velocity * self._robot._unit.value
-        tol_mm = tolerance * self._robot._unit.value
-
         def target():
-            self._nav_drive_straight(dist_mm, vel_mm, tol_mm)
+            self._nav_drive_straight(distance_mm, speed_mm_s, tolerance_mm=10)
 
-        return self._robot.navigation._start_nav(target, blocking, timeout)
-
-    def _move_backward(
-        self,
-        distance: float,
-        velocity: float,
-        tolerance: float,
-        blocking: bool = True,
-        timeout: float = None,
-    ) -> MotionHandle:
-        distance = require_positive_float("distance", distance)
-        dist_mm = distance * self._robot._unit.value
-        vel_mm = velocity * self._robot._unit.value
-        tol_mm = tolerance * self._robot._unit.value
-
-        def target():
-            self._nav_drive_straight(-dist_mm, vel_mm, tol_mm)
-
-        return self._robot.navigation._start_nav(target, blocking, timeout)
+        return self._robot.navigation._start_nav(target, blocking, timeout=None)
 
     def _turn_to(
         self,

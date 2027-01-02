@@ -380,9 +380,9 @@ class StudentTests(RobotTestCase):
             with self.assertRaises(RuntimeError):
                 self.robot.system.start()
         with self.assertRaisesRegex(RuntimeError, "start"):
-            self.robot.drive.forward(10)
+            self.robot.drive.move(10)
         for action in [
-            self.robot.motors.set_velocity,
+            self.robot.motors.set_rpm,
             self.robot.servos.set_angle,
             self.robot.steppers.move,
         ]:
@@ -414,10 +414,50 @@ class StudentTests(RobotTestCase):
         self.assertEqual([(m.motor_number, m.target_ticks) for m in motors], [(4, -558), (3, 558)])
         self.state(4)
         with self.assertRaisesRegex(RuntimeError, "RUNNING"):
-            self.robot.drive.forward(100)
+            self.robot.drive.move(100)
         self.robot._shutdown()
         self.assertEqual([m.command for m in self.node.publishers["/sys_cmd"].published], [2])
         self.robot.system._set_state.assert_called_once()
+
+    def test_motor_rpm_ignores_wheel_size_and_inversion(self):
+        self.start()
+        self.robot.motors.set_rpm(4, 60)
+        self.robot.motors.set_rpm(1, -12.5)
+        self.robot.motors.set_rpm(1, 0)
+        commands = self.node.publishers["/dc_set_velocity"].published
+        self.assertEqual(
+            [(m.motor_number, m.target_ticks) for m in commands],
+            [(4, 1440), (1, -300), (1, 0)],
+        )
+
+    def test_invalid_motor_commands_never_enable_a_motor(self):
+        self.start()
+        for channel, rpm in [(0, 10), (5, 10), (1, math.inf), (1, math.nan), (1, 1e20)]:
+            with self.subTest(channel=channel, rpm=rpm), self.assertRaises(ValueError):
+                self.robot.motors.set_rpm(channel, rpm)
+        for distance, speed in [(math.inf, 10), (math.nan, 10), (10, 0), (-10, -10)]:
+            with self.assertRaises(ValueError):
+                self.robot.drive.move(distance, speed)
+        self.assertFalse(self.node.publishers["/dc_enable"].published)
+        self.assertFalse(self.node.publishers["/dc_set_velocity"].published)
+
+    def test_public_move_drives_in_both_directions_and_stops(self):
+        self.start()
+        for distance in (120, -120):
+            self.robot.odometry._on_kinematics(make_kinematics(self.mod))
+            commands = self.node.publishers["/dc_set_velocity"].published
+            commands.clear()
+
+            def arrive(dt):
+                self.robot.odometry._on_kinematics(make_kinematics(self.mod, x=distance))
+                return True
+
+            with mock.patch.object(self.robot.navigation, "_sleep_with_cancel", arrive):
+                self.robot.drive.move(distance, speed_mm_s=100, timeout_s=1)
+            direction = 1 if distance > 0 else -1
+            self.assertEqual(
+                [msg.target_ticks for msg in commands], [-558 * direction, 558 * direction, 0, 0]
+            )
 
     def test_wrong_drive_echo_revokes_motion_without_resending(self):
         self.start()
@@ -427,7 +467,7 @@ class StudentTests(RobotTestCase):
             self.robot.odometry._on_odom_param_rsp(mismatch)
             resend.assert_not_called()
         with self.assertRaisesRegex(RuntimeError, "drive settings"):
-            self.robot.motors.set_velocity(4, 50)
+            self.robot.motors.set_rpm(4, 50)
 
     def test_matching_heading_alone_does_not_confirm_reset(self):
         self.start()
@@ -443,11 +483,11 @@ class StudentTests(RobotTestCase):
         self.start()
         self.robot.odometry._pose_time = time.monotonic() - 10
         with self.assertRaisesRegex(RuntimeError, "kinematics"):
-            self.robot.drive.forward(100)
+            self.robot.drive.move(100)
         self.robot.odometry._pose_time = time.monotonic()
         with self.assertRaisesRegex(RuntimeError, "scan"):
-            self.robot.navigation.avoid_to(0, 100)
+            self.robot.navigation.navigate_to(0, 100)
         with self.assertRaises(TimeoutError):
-            self.robot.drive.forward(100, timeout_s=0.02)
+            self.robot.drive.move(100, timeout_s=0.02)
         self.assertFalse(self.robot.navigation._is_moving())
         self.assertEqual(self.node.publishers["/dc_set_velocity"].published[-1].target_ticks, 0)

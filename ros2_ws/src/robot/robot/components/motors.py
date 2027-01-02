@@ -35,15 +35,35 @@ class Motors(Component):
         self._dc_pid_cache: dict[tuple[int, int], DCPid] = {}
         self._ticks_per_mm = ENCODER_PPR / (math.pi * robot.config.drive.wheel_diameter_mm)
 
-    def set_velocity(self, motor: int, speed_mm_s: float) -> None:
+    def set_rpm(self, channel: int, rpm: float) -> None:
+        """Set shaft speed in the motor's own direction, independent of wheel geometry."""
         self._robot.system._require_running()
-        speed = require_finite_float("speed_mm_s", speed_mm_s)
-        self._enable_motor(motor)
-        self._set_motor_velocity(motor, speed)
+        channel = require_id("channel", channel, 1, 4)
+        ticks_s = require_finite_float("rpm", rpm) * (ENCODER_PPR / 60)
+        if not -(2**31) <= ticks_s < 2**31:
+            raise ValueError("rpm exceeds the controller velocity range")
+        self._enable_motor(channel)
+        self._send_velocity_ticks(channel, int(ticks_s))
 
-    def disable(self, motor: int) -> None:
+    def disable(self, channel: int) -> None:
         self._robot.system._require_running()
-        self._disable_motor(motor)
+        self._disable_motor(channel)
+
+    def pid(self, channel: int, loop_type: DCPidLoop | int) -> dict[str, float] | None:
+        """Read cached controller gains, if available."""
+        channel = require_id("channel", channel, 1, 4)
+        loop_type = require_enum("loop_type", loop_type, DCPidLoop)
+        with self._lock:
+            gains = self._dc_pid_cache.get((channel, loop_type))
+        if gains is None:
+            return None
+        return {
+            "kp": gains.kp,
+            "ki": gains.ki,
+            "kd": gains.kd,
+            "max_output": gains.max_output,
+            "max_integral": gains.max_integral,
+        }
 
     def _on_dc_pid(self, msg: DCPid) -> None:
         with self._lock:
@@ -152,14 +172,7 @@ class Motors(Component):
         msg.loop_type = loop_type
         self._ros.dc_pid_req.publish(msg)
 
-    def get_pid(self, motor_id: int, loop_type: DCPidLoop | int) -> DCPid | None:
-        """Return cached PID parameters for one motor/loop pair, or None if unknown."""
-        motor_id = require_id("motor_id", motor_id, 1, 4)
-        loop_type = require_enum("loop_type", loop_type, DCPidLoop)
-        with self._lock:
-            return self._dc_pid_cache.get((motor_id, loop_type))
-
-    def get_dc_state(self) -> DCStateAll:
+    def _get_dc_state(self) -> DCStateAll | None:
         """Return cached DC motor state (position, velocity, mode, etc.)."""
         with self._lock:
             return self._dc_state
@@ -190,9 +203,12 @@ class Motors(Component):
             time.sleep(0.02)
 
     def _send_motor_velocity_mm(self, motor_id: int, velocity_mm_s: float) -> None:
+        self._send_velocity_ticks(motor_id, int(velocity_mm_s * self._ticks_per_mm))
+
+    def _send_velocity_ticks(self, motor_id: int, ticks_s: int) -> None:
         msg = DCSetVelocity()
         msg.motor_number = motor_id
-        msg.target_ticks = int(velocity_mm_s * self._ticks_per_mm)
+        msg.target_ticks = ticks_s
         self._ros.dc_vel.publish(msg)
 
     def _ensure_drive_motors_enabled(self) -> None:
@@ -208,7 +224,3 @@ class Motors(Component):
                 current_mode = None
             if current_mode != int(DCMotorMode.VELOCITY):
                 self._enable_motor(motor_id, DCMotorMode.VELOCITY)
-
-    def _set_motor_velocity(self, motor_id: int, velocity: float) -> None:
-        motor_id = require_id("motor_id", motor_id, 1, 4)
-        self._send_motor_velocity_mm(motor_id, velocity * self._robot._unit.value)

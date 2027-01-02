@@ -91,7 +91,7 @@ class Navigation(Component):
             timeout_s=timeout_s,
         )
 
-    def avoid_to(
+    def navigate_to(
         self, x_mm: float, y_mm: float, speed_mm_s: float = 100, timeout_s: float = 30
     ) -> None:
         require_positive_float("speed_mm_s", speed_mm_s)

@@ -407,6 +407,110 @@ class StudentTests(RobotTestCase):
         self.robot.system.start()
         self.robot.system._set_state.assert_called_once_with(self.mod.FirmwareState.RUNNING)
 
+    def input_buttons(self, level):
+        self.robot._on_io_input(SimpleNamespace(button_mask=level, limit_mask=0))
+
+    def run_example(self, filename, *buttons):
+        self.state(1)
+        self.robot._ros.odom_param.publish = self.robot.odometry._on_odom_param_rsp
+        levels = iter(buttons)
+        now = time.monotonic()
+        level = 0
+
+        def update_button(seconds):
+            nonlocal now, level
+            now += seconds
+            level = next(levels, level)
+            self.input_buttons(level)
+            self.state(2 if self.robot.system._started else 1)
+
+        with (
+            mock.patch("time.monotonic", side_effect=lambda: now),
+            mock.patch.object(self.robot, "sleep", side_effect=update_button),
+        ):
+            example = profile.project_file("programs", f"examples/{filename}", ".py")
+            runpy.run_path(str(example))["run"](self.robot)
+
+    def run_station(self, *buttons):
+        self.run_example("13_station_signal.py", *buttons)
+
+    def test_blocking_drive_examples_stay_idle_when_start_times_out(self):
+        for name in ("07_differential_drive", "08_odometry", "10_obstacle_avoidance"):
+            with self.subTest(name=name), mock.patch.object(
+                self.robot.buttons, "wait_for", return_value=False
+            ):
+                self.run_example(name + ".py")
+                self.assert_passive()
+
+    def test_path_stays_idle_on_timeout_held_start_or_cancel(self):
+        for levels in ((0,), (0, 1), (0, 1, 0, 2), (1, 0)):
+            with self.subTest(levels=levels):
+                self.input_buttons(levels[0])
+                self.run_example("09_path_following.py", *levels)
+                self.assert_passive()
+
+    def test_path_stop_tap_zeros_both_wheels(self):
+        def reset(_msg):
+            self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=math.pi / 2))
+
+        send = self.robot.drive.set_velocity
+
+        def tap_after_command(linear, angular):
+            send(linear, angular)
+            self.input_buttons(2)
+            self.input_buttons(0)
+
+        with (
+            mock.patch.object(self.robot._ros.odom, "publish", reset),
+            mock.patch.object(self.robot.drive, "set_velocity", side_effect=tap_after_command) as drive,
+        ):
+            self.run_example("09_path_following.py", 0, 1, 0)
+        drive.assert_called_once()
+        linear, angular = drive.call_args.args
+        self.assertAlmostEqual(linear, 100)
+        self.assertAlmostEqual(angular, 0)
+        speeds = [m.target_ticks for m in self.robot._ros.dc_vel.published]
+        self.assertTrue(any(speeds))
+        self.assertEqual(speeds[-2:], [0, 0])
+
+    def test_path_stops_on_stale_pose(self):
+        def reset(_msg):
+            self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=math.pi / 2))
+
+        with (
+            mock.patch.object(self.robot._ros.odom, "publish", reset),
+            self.assertRaisesRegex(RuntimeError, "sensor_kinematics"),
+        ):
+            self.run_example("09_path_following.py", 0, 1, 0)
+        speeds = [m.target_ticks for m in self.robot._ros.dc_vel.published]
+        self.assertTrue(any(speeds))
+        self.assertEqual(speeds[-2:], [0, 0])
+
+    def test_station_requires_a_press_and_release(self):
+        for level in (0, 1, 0):
+            self.robot._on_io_input(SimpleNamespace(button_mask=level, limit_mask=0))
+        self.run_station(0)
+        self.run_station(0, 1)
+        self.assert_passive()
+
+    def test_station_skips_the_signal_on_drive_timeout(self):
+        with (
+            mock.patch.object(self.robot.drive, "move", side_effect=TimeoutError),
+            self.assertRaises(TimeoutError),
+        ):
+            self.run_station(0, 1, 0)
+        self.assertFalse(self.robot._ros.srv_en.published)
+        self.assertFalse(self.robot._ros.led.published)
+
+    def test_station_moves_then_signals(self):
+        with mock.patch.object(self.robot.drive, "move") as move:
+            self.run_station(0, 1, 0)
+        move.assert_called_once_with(200, speed_mm_s=60, timeout_s=6)
+        pulses = [(m.channel, m.pulse_us) for m in self.robot._ros.srv_set.published]
+        self.assertEqual(pulses, [(1, 1500), (1, 1550), (1, 1500)])
+        self.assertFalse(self.robot._ros.srv_en.published[-1].enable)
+        self.assertEqual([m.brightness for m in self.robot._ros.led.published], [255, 0])
+
     def test_drive_mapping_and_stop_without_fault_reset(self):
         self.start()
         self.robot.drive.set_velocity(100, 0)

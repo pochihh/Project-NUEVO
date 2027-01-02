@@ -1,6 +1,6 @@
-# Project NUEVO documentation archive
+# Project NUEVO archive
 
-Historical documents follow the same folder layout as the components they describe. For current setup and operating instructions, see the [project guides](../docs/README.md).
+Historical documents and programs are grouped by component. For current setup and operating instructions, see the [project guides](../docs/README.md).
 
 ## Hardware
 
@@ -21,7 +21,8 @@ These notes describe earlier proposals and implementation work. Use the [ROS 2 w
 
 ## Previous robot software
 
-[Flat Python API, examples and generated statechart](ros2_ws/robot/README.md) preserve the earlier programming interface for reference.
+- [Lane navigation](programs/lane_navigation.py) used the internal planner, reset odometry and drove on a button press. It is outside the program selector. For current navigation, see [examples 09 and 10](../programs/examples/README.md).
+- [Flat Python API, examples and generated statechart](ros2_ws/robot/README.md) preserve the earlier programming interface.
 
 ## Course materials
 

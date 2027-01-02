@@ -200,15 +200,9 @@ protocol.
 
 The node loads the program, waits for a controller status message, runs ROS callbacks in the background and handles shutdown. Students edit [programs/main.py](../../programs/main.py) and use the [component API](../reference/robot-api.md).
 
-### `sensors/sensor_node`
+### `sensors`
 
-Responsibilities:
-
-- publish Pi-side sensor data
-- keep device-specific sensor handling out of `robot_node`
-
-If needed later, this package can contain more than one sensor node.
-
+The [Pi sensor launch](../../ros2_ws/src/sensors/launch/sensors.launch.py) reads the selected profile and starts the enabled C1 driver, `robot_gps` receiver and vision node. It can be restarted while the bridge stays up. The laptop bridge starts `mock_lidar` separately. The Mega supplies IMU measurements through the bridge.
 
 ### `vision/vision_node`
 

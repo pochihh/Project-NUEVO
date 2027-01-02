@@ -35,6 +35,14 @@ Expect all six packages and both interface definitions.
 
 Inside the Pi container run `ros2 node list`. Expect exactly one `/bridge` started by the Pi Compose service. If it is missing or duplicated, check [runtime logs](../guides/operation.md) and [troubleshooting](troubleshooting.md). Do not start a second bridge.
 
+### Check independent sensor and program restarts
+
+With manual startup enabled, follow the [two-terminal workflow](../guides/operation.md#develop-with-two-terminals). Use the supplied uptime program for this check. Inspect `ros2 node list` in a third shell.
+
+1. Start the configured sensors. Expect only the selected Pi drivers alongside the bridge. Check each [sensor topic](../guides/sensor-autostart.md#enable) for fresh data.
+2. Start the program, stop it with Ctrl+C, edit the printed text and run it again. Only `/robot` should come and go. Confirm that the changed text appears and the controller remains IDLE.
+3. Stop the program, then stop the sensor launch. Check that `/bridge` remains and uptime still advances. Edit a sensor setting and relaunch the group. Verify its effect before starting another program.
+
 ## 4. Verify Bridge Topics and Services
 
 Continue in the same container shell.

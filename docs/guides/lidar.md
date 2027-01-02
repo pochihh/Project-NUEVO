@@ -18,7 +18,7 @@ Reconnect the scanner as directed by the script and check `ls -l /dev/rplidar`. 
 
 **Pi terminal** · Open two terminals in the project folder and run `./ros2_ws/docker/enter_ros2.sh rpi` in each.
 
-**Inside Docker, first terminal** · Check `ros2 topic list`. If an existing driver already publishes `/scan`, skip the launch. Otherwise run the [C1 launch file](../../ros2_ws/src/rplidar_ros/launch/rplidar_c1.launch.py).
+**Inside Docker, first terminal** · Check `ros2 topic list`. If an existing driver already publishes `/scan`, skip the launch. For normal development use the [sensor launcher](operation.md#develop-with-two-terminals) with `sensors.lidar.enabled` set to true. To test the [C1 driver](../../ros2_ws/src/rplidar_ros/launch/rplidar_c1.launch.py) alone, use the following command instead.
 
 ```bash
 ros2 launch rplidar_ros rplidar_c1.launch.py
@@ -30,4 +30,12 @@ ros2 launch rplidar_ros rplidar_c1.launch.py
 ros2 topic echo /scan --once
 ```
 
-A scan includes angles and an array of distances in metres. Compare an object at a known distance with the reading. Check the [mounting offset, heading and units](../reference/coordinates.md) before using points for navigation. Stop only the driver you started with Ctrl+C and leave both shells with `exit`.
+A scan includes angles and an array of distances in metres. Compare an object at a known distance with the reading. Check the [mounting offset, heading and units](../reference/coordinates.md) before using points for navigation.
+
+## See the scan on the dashboard
+
+Set `sensors.lidar.enabled` to `true` in the [robot profile](../../robots/README.md) before launching the sensors. Confirm that [main.py](../../programs/main.py) still contains the read-only starter, then run `ros2 run robot robot` in the second terminal.
+
+On the dashboard map, leave **Lidar** enabled. The robot node publishes each scan in world coordinates on `/lidar_world_points`, even in IDLE. Obstacle tracking starts after `robot.system.start()`.
+
+Stop the program with Ctrl+C. Stop only the driver you started and leave both shells with `exit`.

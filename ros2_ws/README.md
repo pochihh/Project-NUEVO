@@ -11,6 +11,8 @@ A **package** contains code or message definitions. A **node** is a running prog
 | `/bridge` | Receives simulated Arduino messages | Receives Mega messages over the UART serial port |
 | `/mock_lidar` | Publishes simulated scans on `/scan` | Off. A physical [LiDAR](../docs/guides/lidar.md) is optional. |
 
+On a Pi, [launch the configured sensors](../docs/guides/operation.md#develop-with-two-terminals) in one terminal and rerun `ros2 run robot robot` in another. The sensors and the bridge can stay up while you edit your program.
+
 The [shared bridge](../nuevo_ui/backend/nuevo_bridge) decodes each reading for the dashboard and ROS 2. A single bridge owns the serial link. Leave it running while you open additional terminals.
 
 ## Explore one topic

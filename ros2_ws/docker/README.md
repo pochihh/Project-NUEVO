@@ -18,9 +18,11 @@ The [laptop entry point](../../simulation/compose.yaml) selects [the simulator](
 
 ## What startup does
 
+On the Pi, Docker Engine normally starts at boot. The NUEVO container starts manually by default (`NUEVO_RESTART_POLICY=no`). The [optional boot setup](../../docs/tutorials/04-dashboard.md#5-start-the-bridge-at-boot-optional) applies `unless-stopped` on one Pi. Run `up --wait` to apply a policy change to an existing container. The Pi shell helper also runs `up --wait` before opening a shell.
+
 1. Docker builds the web dashboard with Node.js and installs ROS 2 Jazzy and the [Python dependencies](../../nuevo_ui/backend/pyproject.toml). The Pi image also includes the camera and vision dependencies.
 2. The [entrypoint](entrypoint.robot.sh) uses `colcon`, the ROS build tool, to compile the selected workspace packages. Later starts reuse the cached build.
-3. [ROS launch](../src/bridge/launch/bridge.launch.py) starts one bridge and, in simulation, a mock LiDAR. No motion program starts. Opening a shell gives you access to these running nodes. Type `exit` to leave the shell.
+3. [ROS launch](../src/bridge/launch/bridge.launch.py) starts one bridge. The laptop simulator also starts mock LiDAR when enabled. MuJoCo provides its own scans. On the Pi, [launch sensors manually](../../docs/guides/operation.md#develop-with-two-terminals) or [opt into automatic startup](../../docs/guides/sensor-autostart.md). No student program starts. Opening a shell gives you access to these running nodes. Type `exit` to leave the shell.
 4. [Compose waits](https://docs.docker.com/reference/cli/docker/compose/up/) for the dashboard and ROS-enabled bridge in the selected mode. **Healthy** means the software is available. On a Pi, use `./ros2_ws/docker/check_rpi_runtime.sh` and [check for advancing uptime](../../docs/getting-started/robot.md) to confirm the Mega is sending data.
 
 ## Change code and keep accounts
@@ -42,7 +44,7 @@ For navigation tests on a Linux desktop, follow the [MuJoCo setup](../../simulat
 
 ## Optional hardware
 
-The Pi exposes `/dev` and read-only udev metadata. Device rules cover the Mega UART (`/dev/ttyAMA0` at 200000 baud), [USB LiDAR](../../docs/guides/lidar.md) and the [camera loopback](../host_camera/README.md) at `/dev/video10`. Devices can appear after startup. The Pi service restarts automatically unless stopped by an operator.
+The Pi exposes `/dev` and read-only udev metadata. Device rules cover the Mega UART (`/dev/ttyAMA0` at 200000 baud), [USB LiDAR](../../docs/guides/lidar.md) and the [camera loopback](../host_camera/README.md) at `/dev/video10`. Devices can appear after startup.
 
 ROS discovery stays on the local host with `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`. The optional [Jetson positioning system](../src/global_gps/README.md) uses a separate [Compose file](docker-compose.jetson.yml) and TCP port 7777. It has its own startup procedure.
 

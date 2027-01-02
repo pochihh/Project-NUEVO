@@ -3,27 +3,21 @@
 These are manual configuration notes for instructors. Start with [Pi preparation](../guides/instructors.md). The camera is optional.
 
 ## Enable UART on a Pi 5
-Edit config.txt
-```bash
-sudo nano /boot/firmware/config.txt
-```
 
-Find the uart enable option and edit:
-```bash
+These boot files require administrator access. Back them up before editing. Edit `/boot/firmware/config.txt` and check for these two settings.
+
+```text
 enable_uart=1
 dtoverlay=uart0-pi5
 ```
 
-Disable the serial console in the active boot command line. On images with `/boot/firmware/current/cmdline.txt`, edit that file instead. Keep the remaining options on one line.
-```bash
-sudo nano /boot/firmware/cmdline.txt
-```
+Edit the active boot command line in `/boot/firmware/cmdline.txt` or `/boot/firmware/current/cmdline.txt`, depending on your image. Remove any serial console entries for the bridge port, such as the following. Keep the remaining options on one line.
 
-Remove anything like:
-```bash
+```text
 console=serial0,115200
 console=ttyAMA0,115200
 ```
+
 Save the file and reboot.
 
 ## Verify

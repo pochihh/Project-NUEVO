@@ -39,10 +39,11 @@ services:
     environment:
       NUEVO_ROOT: /workspace
       NUEVO_ROBOT_CONFIG: ${NUEVO_ROBOT_CONFIG:-my_robot.yaml}
+      NUEVO_AUTOSTART_SENSORS: ${NUEVO_AUTOSTART_SENSORS:-0}
       NUEVO_SERIAL_PORT: /dev/ttyAMA0
       NUEVO_SERIAL_BAUD: "200000"
       PI_CAMERA_DEVICE: /dev/video10
-    restart: unless-stopped
+    restart: "${NUEVO_RESTART_POLICY:-no}"
 
 volumes:
   ros2_runtime_data:

@@ -68,17 +68,12 @@ If `console=serial0` was not removed from `/boot/firmware/cmdline.txt`, the OS a
 
 **Fix**
 
+Run `cat /proc/cmdline` to check the active boot settings. If you see `console=serial0,115200` or `console=ttyAMA0,115200`, follow the [manual UART setup](rpi_setup.md#enable-uart-on-a-pi-5) to edit the boot command line with administrator access.
+
+Before rebooting, disable the serial login service on the bridge port.
+
 ```bash
-# Check for the serial console entry
-cat /boot/firmware/cmdline.txt | grep serial
-
-# If present, edit the file and remove console=serial0,115200 (or console=ttyAMA0,...)
-sudo nano /boot/firmware/cmdline.txt
-
-# Also disable the serial getty service
 sudo systemctl disable --now serial-getty@ttyAMA0.service
-
-# Reboot to apply
 sudo reboot
 ```
 

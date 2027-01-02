@@ -7,8 +7,7 @@ cd /ros2_ws
 read -ra packages <<< "${NUEVO_ROS_PACKAGES:-robot sensors bridge bridge_interfaces vision rplidar_ros}"
 options=()
 if [[ "${NUEVO_MOCK:-0}" == 1 ]]; then
-    # The simulator supplies /scan without the hardware driver.
-    options+=(--packages-ignore rplidar_ros)
+    options+=(--packages-ignore rplidar_ros vision)
 fi
 colcon build --symlink-install "${options[@]}" --packages-select "${packages[@]}" \
     --cmake-args -DBUILD_TESTING=OFF

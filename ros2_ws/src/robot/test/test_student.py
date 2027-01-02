@@ -53,6 +53,45 @@ class ProfileTests(unittest.TestCase):
             profile.load_profile()
         self.assertEqual(profile.load_profile(start_session=True).drive.wheel_spacing_mm, 310)
 
+    def test_pi_sensor_relaunch_accepts_only_valid_sensor_changes(self):
+        with mock.patch.dict(
+            os.environ, NUEVO_MOCK="0", NUEVO_SIM="0", NUEVO_MOCK_LIDAR="0",
+            NUEVO_AUTOSTART_SENSORS="0",
+        ):
+            profile.load_profile(start_session=True)
+            edited = self.source.replace("vision:\n    enabled: false", "vision:\n    enabled: true")
+            self.path.write_text(edited)
+            with self.assertRaisesRegex(ValueError, "sensors.launch"):
+                profile.load_profile()
+            profile.load_profile(reload_sensors=True)
+            self.assertTrue(profile.load_profile().sensors.vision.enabled)
+            for changed in (
+                edited.replace("333", "310"),
+                edited.replace("288", "290"),
+                edited.replace("name: NUEVO", "name: other"),
+                edited.replace("enabled: true", "enabled: 1"),
+            ):
+                self.path.write_text(changed)
+                with self.assertRaises(ValueError):
+                    profile.load_profile(reload_sensors=True)
+                self.assertEqual(profile.SESSION.read_text(), edited)
+
+    def test_managed_sensors_keep_the_original_profile(self):
+        profile.load_profile(start_session=True)
+        self.path.write_text(self.source.replace("yaw_deg: 0", "yaw_deg: 90"))
+        for setting in ("NUEVO_MOCK", "NUEVO_SIM", "NUEVO_AUTOSTART_SENSORS"):
+            with mock.patch.dict(os.environ, {
+                "NUEVO_MOCK": "0", "NUEVO_SIM": "0", "NUEVO_MOCK_LIDAR": "0",
+                "NUEVO_AUTOSTART_SENSORS": "0", setting: "1",
+            }):
+                with self.assertRaisesRegex(ValueError, "Restart"):
+                    profile.load_profile(reload_sensors=True)
+                self.assertEqual(profile.SESSION.read_text(), self.source)
+
+    def test_older_profiles_default_to_vision_disabled(self):
+        self.path.write_text(self.source.split("  vision:")[0])
+        self.assertFalse(profile.load_profile().sensors.vision.enabled)
+
     def test_cannot_select_program_outside_folder(self):
         programs = self.root / "programs"
         programs.mkdir()

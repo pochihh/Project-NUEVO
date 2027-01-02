@@ -25,3 +25,5 @@ sensors:
     tag_id: 11
     x_mm: 0
     y_mm: 0
+  vision:
+    enabled: false

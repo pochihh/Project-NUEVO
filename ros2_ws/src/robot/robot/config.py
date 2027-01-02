@@ -1,7 +1,7 @@
 """One differential-drive profile for the robot node and both simulators."""
 import math
 import os
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import MISSING, dataclass, fields, is_dataclass, replace
 from pathlib import Path
 
 import yaml
@@ -55,10 +55,16 @@ class Gps:
 
 
 @dataclass(frozen=True)
+class Vision:
+    enabled: bool
+
+
+@dataclass(frozen=True)
 class Sensors:
     lidar: Lidar
     imu: Imu
     gps: Gps
+    vision: Vision = Vision(enabled=False)
 
 
 @dataclass(frozen=True)
@@ -101,12 +107,13 @@ def _decode(kind, value, key):
         if not isinstance(value, dict):
             raise ValueError(f"{key} must be a mapping")
         expected = {f.name for f in fields(kind)}
-        if missing := expected - value.keys():
+        required = {f.name for f in fields(kind) if f.default is MISSING}
+        if missing := required - value.keys():
             raise ValueError(f"{key} missing: {', '.join(sorted(missing))}")
         if extra := value.keys() - expected:
             raise ValueError(f"{key} unknown fields: {', '.join(map(str, extra))}")
         return kind(**{f.name: _decode(f.type, value[f.name], f"{key}.{f.name}")
-                       for f in fields(kind)})
+                       for f in fields(kind) if f.name in value})
     if kind is float and type(value) in (int, float) and math.isfinite(value):
         return float(value)
     if kind is not float and type(value) is kind:
@@ -125,7 +132,13 @@ def project_file(folder: str, name: str, suffix: str) -> Path:
     return path
 
 
-def load_profile(name: str = "", *, start_session: bool = False) -> Profile:
+def in_simulation() -> bool:
+    return any(os.getenv(key) == "1" for key in ("NUEVO_MOCK", "NUEVO_SIM", "NUEVO_MOCK_LIDAR"))
+
+
+def load_profile(
+    name: str = "", *, start_session: bool = False, reload_sensors: bool = False
+) -> Profile:
     selected = os.getenv("NUEVO_ROBOT_CONFIG")
     if selected and name and selected != name:
         raise ValueError(f"Session uses {selected}. Select {name} at Compose startup instead.")
@@ -137,8 +150,20 @@ def load_profile(name: str = "", *, start_session: bool = False) -> Profile:
         raise ValueError(f"Invalid robot profile {path}: {exc}") from exc
     if start_session:
         SESSION.write_bytes(content)
-    elif selected and SESSION.exists() and SESSION.read_bytes() != content:
-        raise ValueError(f"{path} changed. Restart the Compose service to reload the robot.")
+    elif selected and SESSION.exists():
+        snapshot = SESSION.read_bytes()
+        if snapshot != content:
+            previous = _decode(Profile, yaml.load(snapshot, Loader=_ProfileLoader), SESSION.name)
+            if (
+                in_simulation()
+                or os.getenv("NUEVO_AUTOSTART_SENSORS") == "1"
+                or replace(previous, sensors=profile.sensors) != profile
+            ):
+                raise ValueError(f"{path} changed. Restart the Compose service to reload the robot.")
+            if not reload_sensors:
+                raise ValueError(f"{path} changed. Restart the sensor launch with "
+                                 "'ros2 launch sensors sensors.launch.py'.")
+            SESSION.write_bytes(content)
     return profile
 
 

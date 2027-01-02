@@ -10,6 +10,8 @@ Have an instructor inspect the power setup, secure the robot and isolate actuato
 
 If the Pi has not been configured or the controller revision is uncertain, pause here and use the [build checklist](build.md).
 
+Have the operator [check or start the bridge](../guides/operation.md#start-or-inspect-the-bridge) after boot. Startup is manual by default.
+
 ## Watch the Mega
 
 1. **Laptop browser** · On the same trusted network as the Pi, open `http://<pi-address>:8000/health`. Replace `<pi-address>` with the address you were given, without the angle brackets.
@@ -25,7 +27,7 @@ If the Pi has not been configured or the controller revision is uncertain, pause
 
 ROS 2 lets programs called **nodes** exchange messages. A **topic** is a named stream of messages. The bridge publishes the Mega's status on `/sys_state`. You can listen without sending a command.
 
-**Pi terminal** · If you're on a laptop, an SSH session gives you a terminal on the Pi. Open the project folder there. With the prepared Pi runtime running, enter its Docker container, the environment that holds ROS 2 and the project's packages.
+**Pi terminal** · [Connect with VS Code Remote - SSH](../guides/linux.md#connect-to-the-pi) and [open the project folder on the Pi](../guides/linux.md#find-the-project). Choose **Terminal → New Terminal**. With the prepared Pi runtime running, enter its Docker container, the environment that holds ROS 2 and the project's packages.
 
 ```bash
 ./ros2_ws/docker/enter_ros2.sh rpi
@@ -42,6 +44,10 @@ Expect successive increasing numbers. A difference of 1,000 means one second pas
 
 Press Ctrl+C to stop listening. Type `exit` to leave the container. This leaves the shared bridge running. Follow the [shutdown procedure](../guides/operation.md#end-a-session) if you are responsible for the robot.
 
+## Start developing
+
+Continue with [Tutorial 5](../tutorials/05-first-ros2-program.md) to make the robot respond to a button press. When you add sensors, use the [two-terminal workflow](../guides/operation.md#develop-with-two-terminals) to keep them running while you edit and rerun your program.
+
 ## When a check fails
 
 | Symptom | Check next |
@@ -51,7 +57,7 @@ Press Ctrl+C to stop listening. Type `exit` to leave the container. This leaves 
 | Serial port closed or uptime frozen | Check Mega power and [UART setup](../ros2/rpi_setup.md). Have the instructor check the serial console and competing bridge processes. |
 | Browser works but no `/bridge` | Check `ros2_mode` and make sure the terminal is inside the Pi container. |
 
-**Next** · [Follow the message path](../reference/architecture.md) and read [the button and LED example](../../programs/examples/02_buttons_leds.py) before running a program.
+[Follow the message path](../reference/architecture.md) · [Motion precautions](../guides/instructors.md#introduce-motion-deliberately)
 
 <!-- Photo P6
 ![Rev. C user buttons and indicators with their board labels visible](../images/rev-c-controls.jpg)

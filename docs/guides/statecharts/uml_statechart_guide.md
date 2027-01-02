@@ -101,7 +101,7 @@ An event is the thing that *happens*. For this robot, common events are:
 |-------|---------|
 | `button_pressed(N)` | Button N was pressed (one-shot edge) |
 | `button_held(N)` | Button N is currently held |
-| `motion_done` | The active MotionHandle finished |
+| `motion_done` | The blocking motion command returned successfully |
 | `limit_triggered(N)` | Limit switch N fired |
 | `timeout` | A timer expired |
 | *(no event)* | Transition fires immediately every tick |
@@ -128,8 +128,8 @@ transition*, before the robot settles into the new state.
 
 Good uses: acknowledge a button (blink LED), log a message, start a timer.
 
-Not good uses: wait for a motor to finish, run a long sequence. Those belong
-in the destination state's `entry /` or as a background task.
+Put time-consuming work in the destination state. During a blocking move,
+the program cannot check another transition until the command returns.
 
 ### Multiple actions — arrow vs. state
 
@@ -254,31 +254,24 @@ implementation details:
 | `IDLE`, `MOVING`, `GRIPPING` | `STATE_1`, `WAITING_FOR_FLAG` |
 | `APPROACH`, `ALIGNED`, `DONE` | `set_motor_running`, `loop` |
 
+### Initial state
+
+Choose the initial mission state in `run(robot)`. The [state machine example](../../../programs/examples/06_state_machine.py)
+starts in a waiting state. A mission state is separate from the controller's IDLE or RUNNING status.
+
+Read-only programs can stay passive. Before actuator commands, use `robot.system.start()`.
+It checks IDLE, confirms the drive settings and waits for RUNNING. Leave faults latched
+for the operator. If the mission needs a new wheel origin, call `robot.odometry.reset()`
+after startup and wait for it to return.
+
 ### One active motion per state
 
-A state that calls a motion API (`move_forward`, `purepursuit_follow_path`,
-etc.) should be the only state managing that motion. Don't start a new motion
-without cancelling the previous one.
-
-### INIT is always the first state
-
-Every diagram for this robot starts with an INIT state (or the `●` pseudostate
-transitioning with `/ init robot`). The INIT sequence is fixed:
-
-1. Clear ESTOP/ERROR if needed
-2. Set firmware to RUNNING
-3. Reset odometry *(if the mission uses position)*
-4. Wait for first pose update *(if the mission uses position)*
-
-You do not need to show these four steps in the diagram — they are implied by
-`init robot` on the initial transition. The code generator fills them in
-automatically.
-
-### Transition actions should be instantaneous
-
-If an action takes time (motor move, servo sweep, sensor read), it belongs in
-the *entry action* of the destination state — started as a background task —
-not on the transition arrow. The arrow fires in one loop tick.
+Keep transition actions short. The [Robot API](../../reference/robot-api.md) calls
+`robot.drive.move()`, `turn()`, `robot.navigation.follow_path()` and `navigate_to()`
+block the mission loop. Give each move a timeout. If a state must check buttons
+while driving, send `robot.drive.set_velocity()` in the loop and call
+`robot.drive.stop()` on exit. Review any cancellation path that requires the
+program to react during a blocking move.
 
 ---
 
@@ -292,4 +285,4 @@ Before asking an AI agent to generate code from your diagram, verify:
 - [ ] No transition action takes significant time (motor moves belong in entry actions)
 - [ ] The diagram has exactly one initial pseudostate `●` (or an INIT box)
 - [ ] Every state has at least one outgoing transition (no deadlocks)
-- [ ] All motion states have a cancel path (e.g., BTN_2 → IDLE)
+- [ ] Each motion has a timeout or a stop condition that the program can check during motion

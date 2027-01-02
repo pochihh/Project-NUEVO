@@ -1,4 +1,7 @@
 ## GPIO Pin Assignment Table [Rev. B]
+
+> **Wiring correction.** The archived table lists the limit contacts in the wrong order. The [Rev. B schematic](../../../hardware/nuevo-board/rev-b/schematic/SCH_Schematic1_2026-02-13.pdf) shows pin 1 at +5 V, pin 2 at GND and pin 3 as signal. See the [switch test](../../../docs/tutorials/02-arduino.md#2-check-buttons-limits-and-voltages) before wiring.
+
 **Exposed pins are available on screw terminals/headers for reuse; core comms and default wheel drive pins remain internal.**
 
 | Pin(s) | Pin Name | Function | Exposed? | Notes |

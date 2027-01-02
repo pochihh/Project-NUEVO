@@ -3,7 +3,7 @@
 **NUEVO** = **N**avigation **U**nit for **E**ducation and **V**ersatile **O**perations
 **Hardware reference** · Rev. B · **Firmware in this checkout** · [0.9.9](../../firmware/arduino/src/config.h)
 
-> The hardware, power and pin tables here describe **Rev. B**. Check the [Rev. C status](../../hardware/nuevo-board/rev-c/README.md) for the current design. For a first session, choose a [starting guide](../README.md).
+> The hardware, power and pin tables here describe **Rev. B**. See [Rev. C](../../hardware/nuevo-board/rev-c/README.md) for the current design. For a first session, choose a [starting guide](../README.md).
 
 ---
 
@@ -57,36 +57,17 @@ The Arduino and the Raspberry Pi communicate through a UART serial link using a 
 
 ### 2.1 Before You Power Up
 
-- [ ] Visually inspect the PCB for damage, solder bridges, or loose components
-- [ ] Verify all plug-in modules are properly seated: both H-bridge modules, all stepper driver modules, and the PCA9685 servo controller
-- [ ] Check that the 15A blade fuse is installed
-- [ ] Ensure the main power switch is in the OFF position
-- [ ] If using servos, confirm the servo rail voltage is appropriate for your servos (see [Section 3.6](#36-servo-motors))
+Use the [Rev. B inspection and measurement procedure](../tutorials/01-power.md) with both computers disconnected. Check the fuse, polarity, module ratings and each supply rail.
 
 ### 2.2 Power Sources
 
-The board supports two mutually compatible power inputs:
-
-| Source | Connector | Voltage Range | Notes |
-|--------|-----------|---------------|-------|
-| Battery | XT60 female (J_BAT) | 7.4 V – 24 V | Powers all motors; 12V NiMH (10-cell) is default |
-| Raspberry Pi USB-C | RPi port | 5V via RPi | Powers Arduino and RPi only; motors not powered |
-
-An ideal-diode circuit prevents backflow between the two sources, so they can be connected simultaneously. Use the USB-C path during software development when the battery is not needed.
-
-> **H-bridge voltage limit:** The default H-bridge modules support a **maximum of 12V**. If using a battery above 12V (4S LiPo or higher), replace the H-bridge modules with higher-voltage rated alternatives (e.g. BTS7960 for up to 27V) before connecting.
+The XT60 input supplies the motor drivers and onboard converters. Compare the fully charged pack voltage with the maximum for each driver. A driver rated for 12 V maximum cannot accept a pack above 12 V, even briefly. The Pi’s USB-C input can also energize the logic rail. Disconnect all sources before changing the assembly.
 
 ### 2.3 First Power-Up
 
-1. Connect the battery or plug in the RPi USB-C cable
-2. Flip the main power switch ON
-3. Verify LEDs:
-   - **5V rail LED** (green) — should illuminate; confirms the buck converter is active
-   - **Servo rail LED** (green) — should illuminate if the servo rail jumper is closed
-   - **Power-good LED** — illuminates when 5V is provided by the on-board buck converter (not when backfed from USB-C)
-4. Upload firmware to the Arduino via USB-B (see [Section 5.2](#52-build-and-upload))
-5. Once firmware is running, the NeoPixel RGB LED on pin 42 will show system state — it should show the IDLE color shortly after boot
-6. Connect the Raspberry Pi and [start the Pi runtime](../guides/operation.md) (see [Section 4.2](#42-starting-the-bridge))
+1. [Measure the unloaded rails and set servo V+](../tutorials/01-power.md#3-measure-each-rail).
+2. [Test the Mega with the Pi disconnected](../tutorials/02-arduino.md), then restore the production sketch.
+3. [Prepare the Pi](../tutorials/03-raspberry-pi.md) and [verify the bridge](../tutorials/04-dashboard.md).
 
 ### 2.4 Accessing the Web UI
 
@@ -110,16 +91,9 @@ The board provides three regulated output rails derived from the battery input:
 |------|---------|-------------|-----------|
 | 5V_SYS | 5.0V (regulated) | 6A | Raspberry Pi 5, Arduino, encoders, logic |
 | 3V3_SYS | 3.3V (LDO from 5V) | 1A | Qwiic devices on Arduino bus |
-| SERVO_VOUT | 5–10V (adjustable) | 6A | PCA9685 and all servo motors |
+| SERVO_V_OUT | Adjustable via VR1 | 6A | Servo power through V+ |
 
-Power path from battery:
-1. XT60 connector → P-channel MOSFET (reverse-polarity protection)
-2. → 15A replaceable blade fuse
-3. → TVS2700DRVR surge clamp (27V flat)
-4. → Dual DC-DC buck converters (5V_SYS and SERVO_VOUT)
-5. → AMS1117-3.3 LDO (3V3_SYS from 5V_SYS)
-
-The 5V_SYS rail can also be backfed from the Raspberry Pi's USB-C port through an ideal-diode circuit, allowing the Arduino to run without a battery connected.
+[Sheet 1 of the schematic](../../hardware/nuevo-board/rev-b/schematic/SCH_Schematic1_2026-02-13.pdf) shows the input fuse and reverse-polarity protection before `BAT_IN`. Separate converters supply the 5 V and servo rails. The 3.3 V regulator draws from `5V_SYS`. A USB-powered Pi can also energize the logic rail.
 
 Upper screw terminal power outputs (for external connections):
 
@@ -129,7 +103,7 @@ Upper screw terminal power outputs (for external connections):
 | BAT | 4 terminals | Battery voltage (7.4–24V) |
 | 3V3_SYS | 4 terminals | 3.3V (1A shared) |
 | 5V_SYS | 4 terminals | 5V (6A shared) |
-| SERVO_VOUT | 4 terminals | Adjustable 5–10V (6A shared) |
+| SERVO_V_OUT | 4 terminals | Adjustable via VR1 (6A shared) |
 
 ### 3.2 Raspberry Pi 5
 
@@ -165,17 +139,16 @@ The board supports up to four DC motors with quadrature encoder feedback, driven
 - Encoder resolution: 1440 PPR (manufacturer spec), which gives 1440 counts/revolution in 4× mode
 - Current sensing is available on all four channels (analog pins A3–A6), disabled by default
 
-Each encoder connects through a keyed four-pin connector (VCC, GND, A, B). See [motion control](../../firmware/docs/motion_control.md) for the cascaded PID loop and [encoder interrupts](../../firmware/docs/motion_control.md#encoder-interrupts) for counting and direction checks.
+Each [encoder connector](../tutorials/02-arduino.md#match-the-motor-and-feedback-cables) carries B, GND, A and +5 V on pins 1–4 respectively. See [motion control](../../firmware/docs/motion_control.md) for the cascaded PID loop and [encoder interrupts](../../firmware/docs/motion_control.md#encoder-interrupts) for counting and direction checks.
 
 ### 3.5 Stepper Motors
 
 The board has four on-board sockets for A4988 or DRV8825 stepper driver modules.
 
-- Each driver has a blue LED indicator: **LED on = driver enabled**
-- Enable each driver by inserting the EN jumper header under the driver socket; the firmware will also enable/disable the driver programmatically
-- Microstepping is configured via three jumpers per driver (MS1, MS2, MS3):
+- With power disconnected, fit the **EN jumper** under the module. It holds RESET and SLEEP high. The Mega controls the separate active-low ENABLE signal. The blue LED indicates that signal.
+- The **M0, M1 and M2** jumper pairs select the step size. See [A4988 orientation, pinout and wiring](../tutorials/02-arduino.md#3-test-a-stepper-with-an-a4988).
 
-| MS1 | MS2 | MS3 | A4988 Mode | DRV8825 Mode |
+| M0 / MS1 | M1 / MS2 | M2 / MS3 | A4988 Mode | DRV8825 Mode |
 |-----|-----|-----|------------|--------------|
 | Open | Open | Open | Full step | Full step |
 | Closed | Open | Open | 1/2 | 1/2 |
@@ -187,56 +160,18 @@ The board has four on-board sockets for A4988 or DRV8825 stepper driver modules.
 
 #### Current Limit Setting
 
-Each A4988 and DRV8825 module has a small trimmer potentiometer on the top surface used to set the maximum coil current. Setting this correctly is important: too low and the motor loses torque or stalls; too high and the driver or motor overheats.
+Use the motor’s per-phase current rating and the carrier’s continuous rating with its installed cooling. Stay within both limits. Measure VREF relative to GND at the point specified for the exact carrier. Disconnect all power before changing connections.
 
-The current limit is set by measuring the **VREF voltage** at the potentiometer wiper (or the dedicated test point on the module) relative to GND with a multimeter, then adjusting until the target voltage is reached.
-
-**A4988** — current limit formula:
-
-$$I_{max} = \frac{V_{REF}}{8 \times R_{CS}}$$
-
-where $R_{CS}$ is the current-sense resistor value on the module (typically **0.050 Ω** on most breakout boards, sometimes 0.068 Ω or 0.100 Ω — check your board's silkscreen or datasheet).
-
-| $R_{CS}$ | $V_{REF}$ for 1.0 A | $V_{REF}$ for 1.5 A | $V_{REF}$ for 2.0 A |
-|----------|---------------------|---------------------|---------------------|
-| 0.050 Ω | 0.40 V | 0.60 V | 0.80 V |
-
-**DRV8825** — current limit formula:
-
-$$I_{max} = \frac{V_{REF}}{2 \times R_{CS}}$$
-
-where $R_{CS}$ is typically **0.100 Ω** on Pololu-style DRV8825 modules.
-
-| $R_{CS}$ | $V_{REF}$ for 1.0 A | $V_{REF}$ for 1.5 A | $V_{REF}$ for 2.0 A |
-|----------|---------------------|---------------------|---------------------|
-| 0.100 Ω | 0.20 V | 0.30 V | 0.40 V |
-
-**Procedure:**
-
-1. Power the board (the motor does not need to be moving)
-2. Place the multimeter negative probe on GND
-3. Touch the positive probe to the VREF test point on the driver module (the center of the trimmer pot on A4988; the dedicated via/pad on DRV8825)
-4. Turn the trimmer slowly clockwise to increase VREF (increases current), counterclockwise to decrease
-5. Set VREF to the value corresponding to your target current from the tables above
-6. Do not exceed the stepper motor's rated current — check the motor datasheet
-
-> **Note:** When using microstepping, the A4988 automatically reduces current on idle phases. The DRV8825 does not — consider setting the current limit to ~70% of rated current if the driver runs hot in microstepping mode.
-
-> **Thermal caution:** Always attach the heatsink to the driver IC before running motors. Both the A4988 and DRV8825 will thermal-shutdown around 150°C without a heatsink at moderate currents.
+- **A4988** — Follow the [current limit procedure](../tutorials/02-arduino.md#set-the-coil-current-limit). VREF depends on the sense resistance on your carrier.
+- **DRV8825** — Follow your carrier manufacturer’s instructions. For the [Pololu DRV8825 carrier](https://www.pololu.com/product/2133) with 0.100 Ω sense resistors, the current limit in amperes is twice VREF in volts.
 
 ### 3.6 Servo Motors
 
 Servos are driven by the PCA9685 I2C PWM controller, which supports up to 16 channels.
 
 - The PCA9685 connects to the Arduino's I2C bus (pins 20/21, shared with the IMU)
-- Servo power (SERVO_VOUT) is connected to the PCA9685 VCC rail via the `JP_SERVO_PWR` jumper (closed by default)
-- Adjust the servo rail voltage with the `POT_SERVO` trimmer potentiometer:
-  - Clockwise increases voltage; counterclockwise decreases
-  - Typical settings: 5–6V for standard analog servos, 6–7.4V for high-torque servos
-  - Measure at the servo rail test point with a multimeter before connecting servos
-- Servos plug into the PCA9685 module directly, not into the main PCB
-
-> **Voltage warning:** Most standard servos are rated for 4.8–6V. Do not exceed the servo's rated voltage.
+- The [Rev. B schematic](../../hardware/nuevo-board/rev-b/schematic/SCH_Schematic1_2026-02-13.pdf) shows logic VCC on `5V_SYS` and servo V+ on a separate path through `servo_v+`.
+- [Measure and adjust the servo supply](../tutorials/01-power.md#4-set-servo-power) before fitting that jumper. Plug servos into the PCA9685 module with power disconnected.
 
 ### 3.7 Limit Switches and User Buttons
 
@@ -257,9 +192,7 @@ The board has 10 user button inputs and 8 limit switch inputs. Buttons 3–10 an
 
 All inputs use `INPUT_PULLUP` — they read HIGH when not activated and LOW when pressed or triggered.
 
-The voltage supplied to the external limit switch connectors is selected globally by the `JP_LIM_V` jumper:
-- **Position 1-2:** 5V (default; suits mechanical switches and most optical endstops)
-- **Position 2-3:** 3.3V (for low-voltage Hall effect or proximity sensors)
+The [switch connectors](../tutorials/02-arduino.md#2-check-buttons-limits-and-voltages) carry +5 V on pin 1, GND on pin 2 and signal on pin 3. Connect a normally open dry contact across pins 2 and 3 only.
 
 Limit switches can be assigned to stepper motors or DC motors for homing in `config.h`:
 
@@ -320,7 +253,7 @@ The bridge can run in two modes:
 
 ### 4.2 Starting the Bridge
 
-The [instructor checklist](../guides/instructors.md) covers the first build and Pi configuration. For an existing Pi, follow [everyday operation](../guides/operation.md). Its Docker configuration launches the bridge automatically. Check for [fresh telemetry](../getting-started/robot.md) before using controls.
+The [instructor checklist](../guides/instructors.md) covers the first build and Pi configuration. For an existing Pi, follow [everyday operation](../guides/operation.md). Start the bridge and dashboard manually unless you enabled [startup at boot](../tutorials/04-dashboard.md#5-start-the-bridge-at-boot-optional). Check for [fresh telemetry](../getting-started/robot.md) before using controls.
 
 For simulated data without a Pi, follow the [laptop walkthrough](../getting-started/laptop.md).
 
@@ -638,8 +571,7 @@ Open Arduino IDE Serial Monitor at **115200 baud** for startup messages and faul
 - Confirm the firmware is in RUNNING state (check the UI system state indicator)
 - Verify the motor has been enabled via `DC_ENABLE` command
 - Check H-bridge module power connections (V+ from the battery rail, GND)
-- Measure the EN pin with a multimeter — should show a PWM waveform when a speed command is active
-- Test the motor directly with a bench supply to rule out a failed motor
+- Follow the [DC motor and encoder test](../tutorials/02-arduino.md#5-test-a-dc-motor-and-encoder) to check feedback and direction before running PID.
 
 **Encoders not counting:**
 - Check encoder power (5V and GND at the encoder connector)
@@ -650,15 +582,15 @@ Open Arduino IDE Serial Monitor at **115200 baud** for startup messages and faul
 **Steppers not moving:**
 - Verify the driver module is fully seated in its socket
 - Check that the EN jumper under the driver is installed
-- Confirm the motor coil wires (A+, A−, B+, B−) are in the correct order — swapping a coil pair is the most common wiring error
+- Disconnect power and check the [coil pairs and connector orientation](../tutorials/02-arduino.md#wire-the-two-coils).
 - Measure the STEP pin with an oscilloscope — should show pulses when a move is commanded
 - Ensure the driver's VMOT pin has battery voltage
 
 **Servos not responding:**
 - Confirm `SERVO_CONTROLLER_ENABLED = 1` in `config.h` and that the PCA9685 was detected at boot (check USB debug output for `PCA9685 initialized`)
 - Verify the I2C connection between the main PCB header and the PCA9685 module
-- Check `JP_SERVO_PWR` is closed if using on-board servo power, or that external servo power is connected if the jumper is open
-- Measure SERVO_VOUT at the servo rail with a multimeter
+- With all power removed, check that `servo_v+` is fitted for onboard servo power or open for external servo power.
+- Check V+ at the [servo header](../tutorials/02-arduino.md#4-test-a-servo-with-the-pca9685) relative to GND.
 
 ---
 
@@ -690,7 +622,7 @@ Open Arduino IDE Serial Monitor at **115200 baud** for startup messages and faul
 - Measure the pin voltage with a multimeter (≈5V idle, ≈0V when pressed)
 
 **Limit switches triggering unexpectedly:**
-- Check that `JP_LIM_V` is set to the voltage matching your sensor (5V or 3.3V)
+- Check the signal on pin 3 and the common ground on pin 2. Pin 1 supplies a fixed 5 V.
 - Verify the switch type: normally-open switches should be open (HIGH) at rest with INPUT_PULLUP
 
 **LED_PURPLE not dimming:**

@@ -1,6 +1,6 @@
 # The NUEVO Board - Technical Specifications
 
-> **Rev. B only.** For the current design and verification status see [Rev. C](../rev-c/README.md).
+> **Rev. B only.** See [Rev. C](../rev-c/README.md) for the current design.
 
 **Navigation Unit for Education and Versatile Operations**
 
@@ -57,16 +57,9 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
 **Primary 5V Buck (RPi + logic):**
 - LM61460AASQRJRRQ1, 5V @ up to 6A; powers RPi 5, Arduino 5V, logic. Keep EN/PGOOD pinned out; add copper pour + thermal vias under pad (2oz copper recommended).
 
-**Servo Buck (adjustable):**
-- LM61460AASQRJRRQ1, adjustable via FB network @ up to 6A for PCA9685 + servos. Mirror thermal treatment of 5V buck.
-- **⚠️ CRITICAL: LM61460-Q1 uses 1V feedback reference (NOT 0.8V)**
-  - Datasheet confirmation: Page 21 Section 9.3.11 and Page 35 Section 10.2.2.2 explicitly state "1-V reference voltage"
-- **Feedback formula:** Vout = 1.0V × (1 + Rupper/Rlower)
-  - For adjustable 5V-10V range: Rupper ≈ 68kΩ to Vout, Rlower = 6.8kΩ + 0–10kΩ potentiometer to GND
-  - Voltage range calculation:
-    - Minimum (pot at 0Ω): Vout = 1V × (1 + 68kΩ/6.8kΩ) = 1V × 11 = 11V
-    - Maximum (pot at 10kΩ): Vout = 1V × (1 + 68kΩ/16.8kΩ) = 1V × 5.05 = 5.05V
-  - Default ~6V: Set pot to ~7.3kΩ (Rlower total = 14.1kΩ)
+**Adjustable servo converter**
+
+[Sheet 1](schematic/SCH_Schematic1_2026-02-13.pdf) shows BUCK_2 with R26 (82 kΩ), R27 (10 kΩ) and trimmer VR1 (10 kΩ) in the feedback network. Verify the parts fitted to the board and [measure the output](../../../docs/tutorials/01-power.md#4-set-servo-power) before connecting loads. The trimmer position alone cannot establish a safe servo voltage.
 
 **3.3V Sensor LDO:**
 - AMS1117-3.3. ≥500mA. Input: 5V rail. Output: 3.3V for Qwiic/STEMMA sensors and level-shifter Vref. Decouple with 10µF in/out + 0.1µF close to pins; optional 3.3V indicator LED.
@@ -76,7 +69,7 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
 ### 1.3 Rail Monitoring (ADC)
 - **Battery (BAT_IN):** A0 after fuse + reverse FET; divider 1:6 (R1=50kΩ to BAT_IN, R2=10kΩ to GND). 100nF across R2. Red LED (pin 11) used for low-battery alert.
 - **5V Rail:** A1; divider 1:2 (R1=10kΩ to 5V, R2=10kΩ to GND). 100nF across R2. Exposed rail sensed post-buck.
-- **Servo Rail (adjustable ~4.7–10.4V, default ~6V):** A2; divider 1:3 (R1=20kΩ to servo rail, R2=10kΩ to GND). 100nF across R2 to keep ADC <5V even at the max setting.
+- **Servo Rail (adjustable via VR1):** A2; divider 1:3 (R1=20kΩ to servo rail, R2=10kΩ to GND). 100nF across R2 to keep ADC <5V even at the max setting.
 - Place dividers close to their rails with short returns to ground pour; route to ADC with minimal coupling to high-current paths.
 
 **Voltage Calculation (firmware):**
@@ -87,7 +80,7 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
 ### 1.4 Power Distribution
 - **5V Rail:** Arduino logic, sensors, I2C pullups, LEDs, RGB LEDs, encoders, RPi 5
 - **3.3V Rail:** Raspberry Pi GPIO level (via level shifters) **and** dedicated sensor rail from on-board 3.3V LDO for Qwiic when selected
-- **Servo Rail (adjustable ~4.7–10.4V, default ~6V):** PCA9685 + servos (ensure attached hardware is rated for chosen voltage)
+- **Servo Rail (adjustable via VR1):** PCA9685 V+ bus and servo loads. Check each device’s voltage rating.
 - **Motor Rail:** Battery voltage passthrough to H-bridge modules (5-12V)
 
 ### 1.5 Raspberry Pi 5 Power
@@ -113,7 +106,8 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
 | Qwiic sensors | 0.05A | 0.1A | Varies by sensor |
 | LEDs + WS2812B | 0.1A | 0.15A | 4 LEDs + 1 RGB |
 | Level shifter, pullups | 0.02A | 0.02A | Minimal |
-| **5V Rail Total** | **3.35A** | **5.57A** | ⚠️ Peak exceeds 6A if RPi at max |
+| PCA9685 module | 0.01A | 0.01A | Logic only |
+| **5V Rail Total** | **3.36A** | **5.58A** | Estimated for the loads above |
 
 **3.3V Sensor Rail (from LDO, 0.5A target):**
 | Load | Typical | Peak | Notes |
@@ -122,18 +116,17 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
 | Level shifter reference | 0.01A | 0.02A | For BSS138/TXB0104 Vref |
 | **3.3V Rail Total** | **0.06A** | **0.17A** | OK within 0.5A LDO headroom |
 
-**Servo Rail (adjustable ~4.7–10.4V, default ~6V) from servo buck converter, 6A max:**
+**Servo Rail (adjustable via VR1) from servo buck converter, 6A max:**
 | Load | Typical | Peak | Notes |
 |------|---------|------|-------|
 | Standard servos (×4) | 0.4A | 4.0A | ~100mA idle, 1A stall each |
-| PCA9685 module | 0.01A | 0.01A | Logic only |
-| **Servo Rail Total** | **0.41A** | **4.01A** | OK within 6A limit |
+| **Servo Rail Total** | **0.4A** | **4.0A** | Verify actual servo stall currents |
 
 **Battery Rail (direct from battery, through 15A fuse):**
 | Load | Typical | Peak | Notes |
 |------|---------|------|-------|
 | 5V buck converter | 2.5A | 4.5A | ~85% efficiency from 12V |
-| 6V buck converter | 0.3A | 3.0A | ~85% efficiency from 12V |
+| Servo converter at 6 V in this example | 0.3A | 3.0A | ~85% efficiency from 12V |
 | DC motors (×4) | 2.0A | 8.0A | ~500mA run, 2A stall each |
 | Stepper motors (×4) | 2.0A | 4.0A | ~0.5-1A each at full current |
 | **Battery Total** | **6.8A** | **19.5A** | ⚠️ Peak exceeds 15A fuse |
@@ -141,8 +134,7 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
 **Power Budget Notes:**
 - Default 15A fuse is adequate for typical operation
 - Peak currents are worst-case (all motors stalled simultaneously)
-- For heavy-duty applications, upgrade to 20A fuse
-- Fuse is replaceable - adjust based on actual usage
+- Keep the specified fuse rating. Investigate overloads before replacing a blown fuse.
 - Consider staggered motor startup in firmware to reduce inrush
 
 ---
@@ -180,15 +172,15 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
 - **Specs:** 5-12V input, 30A total (15A per channel), current sensing output
 - **Total Motors:** 4 DC motors (2 per module)
 
-**Module Pinout (per dual-channel module):**
+**12-pin control header (per dual-channel module)**
 | Channel A | Channel B | Function |
 |-----------|-----------|----------|
-| V+ | V+ | Motor power input (battery voltage) |
-| GND | GND | Ground |
-| IN1_A | IN1_B | Direction control input 1 |
-| IN2_A | IN2_B | Direction control input 2 |
-| EN_A | EN_B | Enable/PWM input (speed control) |
-| CT_A | CT_B | Current sense output (analog) |
+| Pin 1 | Pin 2 | Unconnected on the controller. Use the separate motor supply input on the module. |
+| 3 | 4 | Ground |
+| 5 | 6 | IN1 direction input |
+| 7 | 8 | IN2 direction input |
+| 9 | 10 | EN speed control (PWM) |
+| 11 | 12 | CT current sense output (analog) |
 
 **Control Scheme:**
 - **Speed:** PWM signal on EN pin (0-255 → 0-100% duty cycle)
@@ -204,19 +196,15 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
 - 2x Direction (IN1, IN2) → Arduino digital pins
 - 1x Current sense (CT) → Arduino analog pin (optional)
 - 2x Encoder channels (A/B quadrature) → Arduino interrupt-capable pins
-- **Motor Power:** Battery voltage passthrough to H-bridge module V+
+- **Motor Power:** Connect the motor supply to the H-bridge module’s power input. The control header carries logic signals and ground.
 
 **Encoder Power:**
 - **Voltage:** 5V from PCB 5V rail
-- **Connector:** 4-pin header per encoder (VCC, GND, A, B)
+- **Connector:** 4-pin header per encoder (B, GND, A and +5 V on pins 1–4)
 - **Current:** ~20mA per encoder (80mA total for 4 encoders)
 - **Decoupling:** 100nF ceramic capacitor near each encoder connector
 
-**Arduino Pin Allocation (DC Motors):**
-- Motor 1: EN1 (PWM), IN1_1, IN2_1, CT1 (analog), ENC1A (INT0), ENC1B
-- Motor 2: EN2 (PWM), IN1_2, IN2_2, CT2 (analog), ENC2A (INT1), ENC2B
-- Motor 3: EN3 (PWM), IN1_3, IN2_3, CT3 (analog), ENC3A (INT5), ENC3B
-- Motor 4: EN4 (PWM), IN1_4, IN2_4, CT4 (analog), ENC4A (INT4), ENC4B
+See the [firmware pin map](../../../firmware/arduino/src/pins.h) for each Mega channel and the [DC motor walkthrough](../../../docs/tutorials/02-arduino.md#5-test-a-dc-motor-and-encoder) for the matching encoder connector.
 
 ### 3.2 Stepper Motors
 **Driver Sockets:** 4x sockets for A4988 or DRV8825 modules
@@ -224,8 +212,8 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
   - STEP (Arduino digital pin)
   - DIR (Arduino digital pin)
   - ENABLE (Arduino digital pin, individual per driver)
-  - MS1, MS2, MS3 (microstepping via jumpers, active-high with pulldowns)
-  - RESET and SLEEP (tied high via 10kΩ pullup)
+  - M0, M1 and M2 jumpers select MS1, MS2 and MS3 on an A4988 (open = LOW, capped = HIGH)
+  - The EN jumper pulls RESET and SLEEP high when fitted. The Mega controls ENABLE separately. See [A4988 setup](../../../docs/tutorials/02-arduino.md#set-the-jumpers-before-inserting-the-driver).
   - VMOT (motor power from battery)
   - GND
 - **Microstepping Jumpers (per driver):**
@@ -236,7 +224,7 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
   | 0 | 1 | 0 | 1/4 | 1/4 |
   | 1 | 1 | 0 | 1/8 | 1/8 |
   | 1 | 1 | 1 | 1/16 | 1/32 |
-- **Motor Connectors:** 4-pin headers (A+, A-, B+, B-)
+- **Motor Connectors:** STP1–STP4. With an A4988, pins 1–4 carry 2B, 2A, 1A and 1B.
 
 **Arduino Pin Allocation (Steppers):**
 - Stepper 1: STEP1, DIR1, EN1
@@ -248,28 +236,9 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
 **Configuration:** External PCA9685 I2C PWM module (off-the-shelf)
 - **Module:** Adafruit PCA9685 16-channel PWM board or compatible
 - **Connection:** I2C bus (SDA/SCL) + servo power rail
-- **Power Distribution on PCB:**
-  - Servo power rail (adjustable 5-10V from DC-DC converter, default ~6V)
-  - GND distribution
-  - I2C connection to Arduino (SDA/SCL, 3.3V via Qwiic connector)
-- **Connectors on PCB:**
-  - **J_PCA9685**: 4-pin header (VCC, GND, SDA, SCL)
-    - VCC connects to Qwiic 3.3V rail (for PCA9685 logic power)
-    - Can also use Qwiic connector for I2C connection
-  - **JP_SERVO_PWR**: Jumper to enable servo rail power to PCA9685 VCC input
-    - **Jumper CLOSED:** Servo rail directly powers PCA9685 V+ (no external cable needed)
-    - **Jumper OPEN:** PCA9685 V+ must be powered externally
-
-**Servo Power Configuration:**
-- **Option 1 (Recommended):** Close JP_SERVO_PWR jumper
-  - Servo rail voltage (5-10V) automatically supplied to PCA9685 V+
-  - PCA9685 logic powered from 3.3V via I2C connection
-  - No external power cable needed
-- **Option 2:** Open JP_SERVO_PWR jumper
-  - User supplies external servo power to PCA9685 V+ terminal
-  - Useful for separate high-current servo power supply
-
-**Note:** Servos plug directly into PCA9685 module, not into the main PCB
+- **P1** carries the Mega I²C bus, GND, `5V_SYS` for module logic (VCC) and a separate servo supply (V+).
+- **servo_v+** connects the adjustable `SERVO_V_OUT` rail to V+ when fitted. Leave the jumper open if V+ has an external supply. Never parallel the two sources.
+- Check [sheet 3](schematic/SCH_Schematic1_2026-02-13.pdf) and the installed module pinout. Follow the [power checks](../../../docs/tutorials/01-power.md) before fitting the jumper or connecting servos.
 
 ---
 
@@ -281,8 +250,7 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
   - Arduino side (pins 16/17): 5V logic
   - RPi side (GPIO14/15): 3.3V logic
   - 2 channels for UART, 2 spare channels for future use
-- **Baud Rate:** 115200 or 230400 (configurable in firmware)
-- **Flow Control:** Optional (CTS/RTS if needed for high-speed data)
+- **Baud rate:** 200,000 baud, 8N1, with no hardware flow control. The [Mega firmware](../../../firmware/arduino/src/config.h) and [Pi bridge](../../../nuevo_ui/backend/nuevo_bridge/config.py) use the same rate.
 
 **Pin Mapping:**
 - Arduino TX2 (pin 16) → Level Shifter → RPi GPIO15 (RXD0)
@@ -374,24 +342,15 @@ This document contains **complete technical specifications** for the NUEVO Rev. 
 - **Typical Use Case:** 6 for axis limits (X/Y/Z min/max), 2 spare for tool sensors or extra buttons
 
 **External Limit Switch Connector (per input):**
-- **Connector Type:** JST XH 2.54mm 3-pin (B3B-XH-A)
+- **Connector Type:** JST XH 2.50 mm 3-pin (B3B-XH-A)
 - **Pinout:**
   | Pin | Label | Function |
   |-----|-------|----------|
-  | 1 | V | Power (selectable 5V or 3.3V via jumper) |
-  | 2 | S | Signal (to Arduino pin, active-low) |
-  | 3 | G | Ground |
+  | 1 | V | Fixed 5 V from `5V_SYS` |
+  | 2 | G | Ground |
+  | 3 | S | Signal to the Mega, active low |
 
-**Voltage Selection (shared for all 8 limit switch connectors):**
-- **Jumper:** 3-pin header (JP_LIM_V) selects VCC rail for all limit switch connectors
-- **Options:** 5V (default) or 3.3V for sensor compatibility
-- **Silkscreen:** Clear labeling "LIM VCC: 5V | 3.3V"
-
-**Supported Limit Switch Types:**
-- ✅ **Mechanical switches** (2-wire): Connect S and G pins only (normally-open)
-- ✅ **IR optical endstops** (3-wire): Connect V, S, G (most common: NPN open-collector, active-low)
-- ✅ **Inductive proximity sensors** (3-wire): Connect V, S, G (verify voltage and output type)
-- ✅ **Hall effect sensors** (3-wire): Connect V, S, G
+Connect a normally open mechanical switch across pins 2 and 3. For a powered sensor, verify its supply and output compatibility first. See the [limit switch test](../../../docs/tutorials/02-arduino.md#2-check-buttons-limits-and-voltages).
 
 **Firmware Configuration:**
 ```cpp
@@ -454,7 +413,7 @@ pinMode(LIMIT_PIN, INPUT);  // No pullup, sensor drives HIGH/LOW
 |------|----------------|-------------------|----------|
 | Battery input | 100µF/50V electrolytic | 100nF ceramic | Near XT60 connector |
 | 5V rail | 470µF/10V electrolytic | 10µF + 100nF ceramic | Near buck converter output |
-| Servo rail (4.7–10.4V adjustable) | 1000µF/10V electrolytic | 10µF + 100nF ceramic | Near buck converter output |
+| Servo rail (adjustable via VR1) | 1000µF/10V electrolytic | 10µF + 100nF ceramic | Near buck converter output |
 | 3.3V rail | 100µF/10V electrolytic | 100nF ceramic | Near LDO output |
 
 **IC Decoupling:**
@@ -491,11 +450,11 @@ pinMode(LIMIT_PIN, INPUT);  // No pullup, sensor drives HIGH/LOW
 **Motors:**
 - DC motors: 2-pin screw terminals (per motor)
 - Steppers: 4-pin JST-XH (per motor)
-- Encoders: 4-pin headers (VCC, GND, A, B)
+- Encoders: 4-pin headers (B, GND, A and +5 V on pins 1–4)
 
 **Servos:**
 - 3-pin headers (0.1" pitch) x 16 channels (on external PCA9685 module)
-- PCA9685 power: JP_SERVO_PWR jumper enables direct servo rail connection
+- PCA9685 power: servo_v+ jumper enables direct servo rail connection
 
 **Communication:**
 - Qwiic (Arduino): JST-SH 4-pin, 1mm pitch (x4: J_QWIIC_1 to J_QWIIC_4)
@@ -507,13 +466,12 @@ pinMode(LIMIT_PIN, INPUT);  // No pullup, sensor drives HIGH/LOW
 - UART: Not exposed externally (internal Arduino-RPi connection via TXB0104)
 
 **Limit Switches:**
-- Limit switch connectors: JST XH 2.54mm 3-pin (x8, pins 40, 41, 48-53)
-- Pinout: V (power), S (signal), G (ground)
-- Voltage select jumper: 3-pin header (JP_LIM_V) for 5V or 3.3V selection
+- Limit switch connectors: JST XH 2.50 mm 3-pin (x8, pins 40, 41, 48-53)
+- Pins 1–3 carry +5 V, GND and signal.
 
 **Configuration Jumpers:**
-- JP_LIM_V: Limit switch voltage selection (5V or 3.3V)
-- JP_SERVO_PWR: PCA9685 servo rail power enable (ON/OFF)
+- Each stepper socket has M0, M1, M2 and EN jumpers.
+- servo_v+: PCA9685 servo rail power enable (ON/OFF)
 
 **Expansion:**
 - GPIO: Screw terminals or 0.1" pin headers
@@ -539,7 +497,7 @@ pinMode(LIMIT_PIN, INPUT);  // No pullup, sensor drives HIGH/LOW
 | Category | Component | Quantity | Notes |
 |----------|-----------|----------|-------|
 | **Microcontroller** | Arduino Mega 2560 | 1 | Or compatible (CH340-based) |
-| **Power Management** | LM61460AASQRJRRQ1 | 2 | 5V and adjustable servo rail (4.7–10.4V), with heatsinks |
+| **Power Management** | LM61460AASQRJRRQ1 | 2 | 5V and adjustable servo rail, with heatsinks |
 | **Reverse Polarity** | IRF4905 P-MOSFET | 1 | TO-220, with 10kΩ gate resistor + 15V zener |
 | **Ideal Diode (5V OR-ing)** | SI2301 P-MOSFET | 2 | SOT-23, for buck/RPi power OR-ing |
 | **Level Shifter** | TXB0104 | 1 | 4-channel bidirectional (UART + spare) |
@@ -547,8 +505,8 @@ pinMode(LIMIT_PIN, INPUT);  // No pullup, sensor drives HIGH/LOW
 | **Status/User LEDs** | 3mm LEDs | 5 | Red/Green default; Blue/Orange/Purple exposed (pins 11, 44-47) |
 | **Power LEDs** | 3mm LEDs | 2 | 5V rail (green), servo rail (green) |
 | **User Buttons** | Tactile switches (6x6mm) | 10 | 2 dedicated (pins 38-39), 8 dual-purpose with limit switches (pins 40-41, 48-53) |
-| **Limit Switch Connectors** | JST XH 2.54mm 3-pin | 8 | Pins 40-41, 48-53 (V, S, G) |
-| **Limit Switch Voltage Jumper** | 3-pin 0.1" header | 1 | JP_LIM_V for 5V/3.3V selection |
+| **Limit Switch Connectors** | JST XH 2.50 mm 3-pin | 8 | Pins 40-41, 48-53 (+5 V, GND, signal) |
+| **Stepper EN Jumpers** | 2-pin headers + caps | 4 | Hold RESET and SLEEP high |
 | **Qwiic Connector** | JST-SH 4-pin | 6 | I2C expansion (4x Arduino, 2x RPi) |
 | **Fuse Holder** | Automotive blade fuse | 1 | 15A rating, through-hole |
 | **Power Switch** | Toggle/rocker switch | 1 | ≥15A rating, panel-mount |
@@ -563,14 +521,14 @@ pinMode(LIMIT_PIN, INPUT);  // No pullup, sensor drives HIGH/LOW
 
 | Module | Quantity | Connection to PCB | Supplier Example |
 |--------|----------|-------------------|------------------|
-| **H-Bridge Module** | 2 | 12-pin header (V+, GND, IN1, IN2, EN, CT × 2 channels) | DC5-12V 30A Dual H-Bridge (Amazon B074TH1719) |
+| **H-Bridge Module** | 2 | 12-pin control header, separate power input | DC5-12V 30A Dual H-Bridge (Amazon B074TH1719) |
 | **Stepper Driver** | 4 | Socket headers (A4988 footprint) | A4988, DRV8825 (Pololu, Adafruit) |
-| **PCA9685 PWM Module** | 1 | 4-pin I2C header | Adafruit PCA9685 breakout |
+| **PCA9685 PWM Module** | 1 | 6-pin P1 header | Adafruit PCA9685 breakout |
 | **Raspberry Pi 5** | 1 | 40-pin header or custom connector | Raspberry Pi Foundation |
 | **DC Motors** | 4 | Via H-bridge modules | User-supplied |
 | **Stepper Motors** | 4 | Via driver modules | NEMA 17 or similar |
 | **Servo Motors** | Up to 16 | Via PCA9685 module | Standard hobby servos |
-| **Quadrature Encoders** | 4 | 4-pin headers on PCB (VCC, GND, A, B) | Mounted on DC motors |
+| **Quadrature Encoders** | 4 | 4-pin headers on PCB (B, GND, A and +5 V on pins 1–4) | Mounted on DC motors |
 
 **⚠️ H-Bridge Voltage Warning:** The default H-bridge module is rated for 5-12V only. If using batteries >12V (e.g., 4S-6S LiPo), replace with higher voltage modules (e.g., BTS7960 for 24V). Always match H-bridge voltage rating to battery voltage.
 
@@ -622,20 +580,20 @@ pinMode(LIMIT_PIN, INPUT);  // No pullup, sensor drives HIGH/LOW
 | 37 | M4_IN2 | Motor 4 IN2 | Yes | Direction |
 | 38 | BTN1 | User Button 1 | No | On-board only, INPUT_PULLUP |
 | 39 | BTN2 | User Button 2 | No | On-board only, INPUT_PULLUP |
-| 40 | LIM1 / BTN3 | Limit Switch 1 / Button 3 | Yes | JST XH 3-pin (V, S, G) |
-| 41 | LIM2 / BTN4 | Limit Switch 2 / Button 4 | Yes | JST XH 3-pin (V, S, G) |
+| 40 | LIM1 / BTN3 | Limit Switch 1 / Button 3 | Yes | JST XH 3-pin (+5 V, GND, signal) |
+| 41 | LIM2 / BTN4 | Limit Switch 2 / Button 4 | Yes | JST XH 3-pin (+5 V, GND, signal) |
 | 42 | NEOPIXEL_DIN | WS2812B RGB LED Data | No | NeoPixel control |
 | 43 | M1_IN2 | Motor 1 IN2 | No | Default wheel direction |
 | 44 (PWM) | LED_GREEN | Status LED Green | No | System OK (default) |
 | 45 (PWM) | LED_BLUE | User LED Blue | Yes | Exposed for user |
 | 46 (PWM) | LED_ORANGE | User LED Orange | Yes | Exposed for user |
 | 47 | LED_PURPLE | User LED Purple | Yes | Exposed for user (non-PWM) |
-| 48 | LIM3 / BTN5 | Limit Switch 3 / Button 5 | Yes | JST XH 3-pin (V, S, G) |
-| 49 | LIM4 / BTN6 | Limit Switch 4 / Button 6 | Yes | JST XH 3-pin (V, S, G) |
-| 50 | LIM5 / BTN7 | Limit Switch 5 / Button 7 | Yes | JST XH 3-pin (V, S, G) |
-| 51 | LIM6 / BTN8 | Limit Switch 6 / Button 8 | Yes | JST XH 3-pin (V, S, G) |
-| 52 | LIM7 / BTN9 | Limit Switch 7 / Button 9 | Yes | JST XH 3-pin (V, S, G) |
-| 53 | LIM8 / BTN10 | Limit Switch 8 / Button 10 | Yes | JST XH 3-pin (V, S, G) |
+| 48 | LIM3 / BTN5 | Limit Switch 3 / Button 5 | Yes | JST XH 3-pin (+5 V, GND, signal) |
+| 49 | LIM4 / BTN6 | Limit Switch 4 / Button 6 | Yes | JST XH 3-pin (+5 V, GND, signal) |
+| 50 | LIM5 / BTN7 | Limit Switch 5 / Button 7 | Yes | JST XH 3-pin (+5 V, GND, signal) |
+| 51 | LIM6 / BTN8 | Limit Switch 6 / Button 8 | Yes | JST XH 3-pin (+5 V, GND, signal) |
+| 52 | LIM7 / BTN9 | Limit Switch 7 / Button 9 | Yes | JST XH 3-pin (+5 V, GND, signal) |
+| 53 | LIM8 / BTN10 | Limit Switch 8 / Button 10 | Yes | JST XH 3-pin (+5 V, GND, signal) |
 | A0 | VBAT_SENSE | Battery Voltage Monitor | No | Divider 1:6 on BAT_IN |
 | A1 | V5_SENSE | 5V Rail Monitor | No | Divider 1:2 after 5V buck |
 | A2 | VSERVO_SENSE | Servo Rail Monitor | No | Divider 1:3 servo rail |
@@ -786,7 +744,7 @@ pinMode(LIMIT_PIN, INPUT);  // No pullup, sensor drives HIGH/LOW
 - [x] Pull-ups on button inputs (Arduino internal INPUT_PULLUP, 10-50kΩ)
 - [x] Flyback diodes verified in external driver modules (H-bridge, stepper drivers)
 - [x] Reverse polarity protection on battery input (IRF4905 P-MOSFET circuit)
-- [x] Fuse rated for expected current draw (15A blade fuse, upgradeable to 20A)
+- [x] Fuse rated for expected current draw (15A blade fuse)
 - [x] ESD protection on external connectors (TVS diodes where needed)
 - [x] Heatsink provision for DC-DC converters (thermal vias, 2oz copper, bottom pour)
 - [x] Trace widths adequate: ≥40mil battery, ≥30mil DC-DC outputs, ≥10mil logic

@@ -6,7 +6,7 @@ Use the revision printed on the PCB. The firmware's [configuration file](../../f
 
 | Revision | Status | Files and compatibility |
 | --- | --- | --- |
-| [C](rev-c/README.md) | Current design, submitted for assembly | Expected to retain the Rev. B feature set. Physical validation and confirmation of the firmware pairing are pending. |
+| [C](rev-c/README.md) | Current design | [EasyEDA Pro project](rev-c/NUEVO%20Board%20Rev.C.eprj2) and [assembly checks](rev-c/README.md#assembly-checks) |
 | [B](rev-b/README.md) | Previous design | [Specifications](rev-b/SPECIFICATIONS.md), [archived Rev. B pin table](../../archive/hardware/nuevo-board/pin_table_rev_B.md) and [electrical drawings](../README.md) |
 | A | Historical | [Archived Rev. A pin table](../../archive/hardware/nuevo-board/pin_table_rev_A.md) |
 

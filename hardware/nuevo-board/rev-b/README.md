@@ -1,6 +1,6 @@
 # The NUEVO Board - User Guide
 
-> **Rev. B only.** See the [archived Rev. B pin table](../../../archive/hardware/nuevo-board/pin_table_rev_B.md) for this board and [Rev. C](../rev-c/README.md) for the current design and verification status.
+> **Rev. B only.** See the [archived Rev. B pin table](../../../archive/hardware/nuevo-board/pin_table_rev_B.md) for this board and [Rev. C](../rev-c/README.md) for the current design.
 
 **Navigation Unit for Education and Versatile Operations**
 
@@ -30,9 +30,9 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 ## Quick Specifications
 
 ### Power System
-- **Input:** 12V NiMH battery (default), supports 7.4V-24V (via XT60 connector)
+- **Input** — XT60 battery connector. Check the fully charged pack voltage against the installed drivers before connecting it.
 - **5V Rail:** Up to 6A (Raspberry Pi 5, Arduino, sensors, encoders)
-- **Servo Rail:** Adjustable 5-10V @ 6A (potentiometer adjustable, default ~6V)
+- **Servo rail** — Set VR1 for the installed servos and confirm the output with a meter.
 - **Protection:** 15A replaceable fuse, reverse polarity protection, power switch
 
 ### Motor Control (External Modules)
@@ -58,45 +58,9 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 
 ## Getting Started
 
-### 1. Initial Inspection
+Start with [Tutorial 1, board and power checks](../../../docs/tutorials/01-power.md). Leave both computers and plug-in loads disconnected until you verify the rails. The battery feeds the H-bridges directly. Check the fully charged voltage against the rating of each installed module.
 
-**Before powering up:**
-- [ ] Visually inspect PCB for damage, solder bridges, or loose components
-- [ ] Verify all module connections are secure (H-bridge, stepper drivers, PCA9685)
-- [ ] Check fuse is properly seated (15A blade fuse)
-- [ ] Ensure power switch is in OFF position
-
-### 2. Power Requirements
-
-**Battery:**
-- **Recommended:** 12V NiMH battery pack (10-14.4V range)
-- **Supported:** 7.4V-24V (2S to 6S LiPo, or equivalent)
-- **Connector:** XT60 male on battery cable (female on PCB)
-- **Capacity:** Minimum 2000mAh recommended for typical operation
-
-**⚠️ IMPORTANT - H-Bridge Voltage Limit:**
-- Default H-bridge modules (DC5-12V 30A Dual Channel) support **5-12V maximum**
-- If using batteries >12V (e.g., 4S-6S LiPo), replace with higher-voltage modules (e.g., BTS7960 for 24V)
-- Always match H-bridge voltage rating to your battery voltage
-
-### 3. First Power-Up Checklist
-
-**Step-by-step:**
-1. **Install fuse:** Insert 15A blade fuse into holder
-2. **Connect battery:** Plug in XT60 connector (observe polarity - reverse polarity protection is active)
-3. **Set servo voltage:** Adjust potentiometer if needed (default ~6V is safe for most servos)
-4. **Power ON:** Flip main power switch
-5. **Check LEDs:**
-   - 5V power indicator (green) should illuminate
-   - Servo rail power indicator (green) should illuminate
-   - Power-good LED should illuminate (indicates 5V buck is active)
-6. **Verify voltages:**
-   - Measure 5V rail with multimeter: Should read 4.9-5.1V
-   - Measure servo rail: Should match potentiometer setting (5-10V)
-7. **Upload firmware:** Connect Arduino via USB and upload test firmware
-8. **Check ROS2 communication:** Power Raspberry Pi 5 and test UART bridge
-
----
+Continue with the [Mega bench tests](../../../docs/tutorials/02-arduino.md) before adding the Pi. Use the [schematic](schematic/SCH_Schematic1_2026-02-13.pdf) to identify the nets on your assembly.
 
 ## Board Layout & Connectors
 
@@ -107,22 +71,20 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 | **J_BAT** | XT60 female | Left edge | Battery input (7.4V-24V) |
 | **SW1** | Toggle/rocker switch | Left edge | Main power ON/OFF |
 | **F1** | Blade fuse holder | Near battery input | 15A replaceable fuse |
-| **POT_SERVO** | Trimmer potentiometer | Center area | Servo rail voltage adjustment (5-10V) |
+| **VR1** | Trimmer potentiometer | Beside the servo converter | Sets `SERVO_V_OUT` |
 
 ### Motor Connectors
 
 **DC Motors (H-Bridge Module Interface):**
-- **J_M1_CTRL**, **J_M2_CTRL**: Motor 1/2 control headers (EN, IN1, IN2, CT pins)
-- **J_M3_CTRL**, **J_M4_CTRL**: Motor 3/4 control headers (EN, IN1, IN2, CT pins)
-- **J_M1_ENC** to **J_M4_ENC**: 4-pin encoder headers (VCC, GND, A, B)
+- Each dual H-bridge serves two channels, M1/M2 or M3/M4. The separate motor power input and motor outputs are on the driver module.
+- **M1_ENC** through **M4_ENC** carry B, GND, A and +5 V on pins 1–4. See the [encoder photo and hand test](../../../docs/tutorials/02-arduino.md#5-test-a-dc-motor-and-encoder).
 
 **Stepper Motors (On-Board Driver Sockets):**
-- **U_ST1** to **U_ST4**: A4988/DRV8825 driver module sockets
-- **JP_MS1_1** to **JP_MS3_4**: Microstepping jumpers (3 per driver × 4 drivers = 12 jumpers)
-- **J_ST1_MOTOR** to **J_ST4_MOTOR**: 4-pin motor connectors (A+, A-, B+, B-)
+- **STP1** through **STP4** are the four motor connectors. For the A4988, pins 1–4 connect to 2B, 2A, 1A and 1B. Check the [plug orientation](../../../docs/tutorials/02-arduino.md#wire-the-two-coils).
+- Each socket has three mode jumpers and one EN jumper under the driver.
 
 **Servo Motors (PCA9685 Interface):**
-- **J_PCA9685**: 4-pin header (VCC, GND, SDA, SCL) connects to external PCA9685 module
+- **P1** connects the module to the Mega I²C bus, ground, logic supply and separate servo power.
 - Servos plug into PCA9685 module, not directly into main PCB
 
 ### Communication Connectors
@@ -154,8 +116,7 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 
 **Dual-Purpose Button/Limit Switch Inputs:**
 - **BTN3/LIM1** to **BTN10/LIM8**: 8 dual-purpose inputs (pins 40, 41, 48-53)
-- Each has on-board tactile button + 3-pin JST XH connector (V, S, G)
-- **JP_LIM_V**: 3-pin jumper selects VCC for all limit switch connectors (5V or 3.3V)
+- Each button shares a signal with a three-pin JST XH connector (+5 V, GND, signal).
 
 **LEDs:**
 - **LED1** (Green): System OK indicator (pin 44, PWM)
@@ -174,32 +135,17 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 
 ### 1. Servo Power Jumper (PCA9685)
 
-**JP_SERVO_PWR (PCA9685 Power Enable):**
-- **Jumper CLOSED (installed):** Servo rail power connected directly to PCA9685 VCC
-  - **Benefit:** No external power cable needed for PCA9685 module
-  - **Use case:** Standard setup when using on-board servo power
-- **Jumper OPEN (removed):** PCA9685 powered externally
-  - **Use case:** When using separate servo power supply or troubleshooting
+The `servo_v+` jumper connects `SERVO_V_OUT` to the module’s **V+** bus when fitted. **VCC** connects to `5V_SYS` separately. Leave the jumper open during adjustment and whenever a separate source supplies V+. Disconnect all power before changing the jumper.
 
-**Default:** Jumper CLOSED (most common configuration)
+### 2. Limit switch inputs
 
-**⚠️ Note:** The servo rail voltage is adjustable (5-10V via POT_SERVO). Ensure PCA9685 and connected servos can handle the selected voltage before enabling this jumper.
-
-### 2. Limit Switch Voltage Selection
-
-**JP_LIM_V (All 8 limit switch connectors share this setting):**
-- **Position 1-2 (5V):** Use for 5V sensors (mechanical switches, 5V optical endstops)
-- **Position 2-3 (3.3V):** Use for 3.3V sensors (some Hall effect, low-voltage proximity sensors)
-
-**Default:** 5V (suitable for mechanical switches and most common optical endstops)
+Pin 1 supplies a fixed 5 V. Connect a normally open mechanical switch across pin 2 (GND) and pin 3 (signal). See the [switch test](../../../docs/tutorials/02-arduino.md#2-check-buttons-limits-and-voltages).
 
 ### 3. Stepper Microstepping Configuration
 
-**Each stepper driver has 3 jumpers (MS1, MS2, MS3):**
+With power off, fit the **EN** cap across the bottom pair to pull RESET and SLEEP high. The Mega controls the separate ENABLE pin. Use the other three pairs for the step size. See the [annotated A4988 socket](../../../docs/tutorials/02-arduino.md#set-the-jumpers-before-inserting-the-driver).
 
-**Microstepping Table (A4988 and DRV8825):**
-
-| JP_MS1 | JP_MS2 | JP_MS3 | A4988 Mode | DRV8825 Mode |
+| M0 / MS1 | M1 / MS2 | M2 / MS3 | A4988 Mode | DRV8825 Mode |
 |--------|--------|--------|------------|--------------|
 | Open   | Open   | Open   | Full step  | Full step    |
 | Closed | Open   | Open   | 1/2 step   | 1/2 step     |
@@ -218,23 +164,7 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 
 ### 4. Servo Rail Voltage Adjustment
 
-**POT_SERVO (Trimmer potentiometer):**
-- **Range:** 5V to 10V (adjustable)
-- **Default:** ~6V (set at factory, safe for standard servos)
-- **Adjustment:** Turn clockwise to increase voltage, counterclockwise to decrease
-
-**How to Set:**
-1. Power on the board
-2. Measure voltage at servo rail test point (or PCA9685 VCC) with multimeter
-3. Adjust potentiometer slowly until desired voltage is reached
-4. Common settings:
-   - **5-6V:** Standard analog servos
-   - **6-7.4V:** High-torque servos
-   - **7.4-8.4V:** Digital servos (check servo specs)
-
-**⚠️ WARNING:** Do not exceed servo voltage rating! Most standard servos are rated for 4.8V-6V.
-
----
+[Measure and adjust VR1](../../../docs/tutorials/01-power.md#4-set-servo-power) before connecting servos. Check the limits of the module and every attached servo. Never use VCC as a servo voltage test point.
 
 ## Usage Guidelines
 
@@ -243,7 +173,7 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 **15A Fuse (Default):**
 - Adequate for typical operation (2-3 motors running, servos idle)
 - **Peak currents** (all motors stalled) can exceed 15A and blow fuse
-- Replace fuse with 20A if running heavy-duty applications
+- Disconnect power and investigate the cause of a blown fuse. Retain the specified fuse rating.
 
 **Staggered Motor Startup:**
 - Avoid starting all motors simultaneously (reduces inrush current)
@@ -284,7 +214,7 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 **4x Quadrature Mode (All Motors):**
 - Motors 1 and 2 (wheels): Full hardware interrupts (INT0-INT5)
 - Motors 3 and 4 (manipulators): Pin Change Interrupts (PCINT)
-- All motors support full 4x resolution (1440 PPR → 5760 counts/rev)
+- The [reference encoder](../../../firmware/docs/motion_control.md#encoder-interrupts) gives 1,440 counts per revolution at 4×.
 
 **Encoder Power:**
 - All encoders powered from 5V rail (~20mA each)
@@ -297,8 +227,8 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 ### Power Issues
 
 **No LEDs illuminate when power switch is ON:**
-- Check fuse is properly seated and not blown (visual inspection)
-- Verify battery voltage at XT60 connector with multimeter (should be 7.4V-24V)
+- Disconnect power before inspecting the fuse or removing modules
+- Check battery voltage and polarity against the limits for this assembly
 - Check power switch is in correct position
 - Measure voltage after fuse (should match battery voltage)
 
@@ -311,7 +241,7 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 **Servo rail indicator OFF:**
 - Check servo rail buck converter enable pin (should be pulled high)
 - Measure input voltage to buck converter (should match battery)
-- Adjust potentiometer and verify output changes (5-10V range)
+- Isolate the loads and repeat the [servo supply check](../../../docs/tutorials/01-power.md#4-set-servo-power).
 
 **Power-good LED behavior:**
 - **ON:** 5V power from buck converter (normal)
@@ -334,7 +264,7 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 
 **Steppers not moving:**
 - Verify stepper driver module is properly seated in socket
-- Check stepper motor coil connections (A+, A-, B+, B-) are correct
+- With power disconnected, check the EN cap and the two coil pairs at the motor plug.
 - Measure voltage at driver STEP pin (should see pulses when moving)
 - Check driver ENABLE pin is LOW (active low enable)
 - Verify motor power (VMOT) is present on driver module
@@ -371,7 +301,7 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 - Test with multimeter: Measure pin voltage (should be ~5V idle, ~0V pressed)
 
 **Limit switches triggering incorrectly:**
-- Check limit switch voltage jumper (JP_LIM_V) matches sensor requirements
+- Check that pin 2 is ground and pin 3 is signal. Pin 1 supplies 5 V.
 - Verify limit switch type (normally-open vs normally-closed)
 - Adjust firmware pin mode (INPUT_PULLUP for most sensors)
 
@@ -391,7 +321,7 @@ The NUEVO Board is the main controller board for the NUEVO robotics platform. It
 
 1. **Never hot-plug motors or high-current connections** while board is powered
 2. **Always verify voltage settings** before connecting new modules
-3. **Do not exceed 15A continuous draw** without upgrading fuse and verifying trace capacity
+3. Keep the load within the ratings of the board, fuse, wiring and supply.
 4. **Ensure proper ventilation** for DC-DC converters under heavy load
 5. **Use appropriate wire gauge** for motor power (≥18 AWG for high-current motors)
 6. **Keep exposed conductors away from metal chassis** to prevent shorts

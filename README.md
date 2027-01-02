@@ -1,73 +1,95 @@
-![Project NUEVO — Navigation Unit for Education and Versatile Operations. Illustrated from the Rev. C PCB layout.](docs/images/nuevo.svg)
-
 # Project NUEVO
 
-Build a robot you can understand from the circuit board to the Python code. **NUEVO** pairs an Arduino Mega 2560 with a Raspberry Pi 5 on a custom controller board. You can inspect the robot in a browser, program it with ROS 2, or work directly on the firmware.
+**An integrated robotics platform for building, programming and testing autonomous robots.**
 
-**4 dedicated DC motor channels** with encoder feedback · **4 stepper motors** · **16 servos** through a PCA9685 module
+NUEVO combines a custom controller PCB, Arduino firmware, an interactive web dashboard and ROS 2. Run the same Python program in simulation and on your robot.
 
-[See student-built robots](https://pochihh.github.io/ucla-162-gallery/) · [Explore the hardware](hardware/README.md) · [Browse the documentation](docs/README.md)
+![NUEVO](docs/images/NUEVO.png)
 
-<!-- Photo P1. Replace this comment with the line below once the robot photo is available. Caption the actual board revision.
-![A complete NUEVO robot showing the controller, drive wheels and wiring](docs/images/robot-overview.jpg)
--->
+[Tutorials](#tutorials) · [Laptop simulator](docs/getting-started/laptop.md) · [Examples](programs/examples/README.md) · [Robot API](docs/reference/robot-api.md) · [Showcase](#showcase) · [Documentation](docs/README.md)
 
-## Where are you starting?
+## One board for the whole robot
 
-| I have… | First project | What you'll see |
-| --- | --- | --- |
-| **A laptop** | [Run the simulated robot](docs/getting-started/laptop.md) | A dashboard and a live ROS 2 topic in Docker, with no hardware required |
-| **An assembled robot** | [Connect without moving it](docs/getting-started/robot.md) | Live readings from the Mega and your first ROS 2 topic |
-| **Parts or a different chassis** | [Plan a build](docs/getting-started/build.md) | Which parts you need, how they connect and what to check before power-up |
+The NUEVO controller connects an Arduino Mega 2560 and a Raspberry Pi 5 on a single PCB.
 
-Teachers and mentors can use the [instructor checklist](docs/guides/instructors.md) to prepare a shared robot and decide when students are ready to test motion.
+![Controller assembly with power, stepper sockets and servos across the top, the Pi at lower left, the Mega underneath and DC motor drivers on the right.](docs/images/controller.png)
 
-## Hardware capabilities
+- **Power** — Onboard power distribution, battery monitoring and adjustable servo voltage.
+- **Motion** — 4 DC motors with quadrature encoders (two dual H-bridges), 4 stepper driver sockets and 16 servo channels (PCA9685).
+- **Controls** — 10 buttons, 5 LEDs and an addressable RGB LED. Buttons 3–10 share inputs with 8 limit switches.
+- **Qwiic sensors** — Separate I²C buses with 4 ports on the Mega and 2 on the Pi.
+- **Expansion** — Raspberry Pi 40-pin GPIO header, Arduino digital pins D13 and D31, and analog inputs A7–A13.
 
-| Interface | What you can connect or measure |
+[Rev. C PCB design](hardware/nuevo-board/rev-c/README.md) · [3D assembly](hardware/mechanical/README.md)
+
+## Interactive web dashboard
+
+The dashboard mirrors the PCB layout. Press a button on the board and watch it light up in the same spot on screen.
+
+![NUEVO dashboard with the power and stepper panels at the top, Pi and Arduino status at lower left, buttons in the center and motor channels on the right.](docs/images/dashboard.png)
+
+- **Live board checks** — Watch buttons and limit switches change, toggle LEDs and check battery and servo voltages.
+- **Actuator control** — Set motor speeds, move steppers and adjust servo angles from your browser.
+- **Motor tuning** — Adjust PID gains, plot speed and PWM output, and save measurements as CSV.
+- **Navigation** — See the robot’s path, [LiDAR scans](docs/guides/lidar.md#see-the-scan-on-the-dashboard) and tracked obstacles on a live map.
+
+## Integrated firmware, ROS 2 and simulation
+
+![The Raspberry Pi runs the ROS 2 robot, sensor, vision and bridge nodes. The bridge connects the browser dashboard to the Arduino Mega firmware, which controls the board’s motors and I/O.](docs/images/system_architecture.png)
+
+- **Motor control** — The [Mega firmware](firmware/README.md) reads encoders and controls wheel speed and position. Build it with default Arduino IDE settings.
+- **ROS 2** — The [Pi bridge](docs/reference/architecture.md) sends commands to the Mega and shares live readings with Python and the dashboard.
+- **Python programming** — Use the [Robot API](docs/reference/robot-api.md) in [main.py](programs/main.py) to drive, follow paths and navigate with LiDAR.
+- **Simulation** — Use the same [robot profile](robots/README.md) in the [laptop simulator](docs/getting-started/laptop.md) and [MuJoCo on Linux](simulation/mujoco/README.md). [Supported peripherals](programs/examples/README.md) vary by simulator.
+
+## Tutorials
+
+Already have an assembled robot? Start with the [connection guide](docs/getting-started/robot.md). No hardware yet? Try the [laptop simulator](docs/getting-started/laptop.md).
+
+| Tutorial | Goal |
 | --- | --- |
-| DC motors | 4 independent speed and direction outputs, each with a quadrature encoder input. The reference build uses [two external dual H-bridges](hardware/motor-drivers/README.md). |
-| Steppers | 4 driver interfaces, each with step, direction and enable signals |
-| Servos | 16 pulse-width modulation (PWM) outputs on an external PCA9685 module connected over I²C |
-| Switches and indicators | 2 user buttons, 8 inputs shared between buttons and limit switches, indicator LEDs and addressable RGB lighting |
-| Sensors and power | I²C expansion for devices such as an inertial measurement unit (IMU), plus battery, 5 V and servo supply monitoring |
-| Raspberry Pi 5 | Serial link to the Mega, web dashboard and ROS 2, with optional [camera](ros2_ws/host_camera/README.md) and [LiDAR](docs/guides/lidar.md) |
+| [1. Check board power](docs/tutorials/01-power.md) | Verify the rails and set servo voltage before fitting either computer. |
+| [2. Test the Arduino](docs/tutorials/02-arduino.md) | Test LEDs, buttons, encoders and actuators without the Pi. |
+| [3. Set up the Raspberry Pi](docs/tutorials/03-raspberry-pi.md) | Verify the serial port and build the ROS 2 image. |
+| [4. Connect the dashboard](docs/tutorials/04-dashboard.md) | Inspect live telemetry and a motor plot. |
+| [5. Your first ROS 2 program](docs/tutorials/05-first-ros2-program.md) | Make a button on the board say hello on your laptop. |
+| [6. Which way is forward?](docs/tutorials/06-wheels.md) | Fit the wheels, measure the robot and check each motor. |
+| [7. Drive to a tape mark](docs/tutorials/07-first-drive.md) | Check distance and turns against the robot's own estimate. |
+| [8. Give the robot a memory](docs/tutorials/08-state-machines.md) | Use an LED to trace a state machine and learn how the start button works. |
+| [9. Follow a route](docs/tutorials/09-navigation.md) | Start and cancel a route, then try navigation with optional LiDAR. |
+| [10. Drive to a station and wave](docs/tutorials/10-station-signal.md) | Combine a start signal, wheel motion and a servo arm. |
 
-The number of motors you can run at once depends on your drivers and power supply. Check the [build guide](docs/getting-started/build.md) before wiring them.
+Browse [13 runnable examples](programs/examples/README.md) and check which ones move hardware before running them.
 
-**Hardware status.** [Rev. C](hardware/nuevo-board/rev-c/README.md) is the current design and is awaiting assembled-board testing. [Rev. B](hardware/nuevo-board/rev-b/README.md) has its own drawings and pin tables. The reference build uses off-the-shelf motor drivers. A custom dual H-bridge is planned.
+## Explore the project
 
-## Follow one signal through the robot
-
-Watch **Uptime** on the dashboard. Every update has traveled from the Mega, across the board's serial connection, through the Pi and into your browser. A Python program can read that same measurement through ROS 2.
-
-![The Mega exchanges messages with the Pi bridge. The bridge shares the same readings with the browser and ROS 2 programs.](docs/images/architecture.svg)
-
-The Mega handles timing-sensitive work such as counting encoder pulses and regulating motors. The Pi can run a camera, plan a path or serve the dashboard while the Mega keeps those control loops running. A single bridge owns the serial connection, so the dashboard and a student program can observe the same robot together.
-
-[Trace the message in source code](docs/reference/architecture.md) · [Read a button and change an LED](programs/examples/02_buttons_leds.py) · [Explore path following](programs/examples/09_path_following.py)
-
-## Build on the platform
-
-The two-wheel robot is one example. Keep its controller and change the chassis, add a gripper or use just the sensing and communication layers for a bench project.
-
-<!-- Photo P7
-![An example sensor or manipulator and its connection to the NUEVO controller](docs/images/robot-expansion.jpg)
--->
-
-| Component | What you'll find |
+| Component | What you’ll find |
 | --- | --- |
-| [Hardware](hardware/README.md) | Controller revisions, motor drivers, CAD and component datasheets |
-| [Firmware](firmware/README.md) | Mega sketch, control loops, safety states and hardware tests |
-| [Communication](docs/reference/protocol/README.md) | Serial framing, [message types](docs/reference/protocol/TLV_TypeDefs.json) and [payload layouts](docs/reference/protocol/TLV_Payloads.md) |
-| [Web interface](nuevo_ui/README.md) | Browser controls, telemetry and the shared Python bridge |
-| [Student programs](programs/README.md) | Edit [main.py](programs/main.py) and run the [examples](programs/examples/README.md) |
-| [Robot profiles](robots/README.md) | Configure the differential drive and sensors for simulation and hardware |
-| [ROS 2 workspace](ros2_ws/README.md) | Robot API, sensor and vision nodes, and Docker setup |
-| [MuJoCo simulator](simulation/mujoco/README.md) | Test navigation with a virtual robot and LiDAR on a Linux desktop |
+| [Hardware](hardware/README.md) | PCB designs, schematics, motor drivers and CAD files |
+| [Firmware](firmware/README.md) | Mega sketch, control loops and bench tests |
+| [Serial protocol](docs/reference/protocol/README.md) | Mega–Pi message IDs and payloads |
+| [Web interface](nuevo_ui/README.md) | Dashboard controls, live plots and CSV recording |
+| [ROS 2 workspace](ros2_ws/README.md) | Bridge, sensor drivers, vision and robot nodes |
+| [Robot profiles](robots/README.md) | Drive geometry, motor channels and sensor settings |
+| [Python programs](programs/README.md) | Starter program, examples and diagnostics |
+| [Simulation](simulation/README.md) | Laptop setup and MuJoCo navigation tests |
+| [Project archive](archive/README.md) | Historical designs, programs and project notes |
 
-The [documentation archive](archive/README.md) contains earlier board pin tables, project plans and a snapshot of the course materials.
+## Showcase
 
-## Project origins
+Teams from UCLA’s Class of 2026 built these robots. Explore their projects in the [MAE 162 capstone gallery](https://pochihh.github.io/ucla-162-gallery/).
 
-NUEVO grew out of robotics teaching in UCLA's MAE 162 course. The [project gallery](https://pochihh.github.io/ucla-162-gallery/) showcases work by student teams. The platform guides here stand on their own. Instructors maintain the [course manuals](https://github.com/pochihh/162D-E_Manuals_2027) separately.
+[![Seven student-built robots with different grippers, arms and drive systems.](docs/images/student-robots.webp)](https://pochihh.github.io/ucla-162-gallery/)
+
+## Licensing
+
+NUEVO welcomes educational and commercial use.
+
+- **Software** — The [MIT License](LICENSE) covers NUEVO’s original code, firmware, examples and documentation.
+- **Hardware** — [CERN-OHL-P-2.0](hardware/LICENSE) covers NUEVO’s original schematics, PCB layouts and mechanical designs. See the [hardware notices](hardware/README.md#licensing) when sharing designs or distributing boards.
+
+Third-party materials retain their own licenses.
+
+---
+
+NUEVO stands for *Navigation Unit for Education and Versatile Operations*. [UCLA MAE 162 course manuals](https://github.com/pochihh/162D-E_Manuals_2027)

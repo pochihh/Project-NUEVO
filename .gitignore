@@ -216,6 +216,8 @@ get-docker.sh
 # Lab Documentation (generated/student-facing, not tracked)
 # ============================================
 ros2_ws/src/lab_docs/
+/docs/images/162E_Lab1.pptx
+/docs/images/robot_coordinates.pptx
 
 # ============================================
 # Project Specific

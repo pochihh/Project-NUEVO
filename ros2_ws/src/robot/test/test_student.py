@@ -325,6 +325,35 @@ class StudentTests(RobotTestCase):
             with self.assertRaisesRegex(RuntimeError, "scan"):
                 read()
 
+    def test_vision_distinguishes_missing_empty_and_stale_frames(self):
+        vision = self.robot.vision
+        vision.enable()
+        (on_frame,) = self.node.subscriptions["/vision/detections"]
+        self.assertFalse(vision.active())
+        with self.assertRaisesRegex(RuntimeError, "vision"):
+            vision.detections()
+        frame = SimpleNamespace(detections=[], image_width=640, image_height=480)
+        on_frame(frame)
+        self.assertTrue(vision.active())
+        self.assertEqual(vision.detections(), [])
+        self.assertFalse(vision.has_detection("cone"))
+        frame.detections.append(SimpleNamespace(
+            class_name="cone", confidence=0.9, x=10, y=20, width=12, height=34,
+            attribute_names=["color"], attribute_values=["orange"], attribute_scores=[0.8],
+        ))
+        on_frame(frame)
+        self.assertTrue(vision.has_detection("cone"))
+        self.assertFalse(vision.has_detection("cone", min_confidence=0.95))
+        self.assertEqual(vision.image_size(), (640, 480))
+        vision.detections("cone")[0]["attributes"].clear()
+        self.assertEqual(vision.attribute("cone", "color"), "orange")
+        vision._vision_last_time -= 5
+        self.assertFalse(vision.active())
+        with self.assertRaisesRegex(RuntimeError, "vision"):
+            vision.has_detection("cone")
+        with self.assertRaisesRegex(RuntimeError, "vision"):
+            vision.attribute("cone", "color")
+
     def test_power_returns_plain_values_when_available(self):
         self.assertIsNone(self.robot.system.power())
         readings = dict(battery_mv=12000, rail_5v_mv=4999, servo_rail_mv=6100)

@@ -157,6 +157,27 @@ class BridgeRuntimeTests(unittest.IsolatedAsyncioTestCase):
         finally:
             await runtime.stop()
 
+    async def test_idle_simulator_publishes_operator_taps_and_releases(self):
+        controller = _FakeRosController(None)
+        runtime = BridgeRuntime(
+            ros_controller_factory=lambda _: controller,
+            serial_manager_factory=MockSerialManager,
+        )
+        serial = runtime.serial_manager
+        serial.arduino.update(2.1)  # Finish simulated boot in IDLE.
+        await runtime.start()
+        try:
+            for button in (1, 2):
+                serial.mock_button_tap(Mock(button_mask=button))
+                await asyncio.sleep(0.4)
+                values = [m["data"]["buttonMask"] & 3 for m in controller.messages
+                          if m["topic"] == "io_input_state"]
+                self.assertIn(button, values)
+                self.assertEqual(values[-1], 0)
+                controller.messages.clear()
+        finally:
+            await runtime.stop()
+
     async def test_simulator_publishes_to_ros_without_a_browser(self):
         controller = _FakeRosController(None)
         runtime = BridgeRuntime(

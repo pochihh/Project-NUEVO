@@ -73,7 +73,7 @@ ros2 run robot robot --ros-args -p program:=examples/08_odometry.py
 ros2 topic echo /sys_state bridge_interfaces/msg/SystemState --once
 ```
 
-Expect a start pose near (0, 0, 90°), a final y near 200 mm, then state 1 (IDLE). A failure to start should leave the drive stopped. Use the [robot guide](../robots/README.md) to repeat with a different motor pair.
+When the first command prompts, [tap button 1 in a second simulator shell](../docs/getting-started/laptop.md#try-the-drive-buttons). Run the second command after the program exits. Expect a start pose near (0, 0, 90°), a final y near 200 mm, then state 1 (IDLE). A failure to start should leave the drive stopped. Use the [robot guide](../robots/README.md) to repeat with a different motor pair.
 
 ## 3 — Run just the planner tests
 
@@ -150,4 +150,4 @@ In the laptop terminal, run `docker compose stop`, then `docker compose up --wai
 
 ## 8 — Physical robot checks
 
-For physical hardware use the [Pi integration guide](../docs/ros2/integration_test.md). Review [new_example.py](../programs/diagnostics/new_example.py) before a supervised navigation test. It can move the robot. For external tracking, check the [Jetson setup](src/global_gps/README.md) and verify that the dashboard responds when a tag enters and leaves the camera view.
+For physical hardware use the [Pi integration guide](../docs/ros2/integration_test.md). Review [apf_navigation.py](../programs/diagnostics/apf_navigation.py) before a supervised navigation test. It can move the robot. For external tracking, check the [Jetson setup](src/global_gps/README.md) and verify that the dashboard responds when a tag enters and leaves the camera view.

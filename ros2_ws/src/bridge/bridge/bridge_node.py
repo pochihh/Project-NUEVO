@@ -128,6 +128,9 @@ class BridgeNode(Node):
             self.create_subscription(SensorMagCalCmd, "/sensor_mag_cal_cmd", self._on_sensor_mag_cal_cmd, qos)
             self.create_subscription(IOSetLed, "/io_set_led", self._on_io_set_led, qos)
             self.create_subscription(IOSetNeopixel, "/io_set_neopixel", self._on_io_set_neopixel, qos)
+            tap = getattr(runtime.serial_manager, "mock_button_tap", None)
+            if tap is not None:
+                self.create_subscription(IOInputState, "/mock/button_tap", tap, qos)
             self.create_service(SetFirmwareState, "/set_firmware_state", self._on_set_firmware_state)
             self.create_timer(0.005, self._drain_decoded_queue)
         else:

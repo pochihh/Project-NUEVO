@@ -7,7 +7,7 @@
 ## 1. Prepare the laptop
 
 1. Install and start [Docker Desktop](https://docs.docker.com/get-started/get-docker/) or use Docker Engine with the Compose plugin on Linux. Docker runs NUEVO and its tools together in a **container**. Python, Node.js and ROS 2 are included in the build.
-2. Download the project and extract the ZIP, or use a copy from your instructor. Open the [simulation folder](../../simulation/) inside the project. It contains `compose.yaml` and the `mujoco` folder.
+2. [Fork NUEVO and clone your fork](../guides/git.md) to keep your work. For a temporary test, you can also extract the project ZIP. Open the [simulation folder](../../simulation/) inside the project. It contains `compose.yaml` and the `mujoco` folder.
 3. Open a terminal there. On Windows, right-click in the folder and choose **Open in Terminal**. On macOS or Linux you can type `cd` followed by a space, drag the folder into Terminal and press Enter. Run each command below by pasting it and pressing Enter.
 
 **Laptop terminal** · Check that Compose prints a version and Docker lists its containers. An empty list with column headings is fine.
@@ -43,7 +43,7 @@ The first build needs internet access and can take several minutes. Docker build
 docker compose exec ros2_runtime bash
 ```
 
-**Inside Docker** · The prompt changes. List the programs, called **nodes**, then listen to a named stream of messages, called a **topic**.
+**Inside Docker** · The prompt changes. List the programs, called **nodes**, then listen to a named stream of messages, called a [topic](../../ros2_ws/README.md).
 
 ```sh
 ros2 node list
@@ -70,6 +70,30 @@ Edit `programs/main.py` on your laptop and rerun the command. To try a separate 
 ros2 run robot robot --ros-args -p program:=examples/01_hello_robot.py
 ```
 
+### Try the drive buttons
+
+Use two shells in the **laptop simulator**. In the first, run the [odometry example](../../programs/examples/08_odometry.py).
+
+```sh
+ros2 run robot robot --ros-args -p program:=examples/08_odometry.py
+```
+
+Wait for **IDLE**. In the second shell, simulate a tap of button 1. The mock releases it automatically after 0.3 seconds.
+
+```sh
+ros2 topic pub --once /mock/button_tap bridge_interfaces/msg/IOInputState '{button_mask: 1}'
+```
+
+After the countdown, expect a 200 mm virtual drive. To interrupt this blocking drive, press **Ctrl+C** in the first shell.
+
+To practise cancelling a path with a button, launch [example 09](../../programs/examples/09_path_following.py) in the first shell.
+
+```sh
+ros2 run robot robot --ros-args -p program:=examples/09_path_following.py
+```
+
+Send the same start tap from the second shell. After `MOVING`, repeat the tap command with `button_mask: 2`. Expect `Cancelled by button 2.` Only the laptop mock listens to this topic. The other simulated buttons continue to change randomly.
+
 Type `exit` in each shell to return to the laptop. The dashboard stays available.
 
 ## 6. Stop and come back
@@ -93,4 +117,4 @@ Next time use `docker compose up --wait` in `simulation/`. The simulated clock s
 | `ros2` command missing | Repeat the `docker compose exec` step. ROS 2 commands run inside the container. |
 | No readings | Wait a few seconds, repeat `ros2 node list` and check [troubleshooting](../ros2/troubleshooting.md). Avoid starting another bridge. |
 
-**Next** · [Trace the clock through the system](../reference/architecture.md), [explore other topics](../../ros2_ws/README.md) or [connect to an assembled robot](robot.md). For web development only, there is a [standalone demo](../../nuevo_ui/README.md#standalone-laptop-demo).
+**Next** · [Write your own program](../../programs/README.md), [trace the clock through the system](../reference/architecture.md) or [connect to an assembled robot](robot.md). For web development only, there is a [standalone demo](../../nuevo_ui/README.md#standalone-laptop-demo).

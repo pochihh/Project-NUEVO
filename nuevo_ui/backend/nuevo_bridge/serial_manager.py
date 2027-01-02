@@ -590,7 +590,8 @@ class _ArduinoSim:
         self.rail5v_mv  = 5000.0 + random.gauss(5, 2)
 
         if random.random() < dt * 0.5:
-            btn = random.randint(0, 9)
+            # Buttons 1 and 2 are operator controls, including while idle.
+            btn = random.randint(2, 9)
             self.button_mask ^= (1 << btn)
 
         self.loop_avg_us = int(420 + random.gauss(0, 15))
@@ -651,6 +652,7 @@ class MockSerialManager:
 
         self._decoded_message_sink = None
         self.arduino = _ArduinoSim(drive)
+        self._button_tap = (0, 0.0)
 
         self.stats = {
             "connected": True,
@@ -1097,10 +1099,14 @@ class MockSerialManager:
         p.timestamp = a.uptime_us & 0xFFFFFFFF
         self._emit(SENSOR_ULTRASONIC_ALL, p)
 
+    def mock_button_tap(self, msg):
+        self._button_tap = (msg.button_mask & 3, time.monotonic() + 0.3)
+
     def _gen_io_input_state(self):
         a = self.arduino
         p = PayloadIOInputState()
-        p.buttonMask = a.button_mask
+        mask, until = self._button_tap
+        p.buttonMask = a.button_mask | (mask if time.monotonic() < until else 0)
         p.limitMask = a.limit_mask
         p.timestamp = (a.uptime_us // 1000) & 0xFFFFFFFF
         self._emit(IO_INPUT_STATE, p)
@@ -1162,11 +1168,13 @@ class MockSerialManager:
             if self._tick % power_div == 0:
                 self._gen_sys_power()
 
+            if state in (_SYS_IDLE, _SYS_RUNNING) and self._tick % self._TICK_RUNTIME_FAST == 0:
+                self._gen_io_input_state()
+
             if state == _SYS_RUNNING:
                 if self._tick % self._TICK_RUNTIME_FAST == 0:
                     self._gen_dc_status_all()
                     self._gen_step_status_all()
-                    self._gen_io_input_state()
                     self._gen_sensor_imu()
                     if MOCK_ODOMETRY_ENABLED:
                         self._gen_sensor_kinematics()

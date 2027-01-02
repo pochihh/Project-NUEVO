@@ -24,32 +24,32 @@ def _make_imu(module, *, mag_calibrated: bool, mag_x: float, mag_y: float):
 
 class OrientationSensorFusionTests(RobotTestCase):
     def test_initial_fused_orientation_is_initial_theta_degrees(self) -> None:
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), 90.0, places=6)
+        self.assertAlmostEqual(math.degrees(self.robot.odometry._fused_theta), 90.0, places=6)
 
     def test_uncalibrated_ahrs_does_not_affect_fused_theta(self) -> None:
         self.robot.imu._on_imu(_make_imu(self.mod, mag_calibrated=False, mag_x=1.0, mag_y=0.0))
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=math.radians(45.0)))
 
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), 45.0, places=6)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], 45.0, places=6)
 
     def test_no_imu_message_fused_theta_equals_odometry(self) -> None:
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=math.radians(30.0)))
 
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), 30.0, places=6)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], 30.0, places=6)
 
     def test_ahrs_heading_east_is_zero(self) -> None:
         self.robot.imu._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=1.0, mag_y=0.0))
         self.robot.odometry.set_orientation_fusion_alpha(1.0)
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), 0.0, places=6)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], 0.0, places=6)
 
     def test_ahrs_heading_north_is_90_degrees(self) -> None:
         self.robot.imu._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
         self.robot.odometry.set_orientation_fusion_alpha(1.0)
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), 90.0, places=6)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], 90.0, places=6)
 
     def test_ahrs_heading_west_is_180_degrees(self) -> None:
         self.robot.imu._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=-1.0, mag_y=0.0))
@@ -57,7 +57,7 @@ class OrientationSensorFusionTests(RobotTestCase):
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
         self.assertAlmostEqual(
-            abs(self.robot.imu._get_fused_orientation()), 180.0, places=6
+            abs(self.robot.navigation.pose()[2]), 180.0, places=6
         )
 
     def test_ahrs_heading_south_is_minus_90_degrees(self) -> None:
@@ -65,7 +65,22 @@ class OrientationSensorFusionTests(RobotTestCase):
         self.robot.odometry.set_orientation_fusion_alpha(1.0)
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), -90.0, places=6)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], -90.0, places=6)
+
+    def test_imu_freshness_controls_both_raw_heading_and_fusion(self):
+        imu = self.robot.imu
+        imu._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0, mag_y=1))
+        self.assertTrue(imu.active())
+        self.assertAlmostEqual(imu.heading_deg(), 90)
+        self.robot.odometry.set_orientation_fusion_alpha(1)
+        imu._imu_time -= 5
+        self.assertFalse(imu.active())
+        with self.assertRaisesRegex(RuntimeError, "IMU"):
+            imu.heading_deg()
+        self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=math.radians(20)))
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], 20)
+        imu._on_imu(_make_imu(self.mod, mag_calibrated=False, mag_x=1, mag_y=0))
+        self.assertFalse(imu.active())
 
     def test_alpha_zero_means_pure_odometry(self) -> None:
         self.robot.odometry.set_orientation_fusion_alpha(0.0)
@@ -74,7 +89,7 @@ class OrientationSensorFusionTests(RobotTestCase):
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=odom_theta))
 
         self.assertAlmostEqual(
-            self.robot.imu._get_fused_orientation(), math.degrees(odom_theta), places=6
+            self.robot.navigation.pose()[2], math.degrees(odom_theta), places=6
         )
 
     def test_alpha_one_means_pure_ahrs(self) -> None:
@@ -84,7 +99,7 @@ class OrientationSensorFusionTests(RobotTestCase):
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
         self.assertAlmostEqual(
-            self.robot.imu._get_fused_orientation(), math.degrees(mag_heading), places=6
+            self.robot.navigation.pose()[2], math.degrees(mag_heading), places=6
         )
 
     def test_blend_formula_with_explicit_alpha(self) -> None:
@@ -101,7 +116,7 @@ class OrientationSensorFusionTests(RobotTestCase):
             math.cos(mag_heading - odom_theta),
         )
         expected_deg = math.degrees(odom_theta + alpha * diff)
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), expected_deg, places=6)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], expected_deg, places=6)
 
     def test_angle_wrap_ahrs_near_plus_pi_odom_near_minus_pi(self) -> None:
         alpha = 0.5
@@ -123,9 +138,9 @@ class OrientationSensorFusionTests(RobotTestCase):
             math.cos(mag_rad - odom_rad),
         )
         expected_deg = math.degrees(odom_rad + alpha * diff)
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), expected_deg, places=5)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], expected_deg, places=5)
 
-        correction = self.robot.imu._get_fused_orientation() - odom_deg
+        correction = self.robot.navigation.pose()[2] - odom_deg
         self.assertLess(abs(correction), 20.0)
 
     def test_angle_wrap_ahrs_near_minus_pi_odom_near_plus_pi(self) -> None:
@@ -146,9 +161,9 @@ class OrientationSensorFusionTests(RobotTestCase):
             math.cos(mag_rad - odom_rad),
         )
         expected_deg = math.degrees(odom_rad + alpha * diff)
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), expected_deg, places=5)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], expected_deg, places=5)
 
-        correction = self.robot.imu._get_fused_orientation() - math.degrees(odom_rad)
+        correction = self.robot.navigation.pose()[2] - math.degrees(odom_rad)
         self.assertLess(abs(correction), 20.0)
 
     def test_no_wrap_artifact_when_headings_agree(self) -> None:
@@ -162,7 +177,7 @@ class OrientationSensorFusionTests(RobotTestCase):
         ))
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=theta))
 
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), 45.0, places=5)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], 45.0, places=5)
 
     def test_latest_imu_message_takes_precedence(self) -> None:
         self.robot.odometry.set_orientation_fusion_alpha(1.0)
@@ -171,41 +186,41 @@ class OrientationSensorFusionTests(RobotTestCase):
         self.robot.imu._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), 90.0, places=6)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], 90.0, places=6)
 
     def test_recalibration_replaces_stale_ahrs_heading(self) -> None:
         self.robot.odometry.set_orientation_fusion_alpha(0.5)
 
         self.robot.imu._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=1.0, mag_y=0.0))
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=0.0))
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), 0.0, places=5)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], 0.0, places=5)
 
         self.robot.imu._on_imu(_make_imu(self.mod, mag_calibrated=False, mag_x=0.0, mag_y=1.0))
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=math.radians(60.0)))
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), 60.0, places=5)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], 60.0, places=5)
 
         self.robot.imu._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=math.radians(60.0)))
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), 75.0, places=5)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], 75.0, places=5)
 
     def test_kinematics_callback_sets_pose_event(self) -> None:
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=0.0))
         x, y, theta = self.robot.odometry._pose
         self.assertAlmostEqual(theta, 0.0, places=6)
 
-    def test_navigation_uses_fused_heading_after_first_gps_fix(self) -> None:
+    def test_navigation_heading_is_independent_of_gps_availability(self) -> None:
         self.robot.odometry.set_orientation_fusion_alpha(0.5)
         self.robot.imu._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
         odometry = make_kinematics(self.mod, theta=math.radians(20.0))
         self.robot.odometry._on_kinematics(odometry)
 
-        self.assertAlmostEqual(self.robot.imu._get_fused_orientation(), 55.0)
-        self.assertAlmostEqual(self.robot.odometry._get_pose()[2], 20.0)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], 55.0)
+        self.assertAlmostEqual(self.robot.imu.heading_deg(), 90.0)
 
         self.robot.gps._on_tag_detections(make_tag(self.mod, x_m=0.1, y_m=0.2))
         self.robot.odometry._on_kinematics(odometry)
-        self.assertAlmostEqual(self.robot.odometry._get_pose()[2], 55.0)
-        self.assertAlmostEqual(self.robot.odometry._get_odometry_pose()[2], 20.0)
+        self.assertAlmostEqual(self.robot.navigation.pose()[2], 55.0)
+        self.assertAlmostEqual(self.robot.odometry.pose()[2], 20.0)
 
     def test_alpha_above_one_is_clamped_to_one(self) -> None:
         self.robot.odometry.set_orientation_fusion_alpha(5.0)
@@ -226,7 +241,7 @@ class OrientationSensorFusionTests(RobotTestCase):
         self.robot.imu._on_imu(_make_imu(self.mod, mag_calibrated=True, mag_x=0.0, mag_y=1.0))
         self.robot.odometry._on_kinematics(make_kinematics(self.mod, theta=0.0))
 
-        result = self.robot.imu._get_fused_orientation()
+        result = self.robot.navigation.pose()[2]
         self.assertGreater(result, 2.0)
         self.assertAlmostEqual(result, 90.0, places=5)
 
@@ -255,8 +270,8 @@ class FusedPurePursuitTests(RobotTestCase):
         self.node = FakeNode()
 
     def _velocity_from_fused(self, robot) -> tuple[float, float]:
-        x, y, _ = robot.odometry._get_pose()
-        theta_rad = math.radians(robot.imu._get_fused_orientation())
+        x, y, heading = robot.navigation.pose()
+        theta_rad = math.radians(heading)
         return self.PLANNER.compute_velocity(
             pose=(x, y, theta_rad),
             waypoints=self.WAYPOINTS_NORTH,
@@ -332,7 +347,7 @@ class FusedPurePursuitTests(RobotTestCase):
             )
             robot.odometry.set_orientation_fusion_alpha(alpha)
             robot.odometry._on_kinematics(make_kinematics(self.mod, theta=0.0))
-            headings.append(robot.imu._get_fused_orientation())
+            headings.append(robot.navigation.pose()[2])
 
         self.assertTrue(all(a <= b for a, b in zip(headings, headings[1:])))
         self.assertAlmostEqual(headings[0], 0.0, places=5)

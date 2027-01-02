@@ -26,7 +26,6 @@ def run(robot: Robot) -> None:
     )
     robot.system.start()
     robot.odometry.reset()
-    robot.lidar.start_lidar_world_publisher()
     deadline = time.monotonic() + 30
     while robot.ok():
         x, y, heading = robot.navigation.pose()
@@ -38,7 +37,7 @@ def run(robot: Robot) -> None:
             raise TimeoutError("Could not reach the goal in 30 seconds.")
         if not robot.lidar.active():
             raise RuntimeError("Navigation requires live LiDAR.")
-        tracks = robot.lidar.get_obstacle_tracks(include_unconfirmed=True)
+        tracks = robot.lidar.obstacle_tracks(include_unconfirmed=True)
         obstacles = np.asarray([(t["x"], t["y"], t["radius"]) for t in tracks]).reshape(-1, 3)
         v, w = planner.navigate_to_goal((x, y, math.radians(heading)), GOAL_MM, obstacles)
         robot.drive.set_velocity(v, math.degrees(w))

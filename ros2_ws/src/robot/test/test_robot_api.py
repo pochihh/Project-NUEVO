@@ -376,7 +376,7 @@ class RobotApiTests(RobotTestCase):
         sent_commands: list[tuple[float, float]] = []
 
         self.robot.odometry._get_pose_mm = lambda: (10.0, 20.0, math.pi / 2.0)
-        self.robot.lidar.get_obstacle_tracks = lambda include_unconfirmed=False: [
+        self.robot.lidar.obstacle_tracks = lambda include_unconfirmed=False: [
             {"id": 7, "x": 10.0, "y": 120.0, "radius": 75.0, "hits": 3}
         ]
         self.robot.drive._send_body_velocity_mm = lambda linear, angular: sent_commands.append(
@@ -512,20 +512,22 @@ class RobotApiTests(RobotTestCase):
         self.assertEqual(active_msg.y, 180.0)
         self.assertFalse(clear_msg.active)
 
-    def test_publish_lidar_world_projects_robot_frame_obstacles(self) -> None:
-        publisher = FakePublisher("/lidar_world_points")
-        self.robot.lidar._lidar_world_pub = publisher
-        self.robot.lidar._obstacles_mm = np.array([[100.0, 0.0], [0.0, 100.0]], dtype=float)
+    def test_scan_publishes_world_points_without_starting_motion(self) -> None:
+        publisher = self.node.publishers["/lidar_world_points"]
+        (on_scan,) = self.node.subscriptions["/scan"]
         self.robot.odometry._fused_x_mm = 10.0
         self.robot.odometry._fused_y_mm = 20.0
         self.robot.odometry._fused_theta = math.pi / 2.0
 
-        self.robot.lidar._publish_lidar_world()
+        on_scan(types.SimpleNamespace(
+            angle_min=0, angle_increment=math.pi / 2, range_min=0.05, range_max=10,
+            ranges=[0.2, 0.2, math.inf, 0.08, 7],
+        ))
 
         self.assertEqual(len(publisher.published), 1)
         msg = publisher.published[0]
-        np.testing.assert_allclose(msg.xs, [10.0, -90.0])
-        np.testing.assert_allclose(msg.ys, [120.0, 20.0])
+        np.testing.assert_allclose(msg.xs, [10.0, -190.0])
+        np.testing.assert_allclose(msg.ys, [220.0, 20.0])
         self.assertEqual(msg.robot_x, 10.0)
         self.assertEqual(msg.robot_y, 20.0)
         self.assertEqual(msg.robot_theta, math.pi / 2.0)
@@ -533,7 +535,7 @@ class RobotApiTests(RobotTestCase):
     def test_publish_obstacle_tracks_emits_confirmed_tracks_only(self) -> None:
         publisher = FakePublisher("/obstacle_tracks")
         self.robot._ros.obstacle_tracks = publisher
-        self.robot.lidar.get_obstacle_tracks = lambda include_unconfirmed=False: [
+        self.robot.lidar.obstacle_tracks = lambda include_unconfirmed=False: [
             {"id": 2, "x": 300.0, "y": 50.0, "radius": 75.0, "hits": 2}
         ]
 

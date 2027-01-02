@@ -29,7 +29,7 @@ class PositionFusionRuntimeTests(RobotTestCase):
         # Exhausting the readings fails immediately if the demo drives too far.
         samples = iter(distances)
 
-        def update_pose(timeout):
+        def update_pose(timeout_s):
             y = next(samples)
             if gps_at is not None and y >= gps_at:
                 self.robot.gps._on_tag_detections(make_tag(self.mod, x_m=0, y_m=y / 1000))

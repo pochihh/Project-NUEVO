@@ -90,7 +90,7 @@ def _drive_straight(robot: Robot, rec: _Record) -> None:
     while True:
         if time.monotonic() >= deadline:
             raise TimeoutError("Position test exceeded its drive time limit.")
-        robot.odometry.wait_for_pose_update(timeout=period * 2)
+        robot.odometry.wait_for_pose_update(timeout_s=period * 2)
 
         odom_x, odom_y, _ = robot.odometry.pose()
 

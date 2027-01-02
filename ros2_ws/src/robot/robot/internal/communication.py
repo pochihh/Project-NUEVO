@@ -79,6 +79,9 @@ class Communication:
 
         sensors = robot.config.sensors
         if sensors.lidar.enabled:
+            self.lidar_world = node.create_publisher(
+                msg.LidarWorldPoints, "/lidar_world_points", self._scan_qos
+            )
             node.create_subscription(LaserScan, "/scan", robot.lidar._on_lidar, self._scan_qos)
         if sensors.imu.enabled:
             node.create_subscription(msg.SensorImu, "/sensor_imu", robot.imu._on_imu, 10)
@@ -92,9 +95,6 @@ class Communication:
             self._vision_subscription = self.node.create_subscription(
                 msg.VisionDetectionArray, "/vision/detections", callback, 10
             )
-
-    def lidar_world_publisher(self, topic):
-        return self.node.create_publisher(msg.LidarWorldPoints, topic, self._scan_qos)
 
     @staticmethod
     def ok():

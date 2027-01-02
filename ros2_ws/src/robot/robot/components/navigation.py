@@ -113,7 +113,7 @@ class Navigation(Component):
                 raise RuntimeError("Obstacle avoidance requires live /scan data.")
 
         if not self._robot.odometry._pose_time:
-            self._robot.odometry.wait_for_pose_update(timeout=min(timeout_s, 1.0))
+            self._robot.odometry.wait_for_pose_update(timeout_s=min(timeout_s, 1.0))
         check()
         try:
             handle = command(*args, blocking=False, **options)
@@ -127,7 +127,7 @@ class Navigation(Component):
             self._robot.drive._stop()
             raise
 
-    def get_virtual_target(self) -> tuple[float, float] | None:
+    def _get_virtual_target(self) -> tuple[float, float] | None:
         with self._lock:
             target = self._virtual_target_mm
         if target is None:

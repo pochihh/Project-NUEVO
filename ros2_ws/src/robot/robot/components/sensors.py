@@ -15,10 +15,7 @@ from bridge_interfaces.msg import (
 from sensor_msgs.msg import LaserScan
 
 from robot.algorithms.obstacle_tracking import ObstacleTracker
-from robot.internal.hardware import (
-    require_finite_float,
-    require_positive_float,
-)
+from robot.internal.hardware import require_finite_float
 
 from . import Component
 
@@ -26,39 +23,45 @@ from . import Component
 class IMU(Component):
     def __init__(self, robot):
         super().__init__(robot)
-        self._imu: SensorImu = None
+        self._imu: SensorImu | None = None
         self._ahrs_heading: float | None = None
+        self._imu_time = 0.0
+
+    def active(self) -> bool:
+        """A calibrated heading has arrived within the last second."""
+        with self._lock:
+            return self._fresh_heading() is not None
 
     def heading_deg(self) -> float:
-        self._robot.odometry._require_pose()
-        return self._get_fused_orientation()
+        """Return calibrated AHRS yaw in degrees, independent of wheel odometry."""
+        with self._lock:
+            heading = self._fresh_heading()
+        if heading is None:
+            raise RuntimeError("No recent calibrated IMU heading. Check /sensor_imu.")
+        return math.degrees(heading)
+
+    def _fresh_heading(self) -> float | None:
+        if time.monotonic() - self._imu_time >= 1.0:
+            return None
+        return self._ahrs_heading
 
     def _on_imu(self, msg: SensorImu) -> None:
+        heading = None
+        if msg.mag_calibrated:
+            w, x, y, z = msg.quat_w, msg.quat_x, msg.quat_y, msg.quat_z
+            norm_squared = w * w + x * x + y * y + z * z
+            if math.isfinite(norm_squared) and norm_squared > 0:
+                heading = math.atan2(
+                    2 * (w * z + x * y), norm_squared - 2 * (y * y + z * z)
+                )
         with self._lock:
             self._imu = msg
-            if msg.mag_calibrated:
-                # The AHRS uses north-west-up coordinates and ZYX Euler angles.
-                qw = float(msg.quat_w)
-                qx = float(msg.quat_x)
-                qy = float(msg.quat_y)
-                qz = float(msg.quat_z)
-                yaw = math.atan2(
-                    2.0 * (qw * qz + qx * qy),
-                    1.0 - 2.0 * (qy * qy + qz * qz),
-                )
-                self._ahrs_heading = yaw
-            else:
-                # Discard the last heading when calibration is lost.
-                self._ahrs_heading = None
+            self._ahrs_heading = heading
+            self._imu_time = time.monotonic()
 
-    def get_imu(self) -> SensorImu:
-        """Return cached IMU state (quaternion, accel, gyro, magnetometer)."""
+    def _get_imu(self) -> SensorImu | None:
         with self._lock:
             return self._imu
-
-    def _get_fused_orientation(self) -> float:
-        with self._lock:
-            return math.degrees(self._robot.odometry._fused_theta)
 
 
 class GPS(Component):
@@ -69,10 +72,27 @@ class GPS(Component):
         self._gps_last_time: float = 0.0
         self._gps_timeout_s: float = 1.0
 
+    def active(self) -> bool:
+        with self._lock:
+            return self._has_fix()
+
+    def position(self) -> tuple[float, float]:
+        """Return the latest tag fix in world mm, corrected for the sensor mount."""
+        with self._lock:
+            if not self._has_fix():
+                raise RuntimeError("No recent GPS fix for the configured tag.")
+            return self._gps_x_mm, self._gps_y_mm
+
+    def _has_fix(self) -> bool:
+        return (
+            self._gps_last_time > 0
+            and time.monotonic() - self._gps_last_time < self._gps_timeout_s
+        )
+
     def _on_tag_detections(self, msg: TagDetectionArray) -> None:
         mount = self._robot.config.sensors.gps
         for det in msg.detections:
-            if det.tag_id != mount.tag_id:
+            if det.tag_id != mount.tag_id or not (math.isfinite(det.x) and math.isfinite(det.y)):
                 continue
             with self._lock:
                 theta = self._robot.odometry._fused_theta
@@ -81,14 +101,6 @@ class GPS(Component):
                 self._gps_y_mm = float(det.y) * 1000 - (mount.x_mm * s + mount.y_mm * c)
                 self._gps_last_time = time.monotonic()
             break
-
-    def active(self) -> bool:
-        """Return True if a GPS fix for the tracked tag arrived within the staleness window."""
-        with self._lock:
-            return (
-                self._gps_last_time > 0.0
-                and (time.monotonic() - self._gps_last_time) < self._gps_timeout_s
-            )
 
 
 class Lidar(Component):
@@ -105,8 +117,6 @@ class Lidar(Component):
 
     def __init__(self, robot):
         super().__init__(robot)
-        self._lidar_world_pub = None
-        self._lidar_world_timer = None
         self._obstacle_tracker = ObstacleTracker(
             cluster_neighbor_mm=self.OBSTACLE_TRACK_CLUSTER_NEIGHBOR_MM,
             cluster_min_points=self.OBSTACLE_TRACK_CLUSTER_MIN_POINTS,
@@ -126,9 +136,32 @@ class Lidar(Component):
         return self._scan_time > 0 and time.monotonic() - self._scan_time < 1.0
 
     def points(self) -> list[tuple[float, float]]:
+        self._require_scan()
+        return self._get_obstacles()
+
+    def obstacle_tracks(
+        self, include_unconfirmed: bool = False
+    ) -> list[dict[str, float | int]]:
+        """Return tracked obstacle disks in world frame."""
+        self._require_scan()
+        tracks = self._obstacle_tracker.get_tracks(
+            time.monotonic(),
+            include_unconfirmed=include_unconfirmed,
+        )
+        return [
+            {
+                "id": int(track.track_id),
+                "x": float(track.x_mm),
+                "y": float(track.y_mm),
+                "radius": float(track.radius_mm),
+                "hits": int(track.hit_count),
+            }
+            for track in tracks
+        ]
+
+    def _require_scan(self) -> None:
         if not self.active():
             raise RuntimeError("No recent /scan. Check LiDAR and the robot profile.")
-        return self._get_obstacles()
 
     def _set_obstacles(self, obstacles: list[tuple[float, float]]) -> None:
         converted = np.float64(
@@ -184,7 +217,7 @@ class Lidar(Component):
         max_count: int,
     ) -> np.ndarray:
         x_mm, y_mm, _theta_rad = pose_mm
-        tracks = self.get_obstacle_tracks(include_unconfirmed=False)
+        tracks = self.obstacle_tracks(include_unconfirmed=False)
         if not tracks:
             return np.empty((0, 3), dtype=float)
 
@@ -230,8 +263,12 @@ class Lidar(Component):
         with self._lock:
             self._scan_time = time.monotonic()
             self._obstacles_mm = points
+
+        pose = self._robot.odometry._get_pose_mm()
+        world_points = self._obstacles_robot_to_world_mm(points, pose)
+        self._publish_lidar_world(world_points, pose)
         if self._robot.system._started:
-            self._update_obstacle_tracks(points)
+            self._update_obstacle_tracks(points, world_points)
 
     def _obstacles_robot_to_world_mm(
         self,
@@ -249,32 +286,20 @@ class Lidar(Component):
         wy = y_mm + obstacles[:, 0] * sin_t + obstacles[:, 1] * cos_t
         return np.column_stack((wx, wy))
 
-    def _update_obstacle_tracks(self, robot_obstacles_mm: np.ndarray) -> None:
-        robot_points = np.asarray(robot_obstacles_mm, dtype=float)
-        if robot_points.ndim != 2 or robot_points.shape[0] == 0:
-            world_points = np.empty((0, 2), dtype=float)
-        else:
-            distances = np.linalg.norm(robot_points, axis=1)
-            in_range = distances <= float(self.OBSTACLE_TRACK_INPUT_RANGE_MM)
-            filtered = robot_points[in_range]
+    def _update_obstacle_tracks(self, robot_points: np.ndarray, world_points: np.ndarray) -> None:
+        distances = np.linalg.norm(robot_points, axis=1)
+        nearby = np.flatnonzero(distances <= self.OBSTACLE_TRACK_INPUT_RANGE_MM)
+        if nearby.size > self.OBSTACLE_TRACK_MAX_INPUT_POINTS:
+            nearest = np.argsort(distances[nearby])[: self.OBSTACLE_TRACK_MAX_INPUT_POINTS]
+            nearby = nearby[nearest]
 
-            if filtered.shape[0] > int(self.OBSTACLE_TRACK_MAX_INPUT_POINTS):
-                nearest = np.argsort(np.linalg.norm(filtered, axis=1))[
-                    : int(self.OBSTACLE_TRACK_MAX_INPUT_POINTS)
-                ]
-                filtered = filtered[nearest]
-
-            world_points = self._obstacles_robot_to_world_mm(
-                filtered, self._robot.odometry._get_pose_mm()
-            )
-
-        tracks = self._obstacle_tracker.update(world_points, time.monotonic())
+        tracks = self._obstacle_tracker.update(world_points[nearby], time.monotonic())
         with self._lock:
             self._obstacle_tracks = list(tracks)
         self._publish_obstacle_tracks()
 
     def _publish_obstacle_tracks(self) -> None:
-        tracks = self.get_obstacle_tracks(include_unconfirmed=False)
+        tracks = self.obstacle_tracks(include_unconfirmed=False)
         msg = TrackedObstacleArray()
         msg.header.stamp = self._ros.node.get_clock().now().to_msg()
         for track in tracks:
@@ -286,64 +311,12 @@ class Lidar(Component):
             msg.obstacles.append(item)
         self._ros.obstacle_tracks.publish(msg)
 
-    def start_lidar_world_publisher(
-        self,
-        topic: str = "/lidar_world_points",
-        hz: float = 10.0,
+    def _publish_lidar_world(
+        self, world_points: np.ndarray, pose: tuple[float, float, float]
     ) -> None:
-        """Publish world-frame LiDAR points on a ROS timer. Repeated calls replace the timer."""
-        hz = require_positive_float("hz", hz)
-        self.stop_lidar_world_publisher()
-        self._lidar_world_pub = self._ros.lidar_world_publisher(topic)
-        self._lidar_world_timer = self._ros.node.create_timer(1.0 / hz, self._publish_lidar_world)
-
-    def stop_lidar_world_publisher(self) -> None:
-        """Cancel the lidar world-frame publisher started by start_lidar_world_publisher."""
-        if self._lidar_world_timer is not None:
-            self._lidar_world_timer.cancel()
-            self._ros.node.destroy_timer(self._lidar_world_timer)
-            self._lidar_world_timer = None
-        if self._lidar_world_pub is not None:
-            self._ros.node.destroy_publisher(self._lidar_world_pub)
-            self._lidar_world_pub = None
-
-    def _publish_lidar_world(self) -> None:
-        with self._lock:
-            obstacles = self._obstacles_mm.copy() if self._obstacles_mm is not None else None
-            fx = self._robot.odometry._fused_x_mm
-            fy = self._robot.odometry._fused_y_mm
-            ftheta = self._robot.odometry._fused_theta
-
-        pub = self._lidar_world_pub
-        if pub is None or obstacles is None or len(obstacles) == 0:
-            return
-
-        world_obstacles = self._obstacles_robot_to_world_mm(obstacles, (fx, fy, ftheta))
-
         msg = LidarWorldPoints()
         msg.header.stamp = self._ros.node.get_clock().now().to_msg()
-        msg.xs = world_obstacles[:, 0].tolist()
-        msg.ys = world_obstacles[:, 1].tolist()
-        msg.robot_x = float(fx)
-        msg.robot_y = float(fy)
-        msg.robot_theta = float(ftheta)
-        pub.publish(msg)
-
-    def get_obstacle_tracks(
-        self, include_unconfirmed: bool = False
-    ) -> list[dict[str, float | int]]:
-        """Return tracked obstacle disks in world frame."""
-        tracks = self._obstacle_tracker.get_tracks(
-            time.monotonic(),
-            include_unconfirmed=include_unconfirmed,
-        )
-        return [
-            {
-                "id": int(track.track_id),
-                "x": float(track.x_mm),
-                "y": float(track.y_mm),
-                "radius": float(track.radius_mm),
-                "hits": int(track.hit_count),
-            }
-            for track in tracks
-        ]
+        msg.xs = world_points[:, 0].tolist()
+        msg.ys = world_points[:, 1].tolist()
+        msg.robot_x, msg.robot_y, msg.robot_theta = map(float, pose)
+        self._ros.lidar_world.publish(msg)

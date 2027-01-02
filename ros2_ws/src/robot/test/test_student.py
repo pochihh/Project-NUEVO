@@ -1,3 +1,4 @@
+import math
 import os
 import runpy
 import tempfile
@@ -8,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from robot_fakes import FakeNode, RobotTestCase
+from robot_fakes import FakeNode, RobotTestCase, make_kinematics, make_tag
 
 from robot import config as profile
 
@@ -126,7 +127,8 @@ class StudentTests(RobotTestCase):
         return True
 
     def assert_passive(self):
-        self.assertFalse([p.topic for p in self.node.publishers.values() if p.published])
+        published = {p.topic for p in self.node.publishers.values() if p.published}
+        self.assertFalse(published - {"/lidar_world_points"})
         self.robot.system._set_state.assert_not_called()
 
     def test_observing_running_robot_is_passive_even_on_interrupt_and_signal_loss(self):
@@ -165,9 +167,13 @@ class StudentTests(RobotTestCase):
             imu=profile.Imu(True),
             gps=profile.Gps(True, 7, 40, 0),
         )
-        robot = Robot(FakeNode(), replace(base, sensors=sensors))
+        node = FakeNode()
+        robot = Robot(node, replace(base, sensors=sensors))
         robot.odometry._on_kinematics(SimpleNamespace(x=0, y=0, theta=0, vx=0, vy=0, v_theta=0))
-        self.assertAlmostEqual(robot.imu.heading_deg(), 0)
+        self.assertFalse(robot.imu.active())
+        with self.assertRaisesRegex(RuntimeError, "IMU"):
+            robot.imu.heading_deg()
+        self.assertAlmostEqual(robot.navigation.pose()[2], 0)
         robot.lidar._on_lidar(
             SimpleNamespace(
                 angle_min=0,
@@ -181,13 +187,16 @@ class StudentTests(RobotTestCase):
         x, y = robot.lidar.points()[0]
         self.assertAlmostEqual(x, 20)
         self.assertAlmostEqual(y, 500)
+        (frame,) = node.publishers["/lidar_world_points"].published
+        self.assertAlmostEqual(frame.xs[0], 20)
+        self.assertAlmostEqual(frame.ys[0], 500)
         tag = SimpleNamespace(x=1.0, y=0.5, tag_id=8)
         robot.gps._on_tag_detections(SimpleNamespace(detections=[tag]))
         self.assertFalse(robot.gps.active())
         tag.tag_id = 7
         robot.gps._on_tag_detections(SimpleNamespace(detections=[tag]))
         self.assertTrue(robot.gps.active())
-        self.assertAlmostEqual(robot.gps._gps_x_mm, 960)
+        self.assertEqual(robot.gps.position(), (960, 500))
 
     def test_only_configured_sensor_callbacks_are_wired(self):
         from robot import Robot
@@ -205,6 +214,7 @@ class StudentTests(RobotTestCase):
         )
         robot = Robot(node, replace(self.robot.config, sensors=custom))
         self.assertNotIn("/scan", node.subscriptions)
+        self.assertNotIn("/lidar_world_points", node.publishers)
         self.assertEqual(node.subscriptions["/sensor_imu"], [robot.imu._on_imu])
         self.assertEqual(node.subscriptions["/tag_detections"], [robot.gps._on_tag_detections])
         self.assertNotIn("/vision/detections", node.subscriptions)
@@ -263,6 +273,57 @@ class StudentTests(RobotTestCase):
             self.assertTrue(self.robot.buttons.wait_for(1, timeout_s=0.1))
         self.assertFalse(self.robot.buttons.pressed(1))
         self.assertTrue(self.robot.buttons.was_pressed(1))
+
+    def test_pose_velocity_and_gps_expire_independently(self):
+        self.state(1)
+        with self.assertRaisesRegex(RuntimeError, "GPS"):
+            self.robot.gps.position()
+        self.robot.gps._on_tag_detections(make_tag(self.mod, x_m=1, y_m=2))
+        kin = make_kinematics(self.mod, x=80, y=40)
+        kin.vx, kin.vy, kin.v_theta = 12.0, 34.0, math.pi / 2
+        self.robot.odometry._on_kinematics(kin)
+        self.assertEqual(self.robot.odometry.velocity(), (12, 34, 90))
+        self.assertEqual(self.robot.gps.position(), (1000, 2000))
+        self.assertEqual(self.robot.odometry.pose(), (80, 40, 0))
+        self.assertEqual(self.robot.navigation.pose(), (172, 236, 0))
+        self.robot.gps._gps_last_time -= 5
+        self.assertFalse(self.robot.gps.active())
+        with self.assertRaisesRegex(RuntimeError, "GPS"):
+            self.robot.gps.position()
+        self.assertEqual(self.robot.navigation.pose(), (172, 236, 0))
+        self.robot.odometry._pose_time -= 5
+        with self.assertRaisesRegex(RuntimeError, "kinematics"):
+            self.robot.odometry.velocity()
+        self.assertFalse(self.robot.odometry.wait_for_pose_update(timeout_s=0))
+
+    def test_map_keeps_full_scan_when_tracking_nearest_points(self):
+        self.start()
+        self.robot.odometry._on_kinematics(make_kinematics(self.mod, x=2000))
+        lidar = self.robot.lidar
+        lidar.OBSTACLE_TRACK_MAX_INPUT_POINTS = 2
+        scan = SimpleNamespace(
+            ranges=[1.5, 0.9, 0.3, 0.6], angle_min=0, angle_increment=0, range_min=0.1, range_max=6
+        )
+        with mock.patch.object(lidar._obstacle_tracker, "update", return_value=[]) as update:
+            self.node.subscriptions["/scan"][0](scan)
+        (frame,) = self.node.publishers["/lidar_world_points"].published
+        self.assertEqual(frame.xs, [3500, 2900, 2300, 2600])
+        self.assertEqual(update.call_args.args[0].tolist(), [[2300, 0], [2600, 0]])
+
+    def test_empty_lidar_is_valid_until_the_scan_expires(self):
+        self.start()
+        lidar = self.robot.lidar
+        lidar._on_lidar(SimpleNamespace(
+            ranges=[], angle_min=0, angle_increment=0.01, range_min=0.1, range_max=6
+        ))
+        self.assertEqual(lidar.points(), [])
+        self.assertEqual(lidar.obstacle_tracks(), [])
+        (frame,) = self.node.publishers["/lidar_world_points"].published
+        self.assertEqual((frame.xs, frame.ys), ([], []))
+        lidar._scan_time -= 5
+        for read in (lidar.points, lidar.obstacle_tracks):
+            with self.assertRaisesRegex(RuntimeError, "scan"):
+                read()
 
     def test_power_returns_plain_values_when_available(self):
         self.assertIsNone(self.robot.system.power())

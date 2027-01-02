@@ -55,7 +55,7 @@ def _spin_in_place(robot: Robot, rec: _Record) -> None:
 
     robot.system.start()
     robot.odometry.reset()
-    fused_deg_0 = robot.imu.heading_deg()
+    fused_deg_0 = robot.navigation.pose()[2]
     odom_deg_0 = robot.odometry.pose()[2]
 
     t_start = time.monotonic()
@@ -72,9 +72,9 @@ def _spin_in_place(robot: Robot, rec: _Record) -> None:
         if elapsed >= total_duration:
             break
 
-        x, y, _ = robot.navigation.pose()
+        x, y, heading = robot.navigation.pose()
         odom_deg = robot.odometry.pose()[2] - odom_deg_0
-        fused_deg = robot.imu.heading_deg() - fused_deg_0
+        fused_deg = heading - fused_deg_0
         rec.append(elapsed, x, y, odom_deg, fused_deg)
 
         robot.drive.set_velocity(0.0, ANGULAR_DEG_S)
